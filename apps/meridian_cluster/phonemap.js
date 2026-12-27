@@ -11,7 +11,6 @@
  * Otherwise its picture is 1088 x 480. Pulled up to our window that looks coarse, so the theme shows it as large as it is. */
 const fs = require('fs');
 const { mono } = require('./motion');
-const { tx } = require('./words');
 
 const FULL = [1632, 656], SMALL = [1088, 480];               // FULL: the same as in cluster-map-layouts.json
 const DIR = process.env.MERIDIAN_MAP_DIR || '/run/waze-on-cluster';
@@ -78,13 +77,13 @@ class PhoneMap {
   /* why the picture is not in the full size, and what to do about it */
   why() {
     const p = this.picture;
-    if (p.how === 'old') return tx('update Maps on cluster in the Store', '请在商店更新“地图仪表盘显示”');
-    if (p.how === 'sizes') return tx('connect the phone again. It did not take it this time', '请重新连接手机，这次未正确应用尺寸');
-    if (p.how === 'one' && this.plan === false) return tx('the CarPlay in this car does not offer it', '本车的 CarPlay 不支持该尺寸');
-    return tx('restart the head unit (Store > Settings), then connect the phone again' + (p.why ? '. CarPlay said: ' + p.why : ''), '请重启车机（商店 > 设置），然后重新连接手机' + (p.why ? '。CarPlay 提示：' + p.why : ''));
+    if (p.how === 'old') return 'update Maps on cluster in the Store';
+    if (p.how === 'sizes') return 'connect the phone again. It did not take it this time';
+    if (p.how === 'one' && this.plan === false) return 'the CarPlay in this car does not offer it';
+    return 'restart the head unit (Store > Settings), then connect the phone again' + (p.why ? '. CarPlay said: ' + p.why : '');
   }
   /* for the app's page: [words, 0 good or 1 could be better] */
-  words() { return this.from ? [tx('on the cluster, but small. For the full size: ', '已显示在仪表盘，但画面较小。要全屏：') + this.why(), 1] : [tx('on the cluster, in full size', '已显示在仪表盘，全屏'), 0]; }
+  words() { return this.from ? ['on the cluster, but small. For the full size: ' + this.why(), 1] : ['on the cluster, in full size', 0]; }
 }
 
 module.exports = { PhoneMap, pictureOf, FULL, SMALL };

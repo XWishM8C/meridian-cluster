@@ -26,12 +26,10 @@ motion.js, shaders.js, theme.js, turns.js and the pictures in art/. The app also
    Copyright (C) 2026 Robert Nisipeanu, unchanged. https://github.com/robertnisipeanu/idrive-apps
    The license: https://mozilla.org/MPL/2.0/
 
-6. The letters and digits in art/atlas.json are pictures of typefaces under the SIL Open Font License 1.1
+6. The letters and digits in art/atlas.json are pictures of two typefaces under the SIL Open Font License 1.1
    (text below):
    Saira, Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
    Exo 2 (Cyrillic), Copyright 2013 The Exo 2 Project Authors (https://github.com/googlefonts/Exo-2.0)
-   Noto Sans SC (the Chinese UI glyphs added in 0.2.2), Copyright 2014-2024 The Noto Project Authors
-   (https://github.com/notofonts/noto-cjk); the license text is in kit/runtime/fonts/OFL-NotoSansSC.txt
 
 What messages.js knows about BMW's list of warnings, and where BMW's own lamps and texts sit on the screen, was
 found out by adivro-hub (Cluster-threeads) and by the authors of idrive7-apps, both MIT.

@@ -7,9 +7,7 @@
  *   s.tick(now, on, why, there)      on: is the car switched on, null while nobody knows, why: what model.js says ('' while the theme may show),
  *                                    there: whether the cluster shows it
  *   s.said                           the line of the last start, '' before the first */
-const { tx } = require('./words');
 const COLD = 180, GIVE_UP = 600000;                          // s after its own start in which the head unit counts as just started
-const PART = { 'the head unit': '车机', "the app's own start": '应用自身启动', 'the cluster': '仪表盘' };
 
 class Start {
   constructor(o) { this.o = o; this.said = ''; this.fresh = true; this.on = false; this.from = null; this.last = 0; this.parts = []; }
@@ -27,9 +25,8 @@ class Start {
     this.why = why || 'the cluster';
     if (now - this.from > GIVE_UP) { this.from = null; return; }
     if (why || !there) return;
-    const s = (ms) => (ms / 1000).toFixed(ms < 9950 ? 1 : 0) + tx(' s', ' 秒'), all = now - this.from, long = this.parts.filter((p) => p[1] >= 300); this.from = null;
-    const part = (p) => tx(p[0], PART[p[0]] || p[0]) + ' ' + s(p[1]);
-    this.said = all < 300 ? tx('already there when the car was switched on', '车辆启动时已就绪') : s(all) + (long.length ? tx(': ', '：') + long.map(part).join(tx(', ', '，')) : ''); o.log.info('start: ' + this.said);
+    const s = (ms) => (ms / 1000).toFixed(ms < 9950 ? 1 : 0) + ' s', all = now - this.from, long = this.parts.filter((p) => p[1] >= 300); this.from = null;
+    this.said = all < 300 ? 'already there when the car was switched on' : s(all) + (long.length ? ': ' + long.map((p) => p[0] + ' ' + s(p[1])).join(', ') : ''); o.log.info('start: ' + this.said);
   }
 }
 

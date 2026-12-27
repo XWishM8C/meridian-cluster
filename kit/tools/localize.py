@@ -46,12 +46,8 @@ def text(value, words):
 
 
 def package_version(version, language):
-    # Meridian G22: the Store release is the Chinese build and uses the app's normal numeric version (0.2.x), so a car
-    # that has the English 0.2.x build updates to it like any other release. Other languages keep kit's version suffix.
-    if language in ('en', 'zh-CN'):
-        return version
     revisions = json.loads((Path(__file__).parent / 'locale-revisions.json').read_text(encoding='utf-8'))
-    return version + '-' + language.lower().replace('-', '.') + '.' + str(revisions.get(language, 1))
+    return version if language == 'en' else version + '-' + language.lower().replace('-', '.') + '.' + str(revisions.get(language, 1))
 
 
 def localize_spec(spec, language):
@@ -60,8 +56,6 @@ def localize_spec(spec, language):
     s = copy.deepcopy(spec)
     s['version'] = package_version(s['version'], language)
     s['title'] = text(s['title'], words)
-    if 'description' in s:
-        s['description'] = text(s['description'], words)
     if language == 'zh-CN' and isinstance(s.get('startWidget'), dict) and 'name' in s['startWidget']:
         s['startWidget']['name'] = text(s['startWidget']['name'], words)
     for screen in s.get('screens', []):
@@ -74,8 +68,6 @@ def localize_spec(spec, language):
                 item[2] = text(item[2], words)
     for setting in s.get('settings', []):
         setting['label'] = text(setting['label'], words)
-        if 'unit' in setting:
-            setting['unit'] = text(setting['unit'], words)
         for option in setting.get('options', []):
             option[1] = text(option[1], words)
     return s

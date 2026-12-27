@@ -21,7 +21,6 @@ const { Model, UNITS } = require('./model');
 const { Start } = require('./start');
 const { Theme } = require('./theme');
 const { mono } = require('./motion');
-const { zh, tx } = require('./words');
 
 const APP = 'meridian_cluster';
 const SOCKET = process.env.HUD_CLUSTER_SOCKET || '/dev/shm/cluster-render/render.sock';
@@ -61,8 +60,8 @@ function engine(c) {
     const now = mono(), was = fails;
     safe('tick', () => {
       feed.tick(); media.tick(); map.read(now); theme.ask(now, map.quiet(now), feed.came || theme.play !== null);      // the map is there when the light opens
-      const no = theme.quarantine ? tx('the cluster renderer has paused it', '仪表盘渲染器已暂停主题') : !theme.ready ? tx('no cluster renderer', '没有仪表盘渲染器') : theme.missing ? tx('the cluster renderer is too old', '仪表盘渲染器版本过旧') : theme.rival ? tx(theme.rival + ' is on the cluster', theme.rival + ' 正在占用仪表盘')
-        : theme.rival === null && now - theme.readyAt < 1500 ? tx('asking who else is on the cluster', '正在确认是否还有其他主题') : model.why(theme.shown && !theme.dark, theme.lit(now), theme.shown ? '' : theme.trouble);
+      const no = theme.quarantine ? 'the cluster renderer has paused it' : !theme.ready ? 'no cluster renderer' : theme.missing ? 'the cluster renderer is too old' : theme.rival ? theme.rival + ' is on the cluster'
+        : theme.rival === null && now - theme.readyAt < 1500 ? 'asking who else is on the cluster' : model.why(theme.shown && !theme.dark, theme.lit(now), theme.shown ? '' : theme.trouble);
       if (no !== why) { why = no; log.info(no ? 'theme: hidden, ' + no : 'theme: shown'); }
       began.tick(now, feed.isOn(), no, theme.shown && theme.there > 0);
       /* The light plays only where the driver can see it, and the cluster takes its screen back while a door is open. So the
@@ -99,30 +98,23 @@ function engine(c) {
   /* ---------- the app's page on the central display ---------- */
   let screen = null;
   const named = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  function label() { if (screen) { screen.ui.text('BTN_TOGGLE', wanted ? tx('Stop theme', '停止主题') : tx('Start theme', '启动主题')); draw().catch(() => {}); } }
+  function label() { if (screen) { screen.ui.text('BTN_TOGGLE', wanted ? 'Stop theme' : 'Start theme'); draw().catch(() => {}); } }
   if (c.onPanic) c.onPanic((on) => { held = !!on; if (on) end(); else if (wanted) begin(); label(); });
   function rows() {
     const m = map.now(), us = model.us('speed'), v = feed.speed(), k = us ? 1.609344 : 1, unit = us ? ' mph' : ' km/h', r = feed.report(), rpm = feed.rpm(), next = turns ? turns.view('route').show : null, mapMode = set('map'), routeOn = !!(turns && turns.routing());
-    const missing = tx('missing: install Maps on cluster from the Store', '缺失：请在商店安装“地图仪表盘显示”');
-    const renderer = !theme ? (fs.existsSync(SOCKET) ? [tx('found', '已找到'), 1] : [missing, 2]) : theme.quarantine ? [tx('paused until the car is started again: ', '已暂停，需重新启动车辆：') + theme.quarantine, 2] : theme.missing ? [tx('too old: update it in the Store', '版本过旧：请在商店更新'), 2] : theme.ready ? [tx('connected', '已连接'), 0] : fs.existsSync(SOCKET) ? [tx('connecting', '连接中'), 1] : [missing, 2];
-    const picture = mapMode === 'off' ? [tx('off in the settings', '已在设置中关闭'), 1] : mapMode === 'nav' && !routeOn ? [tx('music until a route starts', '导航开始前显示曲目'), 1] : !m.there ? [tx('Maps on cluster is not running', '“地图仪表盘显示”未运行'), 2] : m.showing ? map.words() : m.blocked ? [tx('set Instrument cluster > Central display area to Map view', '请在 车辆设置 > 组合仪表 > 中央显示区域 选择“地图视图”'), 2] : m.bmw ? [tx('BMW\'s own navigation is guiding', 'BMW 原生导航正在引导'), 1] : why ? [tx('comes with the theme', '随主题显示'), 1] : phone === false ? [tx('waiting for your phone', '等待手机连接'), 1] : phone === null ? [tx('no word from CarPlay yet', '尚未收到 CarPlay 信息'), 1] : [tx('phone connected, no map yet: start a route once', '手机已连接，尚无地图：请先开始一次导航'), 1];
-    const kinds = { turn: '转向', branch: '分支', roundabout: '环形', keep: '保持主路', lanechange: '变道', destination: '目的地', transport: '交通换乘', follow: '跟随' };
-    const calls = { ringing: '来电中', active: '通话中', dialing: '拨号中', held: '保持中' };
-    const song = media.song ? tx('song', '曲目') + (media.found ? tx(' with cover', '（含封面）') : '') : tx('no song', '无曲目');
-    const turn = next ? tx('turn', '转向') + (next.kind === 'turn' ? '' : ' (' + (zh ? kinds[next.kind] || next.kind : next.kind) + ')') : tx('no turn', '无转向');
-    const call = media.callState ? tx('call: ', '通话：') + (zh ? calls[media.callState] || media.callState : media.callState) : tx('no call', '无通话');
-    const speed = v === null ? '-' : (v / k).toFixed(1) + unit + tx(' true, ', ' 实际，') + model.speed().n + tx(' shown', ' 显示'), revs = rpm === null ? '-' : Math.round(rpm) + ' rpm';
-    return [[tx('Theme', '主题'), held ? [tx('stopped by "Stop all"', '已被“全部停止”停止'), 1] : !theme ? [tx('stopped', '已停止'), 1] : theme.rival ? [tx(named(theme.rival) + ' is on the cluster: stop it in its own app', named(theme.rival) + ' 正在占用仪表盘：请在其应用中停止'), 2] : why ? [tx('BMW\'s gauges are showing: ', '当前显示 BMW 原生仪表：') + why, 1] : [feed.resting() ? tx('on the cluster until you leave the car', '显示在仪表盘，直到你离开车辆') : tx('on the cluster', '已显示在仪表盘'), 0]], [tx('Cluster renderer', '仪表盘渲染器'), renderer], [tx('Phone map', '手机地图'), picture],
-      [tx('Speed, revs', '车速、转速'), [speed + '     ' + revs, v === null ? 2 : 0]],
-      [tx('From the car', '来自车辆'), [zh ? '已收到 ' + r.got.length + ' / ' + (r.got.length + r.not.length) + ' 类数据' : r.got.length + ' of ' + (r.got.length + r.not.length) + ' kinds of values', r.got.length ? 0 : 2]], [tx('Not seen yet', '尚未收到'), [r.not.join(', ') || tx('nothing is missing', '无缺失'), r.not.length ? 1 : 0]],
-      [tx('Last start', '上次启动'), [began.said || tx('not seen yet', '尚未记录'), 0]],
-      [tx('Song, turn, call', '曲目、导航、通话'), [[song, turn, call].join(tx(', ', '，')), 0]]];
+    const renderer = !theme ? (fs.existsSync(SOCKET) ? ['found', 1] : ['missing: install Maps on cluster from the Store', 2]) : theme.quarantine ? ['paused until the car is started again: ' + theme.quarantine, 2] : theme.missing ? ['too old: update it in the Store', 2] : theme.ready ? ['connected', 0] : fs.existsSync(SOCKET) ? ['connecting', 1] : ['missing: install Maps on cluster from the Store', 2];
+    const picture = mapMode === 'off' ? ['off in the settings', 1] : mapMode === 'nav' && !routeOn ? ['music until a route starts', 1] : !m.there ? ['Maps on cluster is not running', 2] : m.showing ? map.words() : m.blocked ? ['set Instrument cluster > Central display area to Map view', 2] : m.bmw ? ['BMW\'s own navigation is guiding', 1] : why ? ['comes with the theme', 1] : phone === false ? ['waiting for your phone', 1] : phone === null ? ['no word from CarPlay yet', 1] : ['phone connected, no map yet: start a route once', 1];
+    return [['Theme', held ? ['stopped by "Stop all"', 1] : !theme ? ['stopped', 1] : theme.rival ? [named(theme.rival) + ' is on the cluster: stop it in its own app', 2] : why ? ['BMW\'s gauges are showing: ' + why, 1] : [feed.resting() ? 'on the cluster until you leave the car' : 'on the cluster', 0]], ['Cluster renderer', renderer], ['Phone map', picture],
+      ['Speed, revs', [(v === null ? '-' : (v / k).toFixed(1) + unit + ' true, ' + model.speed().n + ' shown') + '     ' + (rpm === null ? '-' : Math.round(rpm) + ' rpm'), v === null ? 2 : 0]],
+      ['From the car', [r.got.length + ' of ' + (r.got.length + r.not.length) + ' kinds of values', r.got.length ? 0 : 2]], ['Not seen yet', [r.not.join(', ') || 'nothing is missing', r.not.length ? 1 : 0]],
+      ['Last start', [began.said || 'not seen yet', 0]],
+      ['Song, turn, call', [[media.song ? 'song' + (media.found ? ' with cover' : '') : 'no song', next ? 'turn' + (next.kind === 'turn' ? '' : ' (' + next.kind + ')') : 'no turn', media.callState ? 'call: ' + media.callState : 'no call'].join(', '), 0]]];
   }
   async function draw() {
     if (!screen) return;
     if (!theme) await new Promise((ok) => map.read(mono(), ok));                                  // the theme's tick asks while it runs
     const t = screen.theme(), cv = screen.canvas(1600, 560).clear(t.bg), ink = t.text || '#ffffff', dim = t.dim || '#8a96a8', tone = [ink, '#e5b83a', '#ff7a66'];
-    cv.text(tx('Meridian ', 'Meridian G22 ') + (c.spec && c.spec.version || ''), 60, 72, 44, ink, { literal: true, font: 'bold' });
+    cv.text('Meridian ' + (c.spec && c.spec.version || ''), 60, 72, 44, ink, { literal: true, font: 'bold' });
     rows().forEach((r, i) => {
       const s = r[1][0], y = 136 + i * 54, cut = s.length > 118 ? s.lastIndexOf(' ', 118) : -1, two = cut > 0;      // a long line is set smaller, a very long one in two
       cv.text(r[0], 60, y, 30, dim, { literal: true });

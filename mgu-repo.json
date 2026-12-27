@@ -9,9 +9,7 @@
     "build": {
       "python": "kit/tools/build.py",
       "args": [
-        "{id}",
-        "--language",
-        "zh-CN"
+        "{id}"
       ],
       "sdk": "oap-sdk",
       "output": "dist/{id}@{version}.tgz",

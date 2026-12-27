@@ -14,24 +14,6 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
-## 中文版（0.2.2 起）
-
-从 0.2.2 起，本仓库的 Store 发布包为**简体中文**；App id 仍是 `meridian_cluster`，版本号为 0.2.2，已有设置会保留。
-
-- **中央页面与设置：** Meridian G22 页面、启动状态、手机地图状态、设置项及其选项均为中文；按钮为“启动主题 / 停止主题”。
-- **仪表盘主题自身绘制的文字：** `关闭 / 就绪`、中文日期（如 `12月27日 周日`）、`等待手机连接` / `请在手机上开始导航`、`来电` / `呼叫中` / `保持`、`音乐` / `收音机` / `电话`、`行程` / `行驶时间`、`然后`、`出口`、`分钟` / `小时`，以及低胎压、车门、后备箱和引擎盖提示。
-- **Store 元数据：** 标题保持品牌名 **Meridian G22**，描述为中文。源码与 bench 默认仍为英文；中文由 kit 的语言构建生成，因此同一份源码仍可构建英文版作对照。
-
-```bash
-# 中文发布包：tools/release.js 默认语言即 zh-CN（Windows 下需先设置 PYTHON=python）
-node tools/release.js --out release/out
-
-# 在 bench 中直接预览中文版（测试默认仍为英文）
-BENCH_LANG=zh-CN node bench/server.js
-```
-
-说明：仪表盘的定制位图字体已加入本次界面所需的汉字；手机提供的歌曲名、歌手、联系人、导航道路名等**任意中文动态文本**仍受该字体限制，可能出现缺字。本次汉化覆盖的是应用自身固定的界面文字、设置、状态、日期与提示；完整支持任意中文媒体/地图文本需要更大的 CJK 字形方案，属于后续工作。
-
 ## G22 420i calibration
 
 The G22 numbers live in [apps/meridian_cluster/vehicle.js](apps/meridian_cluster/vehicle.js), so a later owner can change them in one place.
@@ -62,7 +44,7 @@ Screenshots from the target car (2026-12-26) show:
 | Maps on cluster engine (`waze-on-cluster`) | `waze-on-cluster >= 0.18.0` | The installed Maps on cluster app is **0.11.3**, whose own `release.json` requires `waze-on-cluster >= 0.19.0`; the provider is therefore at least 0.19.0 | Compatible. The screenshots do not show the provider's own version number, only the app that depends on it; the map working on the cluster confirms it is present. |
 | GPU renderer (`GPU 渲染器`, mgu-render, cauliflowermossgrape) | Not a Meridian dependency | **2.1.20** installed | Extra third-party component. Meridian's instrument theme talks to cluster-render, not to this GPU renderer. It draws the centre-screen app page; removing it is not expected to change the instrument animation. Keep it for apps that use it. |
 
-No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.2** (Chinese UI).
+No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.1**.
 
 ### Animation path on the target car (0.2.1)
 
@@ -198,8 +180,6 @@ gh workflow run Release -R qq542697044/meridian-cluster
 ```
 
 It runs every check first and uploads only if they all pass. The Store in the car then shows the update.
-
-`tools/release.js` builds the Chinese package (`--language zh-CN`) by default; the source and bench remain English. Set `MERIDIAN_LANGUAGE=en` to make an English catalog instead. The catalog's title and description are read from the built package, and both the Chinese and English builds use the same numeric package version (this fork's `kit/tools/localize.py` keeps the version for `zh-CN`), so the Store updates an existing Meridian in place. The `.github/workflows/release.yml` workflow uses the same defaults.
 
 A published version never changes, because a car may have it already. If the app differs from what is published under its number, the run stops and asks for a higher one. To see what a run would do, without uploading anything:
 

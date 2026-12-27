@@ -35,7 +35,7 @@
   const src = await (await fetch('/prototype/js/cluster.js')).text();
   new Function(src.replace('window.Theme = Theme;', 'window.Theme = Theme; window.__H = { ICON, draw32, handset, LEAN, C, covers };'))();
   const { ICON, draw32, handset, LEAN, covers } = window.__H;
-  const SAIRA = 'Saira', WIDE = '"Saira Wide"', EXO = '"Exo 2"', NOTO = '"Noto Sans SC", "Microsoft YaHei", sans-serif';
+  const SAIRA = 'Saira', WIDE = '"Saira Wide"', EXO = '"Exo 2"';
 
   /* ---------- characters ---------- */
   const range = (a, b) => { const r = []; for (let c = a; c <= b; c++) r.push(c); return r; };
@@ -43,10 +43,8 @@
   const LATIN = range(0xa1, 0xff).filter((c) => c !== 0xad).concat(range(0x100, 0x17f).filter((c) => c !== 0x149), [0x218, 0x219, 0x21a, 0x21b, 0x1e9e]);
   const CYR = [0x401, 0x402, 0x404, 0x405, 0x406, 0x407, 0x408, 0x409, 0x40a, 0x40b, 0x40e, 0x40f].concat(range(0x410, 0x44f), [0x451, 0x452, 0x454, 0x455, 0x456, 0x457, 0x458, 0x459, 0x45a, 0x45b, 0x45e, 0x45f, 0x490, 0x491]);
   const FULL = ASCII.concat(LATIN, PUNCT), SHORT = ASCII.concat([0xb0, 0xb7, 0x2013, 0x2026]);
-  const CJK_CHARS = '关闭就绪音乐电话收音机来电呼叫中保持等待手机连接请在开始导航上出口分钟小时周一二三四五六日年月';
-  await Promise.all(['400 30px Saira', '500 30px Saira', '600 30px Saira', '700 30px Saira', '500 40px "Saira Wide"'].map((f) => document.fonts.load(f, 'Aő')).concat(['400 30px "Exo 2"', '500 30px "Exo 2"'].map((f) => document.fonts.load(f, 'Жї'))).concat(['400 30px "Noto Sans SC"', '500 30px "Noto Sans SC"', '600 30px "Noto Sans SC"'].map((f) => document.fonts.load(f, CJK_CHARS))));
+  await Promise.all(['400 30px Saira', '500 30px Saira', '600 30px Saira', '700 30px Saira', '500 40px "Saira Wide"'].map((f) => document.fonts.load(f, 'Aő')).concat(['400 30px "Exo 2"', '500 30px "Exo 2"'].map((f) => document.fonts.load(f, 'Жї'))));
   for (const [f, s] of [['500 30px Saira', 'Aő'], ['400 30px Saira', 'Aő'], ['500 40px "Saira Wide"', '0'], ['500 30px "Exo 2"', 'Жї'], ['400 30px "Exo 2"', 'Жї']]) if (!document.fonts.check(f, s)) return say('A font did not load: ' + f);
-  if (!document.fonts.check('500 30px "Noto Sans SC"', '关闭')) say('Noto Sans SC did not load; the Chinese glyphs may be missing (is a CJK fallback font installed?)');
 
   /* ---------- a sheet to pack into ---------- */
   const W = 2048, sheet = document.createElement('canvas'); sheet.width = W; sheet.height = 2048; const S = sheet.getContext('2d', { willReadFrequently: true });
@@ -86,7 +84,7 @@
     }
   }
   /* a word as one character, greyer than the number before it */
-  function word(code, s, wt, px, gap, coverage, up) { T.font = wt + ' ' + px + 'px ' + SAIRA + ', ' + NOTO; const w = T.measureText(s).width; glyph('N', code, gap + w, (c) => { c.font = wt + ' ' + px + 'px ' + SAIRA + ', ' + NOTO; c.fillStyle = '#fff'; c.fillText(s, gap, -(up || 0)); }, coverage); }
+  function word(code, s, wt, px, gap, coverage, up) { T.font = wt + ' ' + px + 'px ' + SAIRA; const w = T.measureText(s).width; glyph('N', code, gap + w, (c) => { c.font = wt + ' ' + px + 'px ' + SAIRA; c.fillStyle = '#fff'; c.fillText(s, gap, -(up || 0)); }, coverage); }
 
   const D = Array.from('0123456789').map((c) => c.charCodeAt(0)), ch = (s) => Array.from(s).map((c) => c.charCodeAt(0)), PUA = 0xf0000;
   font('N', 150, 112); font('T1', 66, 49); font('T2', 42, 31); font('T3', 46, 34); font('T4', 36, 26);
@@ -112,32 +110,13 @@
   const unit = (id, s, px, up) => { UNITS[id + s] = next; word(next++, s, 500, px * 0.66, /^[°%]/.test(s) ? 2 : px * 0.2, GREY, up); };
   ['mi', 'ft', 'km', 'm', 'yd'].forEach((s) => unit('n44', s, 44, 44)); ['°F', '°C'].forEach((s) => unit('n37', s, 37));
   ['mi', 'km', '°F', '°C', 'mpg', 'l/100 km', 'km/l', 'min', 'psi', 'bar'].forEach((s) => unit('n33', s, 33));
-  ['mi', 'km', 'min', 'h', 'mpg', 'l/100 km'].forEach((s) => unit('n60', s, 60)); ['psi low', 'bar low', 'psi低', 'bar低'].forEach((s) => unit('n38', s, 38, 53)); UNITS.b25min = next; word(next++, 'min', 600, 25, 7, 1, 4);
-  [['n33', '分钟', 33], ['n33', '小时', 33], ['n60', '分钟', 60], ['n60', '小时', 60], ['b25', '分钟', 25]].forEach((q) => { UNITS[q[0] + q[1]] = next; word(next++, q[1], 500, q[2] * 0.66, q[2] * 0.2, GREY, q[0] === 'b25' ? 4 : 0); });
+  ['mi', 'km', 'min', 'h', 'mpg', 'l/100 km'].forEach((s) => unit('n60', s, 60)); ['psi low', 'bar low'].forEach((s) => unit('n38', s, 38, 53)); UNITS.b25min = next; word(next++, 'min', 600, 25, 7, 1, 4);
 
   size('t48', 'T1', 0, FULL.concat(CYR), 500, 48, false, { kern: true }); size('t35', 'T1', PUA, FULL.concat(CYR), 500, 35, false, { kern: true });
   size('t29', 'T2', 0, FULL.concat(CYR), 500, 29, false, { kern: true }); size('t27', 'T2', PUA, FULL.concat(CYR), 500, 27, false, { kern: true });
   size('a32', 'T3', 0, FULL.concat(CYR), 400, 32, false, { kern: true }); size('a27', 'T3', PUA, FULL.concat(CYR), 400, 27, false, { kern: true });
   size('a24', 'T4', 0, FULL.concat(CYR), 400, 24, false, { kern: true }); size('t24', 'T4', PUA, SHORT, 500, 24, false, { kern: true }); size('t22', 'T4', PUA + 0x100, SHORT.filter((c) => c < 0x100), 500, 22, false, { kern: true });
   size('v28', 'T3', PUA + 0x3000, D, 500, 28, true, { kern: true }); size('v25', 'T4', PUA + 0x3000, D, 500, 25, true, { kern: true });      // the volume, in the artist's place
-  /* Chinese glyphs, added to the same fonts/sets as the Latin letters so a timestamp, a fallback word or a hint is drawn
-   * at exactly the size and place of its English counterpart. Dynamic Chinese names (songs, roads) still need the wider
-   * CJK layout; these cover the app's own Chinese words. */
-  function cjkGlyphs(id, text, wt, px) {
-    const fname = sets[id].font, shift = sets[id].shift, f = wt + ' ' + px + 'px ' + NOTO, seen = new Set();
-    const have = new Set(fonts[fname].G.map((g) => g.code));      // a later call may repeat a character already added to this font
-    T.font = f;
-    for (const ch of Array.from(text)) {
-      const c = ch.codePointAt(0); if (seen.has(c) || have.has(shift + c)) continue; seen.add(c); have.add(shift + c);
-      const s = String.fromCodePoint(c), w = T.measureText(s).width;
-      glyph(fname, shift + c, w, (ctx) => { ctx.font = f; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff'; ctx.fillText(s, 0, 0); });
-    }
-  }
-  const CJK_WORDS = '音乐电话收音机来电呼叫中保持';
-  cjkGlyphs('n37', '关闭就绪', 500, 37);
-  [['t48', 500, 48], ['t35', 500, 35], ['t29', 500, 29], ['t27', 500, 27], ['a32', 400, 32], ['a27', 400, 27], ['a24', 400, 24]].forEach((q) => cjkGlyphs(q[0], CJK_WORDS, q[1], q[2]));
-  cjkGlyphs('t22', '周一二三四五六日年月', 500, 22); cjkGlyphs('a27', '等待手机连接请在手机上开始导航', 400, 27);
-  cjkGlyphs('exit', '出口', 600, 22); cjkGlyphs('t24', '分钟小时', 500, 24);
 
   /* ---------- arrows, in a box of 64 around 0,0. The road itself is grey, the way to go is bright ---------- */
   const GHOST = 0.26, ICONS = {};
@@ -184,10 +163,7 @@
   line('rule226', 4, 20, 226, 2.4, 0.3); line('rule258', 4, 20, 258, 2.4, 0.3); line('rule166', 1, 11, 166, 2.4, 0.3);      // the mileage's, short and long, and the time's
   line('ruleout', 4, 20, 166, 2.4, 0.3); line('ruleice', 4, 20, 166, 2.4); line('ruletank', 4, 20, 166, 3, 0.2); line('ruleuse', 2, 20, 154, 3, 0.2);
   [0, 1, 2, 3, 4, 5, 6, 7].forEach((i) => pic('fill' + i, 1 << i, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 20, 1 << i, 3); }));      // how full the tank is, put together from these
-  /* a Chinese word as an icon, measured with the same CJK font */
-  const picZh = (name, text, wt, px, y, coverage, gap) => { T.font = wt + ' ' + px + 'px ' + NOTO; const w = T.measureText(text).width; pic(name, w + (gap || 0), (c) => { c.font = wt + ' ' + px + 'px ' + NOTO; c.fillStyle = '#fff'; c.fillText(text, 1, y); }, coverage); };
   ['Trip', 'Driving time'].forEach((s, i) => pic(['tripword', 'timeword'][i], 0, (c) => { c.font = '500 22px ' + SAIRA; c.fillStyle = '#fff'; c.fillText(s, 1, -34); }, 0.65)); line('ruletrip', 1, 11, 154, 2.4, 0.3);
-  ['行程', '行驶时间'].forEach((s, i) => picZh(['tripwordZh', 'timewordZh'][i], s, 500, 22, -34, 0.65, 2));
   // moving the pen: to the right as far as each says, and with "back" before it as far to the left
   pic('back', 0, () => {}); for (let i = 0; i < 11; i++) { pic('skip' + i, 1 << i, () => {}); fonts.N.K.push(ICONS.back + ',' + ICONS['skip' + i] + ':' + -(2 << i)); }
 
@@ -196,8 +172,6 @@
   /* what the card of the car says beside it */
   T.font = '400 26px ' + SAIRA; pic('should', T.measureText('Should be ').width, (c) => { c.font = '400 26px ' + SAIRA; c.fillStyle = '#fff'; c.fillText('Should be', 0, -19); }, 0.77);
   ['Door open', 'Tailgate open', 'Hood open'].forEach((s, i) => pic('open' + ['door', 'trunk', 'hood'][i], 230, (c) => { c.font = '500 36px ' + SAIRA; c.fillStyle = '#fff'; c.fillText(s, 0, -35); }));
-  picZh('shouldZh', '应该为', 400, 26, -19, 0.77, 10);
-  ['车门打开', '后备箱打开', '引擎盖打开'].forEach((s, i) => picZh('open' + ['door', 'trunk', 'hood'][i] + 'Zh', s, 500, 36, -35, 1, 4));
 
   /* a speaker for the volume: silent, low, loud. s: the size of the number beside it */
   const speaker = (font, s, k) => { const name = 'speaker' + font + k; ICONS[name] = next; glyph(font, next++, s * 1.38, (c) => draw32(c, -2, -s * 0.94, s * 1.2, '#fff', (g) => {
@@ -216,7 +190,6 @@
   }, a))));
   pic('lanes', 0, (c) => { c.strokeStyle = '#fff'; c.lineWidth = 2; c.setLineDash([7, 7]); c.beginPath(); c.moveTo(-5, -31); c.lineTo(5, 13); c.stroke(); }, 0.3);
   T.font = '500 25px ' + SAIRA; pic('then', T.measureText('then').width, (c) => { c.font = '500 25px ' + SAIRA; c.fillStyle = '#fff'; c.fillText('then', 0, 0); }, 0.64);
-  picZh('thenZh', '然后', 500, 25, 0, 0.64, 2);
 
   /* ---------- cells: pictures the shaders colour ---------- */
   const cells = {};
