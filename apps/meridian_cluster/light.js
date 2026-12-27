@@ -4,9 +4,10 @@
  * Getting in: a spark, the horizon, and a line that rises from it: the meridian. It parts, and its halves become the edges
  * of the two panels. Leaving: the edges close like a curtain, become one line, and it sinks into a last spark.
  *
- * Where everything is at a moment is a sum over time and nothing else. The cluster gets it as four lists of keys before the
- * light begins and plays them by itself on every frame, so neither the app nor the slow line to the cluster can make it
- * stutter. A list has only as many keys as it takes to stay within a third of a pixel. The shader LIGHT (shaders.js) draws it.
+ * Where everything is at a moment is a sum over time and nothing else. The theme sends the four uniforms every 25 ms while
+ * the light is visible; the app, not the display's animation clock, moves it. (0.2.1: the cluster's own layer animations
+ * are unreliable on iDrive 7, and a light sent as one could be missed or only step.) The keys remain for the bench and
+ * the shader LIGHT (shaders.js) draws it.
  *
  *   u_line   the middle of the right line above and below, from the middle of the cluster; how high it begins; how black it is outside the lines
  *   u_beam   the line's light, how white it is, how wide; the spark's light

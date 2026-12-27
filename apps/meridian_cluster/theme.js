@@ -1,9 +1,11 @@
 'use strict';
 /* theme.js - Meridian on the cluster: its layers, their places (pixels of the 1920 x 720 cluster) and how they change.
  *
- * The drawing service (cluster-render) keeps the layers and plays every movement by itself; this file only tells it what
- * changed. Things that come and go together are a group: one shared value carries how visible the group is, the texts in
- * it get the same fade as an animation of their color.
+ * The drawing service (cluster-render) keeps the layers and plays most movements by itself; this file tells it what
+ * changed. The song card and the welcome/goodbye light are the exceptions: on iDrive 7 the service can miss or only step
+ * an animation whose layer is not yet shown, so this file moves those two itself every 25 ms (see morph/cardPose and
+ * shine/setLight). Things that come and go together are a group: one shared value carries how visible the group is, the
+ * texts in it get the same fade as an animation of their color.
  *
  *   theme.show(on, seated)   the whole theme; off = BMW's own gauges. seated: somebody has just got in, the light comes first
  *   theme.leave(now)     the light says goodbye: true while it does
@@ -83,12 +85,14 @@ class Theme {
     this.last = { n: null, fast: false, three: false, over: false, rpm: 0, near: 0, fill: -1, dx: 0 }; this.V = null; this.e = new Fade(0); this.open = false; this.up = new Fade(0); this.loud = false; this.beat = false;
     this.play = null; this.warm = null; this.states = new Map(); this.there = 0; this.onAt = 0; this.left = false; this.gearAt = 0; this.kept = null; this.cut = false;      // cut: BMW has taken the screen back in the middle of the welcome. play: the light, { name: 'in' or 'out', at: when it began, 0 while it waits }
     this.cardSeen = false;                                      // for the diagnostic log: the last V.card seen (this.card is the layer object below)
+    this.cardSong = false; this.cardDrive = false;              // service-driven card motion: the song card owns the glass, and its 25 ms driver is running
+    this.lightDrive = null; this.pump = null;                   // service-driven light motion, and the one interval that moves card and light
     const cr = this.cr = new ClusterRender(o.app, o.socket);
     cr.on('ready', () => {
       this.ready = true; this.dark = false; this.readyAt = mono(); this.rival = null; this.askedAt = -1e9; this.missing = ['texts', 'values', 'cuts', 'curves', 'hostLayers', 'hostLayout'].filter((k) => !cr[k]).join(', ');
       this.log.info('theme: connected to the cluster renderer' + (this.missing ? ', which is too old for: ' + this.missing : ''));
     });
-    cr.on('disconnected', () => { this.ready = false; this.there = 0; this.states.clear(); this.live = false; this.litAt = null; this.log.warn('theme: lost the cluster renderer'); });
+    cr.on('disconnected', () => { this.ready = false; this.there = 0; this.states.clear(); this.live = false; this.litAt = null; this.cardDrive = false; this.lightDrive = null; this.stopPump(); this.log.warn('theme: lost the cluster renderer'); });
     cr.on('quarantine', (why) => { this.quarantine = String(why || ''); if (why) this.log.warn('theme: paused by the cluster renderer: ' + why); });
     cr.on('hosting', (target, ev) => { const live = ev.state === 'live'; if (live !== this.live || ev.reason !== this.hostWhy) this.log.info('theme: map window ' + ev.state + (ev.reason ? ' (' + ev.reason + ')' : '')); this.live = live; this.hostWhy = ev.reason || ''; });
     cr.on('target', (target, state, holder, why) => {          // dark: the cluster itself is off
@@ -114,7 +118,7 @@ class Theme {
   /* for how many ms the cluster has been lit. -1: it is dark, or the service has not given its account since */
   lit(now) { return this.litAt === null || this.mapper.at < this.litAt ? -1 : now - this.litAt; }
   connect() { this.cr.connect(); }
-  close() { this.cr.close(); }
+  close() { this.stopPump(); this.cardDrive = false; this.lightDrive = null; this.cr.close(); }
 
   /* ---------- building blocks ---------- */
 
@@ -322,7 +326,7 @@ class Theme {
       const d = this.D.grow, r = this.D.rpm; d.b = [short ? 1 : 0]; this.fix(d); r.b = [short ? this.last.rpm : 0]; this.fix(r); this.glide.from(r.b[0]);
       this.log.info('theme: show ' + (grand ? 'welcome' : short ? 'quick' : 'boot'));
       if (grand) { const l = this.D.live; l.b = [1]; this.fix(l); this.sweepTill = Infinity; this.gear(0); this.warmUp(now); } else { this.sweepTill = 0; if (!short) this.boot(now); this.gear(1); }
-    } else { this.hiddenAt = now; this.left = now - this.onAt > 12000; this.dim(); this.gear(0); this.cr.cutout('panel', null, 1); this.hole = false; this.glide.stop(); this.near.stop(); }
+    } else { this.hiddenAt = now; this.left = now - this.onAt > 12000; this.cardDrive = false; this.cardSong = false; this.dim(); this.stopPump(); this.gear(0); this.cr.cutout('panel', null, 1); this.hole = false; this.glide.stop(); this.near.stop(); }
     this.all.forEach((l) => this.see(l));
   }
 
@@ -351,20 +355,23 @@ class Theme {
     if (!ms) { this.still(l, 'u_open'); this.uniform(l, 'u_open', [open]); if (open) this.cr.cutout('panel', GEAR, 0); return; }
     l.u.u_open = ''; l.moves.u_open = this.cr.animate(l.ref, { property: 'uniform', name: 'u_open', keys: bend([[0, 1 - open], [from + ms, open]], from), interp: 'linear', anim: l.moves.u_open }); this.gearAt = open ? mono() + from + ms : 0;
   }
-  /* hands the light over, whole: from here on the cluster plays it by itself */
+  /* hands the light over: the light layers are visible first, then the app moves its uniforms every 25 ms.
+   * On iDrive 7 the cluster's own layer animations are unreliable (a new layer's animation can run while hidden or only step);
+   * a uniform that is sent each frame is drawn as it is, independent of the display's animation clock. */
   shine(now, name, lead) {
     const M = name === 'in' ? light.IN : light.OUT, l = this.lamp, g = this.G.light; this.play = { name, at: now + lead, end: now + lead + M.ms };
     this.place(l, M.box[0], M.box[1], M.box[2], M.box[3]); this.uniform(l, 'u_c', name === 'in' ? this.D.engine.b : C.copper);
-    Object.keys(M.keys).forEach((n) => { l.moves[n] = this.cr.animate(l.ref, { property: 'uniform', name: n, keys: [[0].concat(M.keys[n][0].slice(1))].concat(M.keys[n].map((k) => [k[0] + lead].concat(k.slice(1)))), interp: 'linear', anim: l.moves[n] }); });
     g.fade.jump(1); g.goal = 1; g.vis = true; this.settle(g); g.layers.forEach((x) => this.see(x));
+    this.lightDrive = { m: M, at: now + lead }; this.setLight(M, 0); this.startPump();
   }
   /* no light any more */
   dim() {
-    const l = this.lamp, g = this.G.light, bye = this.leaving; if (!this.play) return;
+    const l = this.lamp, g = this.G.light, bye = this.leaving; this.lightDrive = null; if (!this.play) { if (!this.cardDrive) this.stopPump(); return; }
     this.log.info('theme: ' + (this.play.name === 'out' ? 'goodbye' : 'welcome') + ' light ' + (this.play.at ? 'ended' : 'cancelled'));
     this.play = null; this.cool();
     g.fade.jump(0); g.goal = 0; this.settle(g); Object.keys(l.moves).forEach((n) => this.still(l, n)); this.all.forEach((x) => this.see(x));
     if (this.kept) { const k = this.kept; this.kept = null; this.cover(k[0], k[1]); } if (bye && this.shown) this.gear(1, 60, 440);
+    if (!this.cardDrive) this.stopPump();
   }
 
   /* somebody has got in: after the light the edges grow out of its two halves, the revs sweep, and the values come */
@@ -392,6 +399,7 @@ class Theme {
   leave(now) {
     if (this.play || !this.shown || !this.there || now - this.onAt < 12000) return;
     this.log.info('theme: goodbye light sent');
+    if (this.open || this.cardDrive) this.morph(0, true);                // the song card is over; the goodbye fades the glass with the rest
     const off = (names, ms, wait) => names.forEach((n) => this.fade(this.G[n], 0, ms, wait));
     this.bootAt = -1e9; this.quick = false; this.shine(now, 'out', 60);
     off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum'], 500, 60); off(['glass'], 320, 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950); this.gear(0, 60, 500);
@@ -487,9 +495,16 @@ class Theme {
     if (V.hint) { this.write(this.hint, L.put('a27', V.hint)); this.tint(this.hint, this.back.on ? C.soft : C.dim); } this.fade(G.hint, V.hint ? 1 : 0, 550, late);
     if (G.trip.goal) { const units = [u('distance', 'n33', 'mi', 'km'), L.unit('n33', 'min')]; const p = []; V.trip.forEach((s, i) => p.push([180 * i, 'n33', L.icon(i ? 'timeword' : 'tripword') + L.icon('ruletrip')], [1 + 180 * i, 'n33', L.put('n33', s) + units[i]])); this.write(this.trip, L.line(p)); }
     if (V.card !== this.cardSeen) { this.cardSeen = V.card; this.log.info('theme: card ' + (V.card ? 'open' : 'close') + ' requested'); }
-    // the card belongs to the song, or to what is wrong with the car. Then the song leaves as it is, and is small again when it comes back
-    if (!V.notice) this.morph(card ? 1 : 0, false); else if (this.open && G.foot.goal === 0 && !G.foot.busy) this.morph(0, true);
-    if (V.notice) this.tell(V); this.lift(V.notice ? 'notice' : card, false); this.fade(G.card, card || V.notice ? 1 : 0, 420); this.fade(G.notice, V.notice ? 1 : 0, 420);
+    // the song card owns and moves the glass itself. A BMW notice takes the glass over (lift/fade are left to that path)
+    if (V.notice) {
+      if (this.open || this.cardDrive || this.cardSong) this.morph(0, true);
+      this.tell(V); this.lift('notice', false); this.fade(G.card, 1, 420);
+    } else {
+      this.morph(card ? 1 : 0, false);
+      // the song card owns the glass while it is open or moving; otherwise an old notice's glass is closed here
+      if (!(card || this.open || this.cardDrive)) { this.lift(false, false); this.fade(G.card, 0, 420); }
+    }
+    this.fade(G.notice, V.notice ? 1 : 0, 420);
     if (V.sign) this.mark(V.sign); this.fade(G.note, V.sign && !V.notice ? 1 : 0, 350);
     if (who) this.song(V, foot, quiet); if (V.sum) this.drive(V.sum, us); this.fade(G.sum, V.sum ? 1 : 0, 500);
 
@@ -562,17 +577,78 @@ class Theme {
     B.on = on; this.fade(g, on ? 1 : 0, ms, wait);
   }
 
-  /* the song line grows into the card, or shrinks back */
+  /* the song line grows into the card, or shrinks back. The motion is sent from here every 25 ms: on iDrive 7 a new
+   * layer's animation can be missed (or only step), while a position/scale/uniform sent each frame is always drawn. */
   morph(v, now) {
-    if (now) { this.e.jump(v); this.open = v > 0; Object.keys(this.card).forEach((k) => { const l = this.card[k]; if (k === 'glass') return; this.still(l, 'translate'); this.still(l, 'scale'); this.flag(l, false); }); return; }
+    if (now) {
+      this.e.jump(v); this.open = v > 0; this.cardSong = false; this.cardDrive = false;
+      this.still(this.card.glass, 'translate');
+      Object.keys(this.card).forEach((k) => { const l = this.card[k]; if (k === 'glass') return; this.still(l, 'translate'); this.still(l, 'scale'); this.flag(l, false); });
+      this.cardPoseLayers(v);
+      if (!this.lightDrive) this.stopPump();
+      return;
+    }
     const k = this.e.to(v, 420); if (!k) return;
     this.log.info('theme: card morph ' + (v ? 'open' : 'close') + (k.keys ? '' : ' (instant)'));
     if (v > 0) this.open = true;                             // from here on song() shows the card's parts in place of the small ones
-    if (k.keys) Object.keys(this.card).forEach((n) => {
-      const l = this.card[n]; if (n === 'glass') return; this.move(l, 'translate', k.keys.map((x) => [x[0], r4(l.to[0] * x[1]), r4(l.to[1] * x[1]), 0]));
-      if (l.small) this.move(l, 'scale', k.keys.map((x) => [x[0], r4(l.small[0] + (1 - l.small[0]) * x[1]), r4(l.small[1] + (1 - l.small[1]) * x[1]), 1]));
+    this.cardSong = true;
+    const g = this.G.card, glass = this.card.glass;
+    if (g.anim) { this.cr.stop(g.value, g.anim); g.anim = 0; }
+    g.busy = false; g.due = 0;
+    this.still(glass, 'translate');
+    Object.keys(this.card).forEach((n) => { if (n === 'glass') return; const l = this.card[n]; this.still(l, 'translate'); this.still(l, 'scale'); });
+    this.cardDrive = true; this.startPump();
+  }
+  /* the card's parts at the point p between the small song line (0) and the open card (1) */
+  cardPoseLayers(p) {
+    Object.keys(this.card).forEach((n) => {
+      if (n === 'glass') return;
+      const l = this.card[n], o = { x: r4(l.r[0] + l.to[0] * p), y: r4(l.r[1] + l.to[1] * p) };
+      if (l.small) { o.sx = r4(l.small[0] + (1 - l.small[0]) * p); o.sy = r4(l.small[1] + (1 - l.small[1]) * p); }
+      this.cr.set(l.ref, o);
     });
   }
+  /* the song card's glass and its parts, at p; the glass is shown before its brightness is set, and the whole thing is
+   * hidden again at 0. Notice cards keep lift()/fade() while they own the glass. */
+  cardPose(p) {
+    this.cardPoseLayers(p);
+    const g = this.G.card, glass = this.card.glass;
+    this.up.jump(p);
+    this.cr.set(glass.ref, { x: glass.r[0], y: r4(glass.r[1] + glass.to[1] * p) });
+    g.fade.jump(p); g.goal = p > 0 ? 1 : 0; g.busy = false; g.due = 0;
+    if (g.vis !== (p > 0)) { g.vis = p > 0; g.layers.forEach((l) => this.see(l)); }
+    this.cr.setValue(g.value, r4(p));
+  }
+  startPump() {
+    if (this.pump) return;
+    this.pump = setInterval(() => this.pumpStep(), 25);
+    if (this.pump.unref) this.pump.unref();
+  }
+  stopPump() { if (this.pump) { clearInterval(this.pump); this.pump = null; } }
+  pumpStep() {
+    let active = false;
+    if (this.cardDrive && this.pumpCard()) active = true;
+    if (this.lightDrive && this.pumpLight()) active = true;
+    if (!active) this.stopPump();
+  }
+  pumpCard() {
+    if (!this.cardDrive) return false;
+    const p = this.e.now();
+    this.cardPose(p);
+    if (!this.e.done()) return true;
+    const target = this.e.b;
+    this.cardDrive = false; this.cardPose(target);
+    if (target === 0) this.open = false;
+    return false;
+  }
+  pumpLight() {
+    const d = this.lightDrive; if (!d) return false;
+    const t = mono() - d.at; if (t < 0) return true;
+    this.setLight(d.m, Math.min(d.m.ms, t));
+    if (t >= d.m.ms) { this.lightDrive = null; return false; }
+    return true;
+  }
+  setLight(M, t) { const v = M.f(clamp(t, 0, M.ms) / 1000); Object.keys(v).forEach((n) => this.uniform(this.lamp, n, v[n])); }
 
   /* the card's glass: it comes up with the song, or a little way with what is wrong with the car */
   lift(on, now) {

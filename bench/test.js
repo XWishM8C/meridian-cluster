@@ -269,7 +269,11 @@ test('turns: an exit and a long road name', async () => {
 /* ---------- songs and calls ---------- */
 const song = (title, artist, more) => Object.assign({ title, artist, len: 214, art: 0, at: 20, radio: false }, more);
 test('songs: a new one opens the card for six seconds', async () => {
-  await still({ song: song('Northern Line', 'The Tidewater', { art: 1 }) }); await reads({ 'card.title': 'Northern Line', 'card.sub': 'The Tidewater', 'foot.title': null, 'on.card': true, 'on.card.cover': true });
+  await still({ song: song('Northern Line', 'The Tidewater', { art: 1 }) });
+  const seen = [], end = Date.now() + 1600; while (Date.now() < end) { const s = await look(); if (s.cardTitle && s.cardTitle.visible) seen.push(s.cardTitle); if (s.cardTitle && s.cardTitle.visible && s.cardTitle.x > 829 && s.cardTitle.sx > 0.99) break; await wait(25); }
+  if (seen.some((c) => c.anims)) throw new Error('the card is still a display animation'); if (!seen.some((c) => c.x > 716.5 && c.x < 829)) throw new Error('the card did not move from the line: ' + JSON.stringify(seen.map((c) => c.x)));
+  const done = seen[seen.length - 1]; if (!done || done.x < 829 || Math.abs(done.sx - 1) > 0.01) throw new Error('the card did not reach the open pose: ' + JSON.stringify(done));
+  await reads({ 'card.title': 'Northern Line', 'card.sub': 'The Tidewater', 'foot.title': null, 'on.card': true, 'on.card.cover': true });
   const t = Date.now(); await until('the card to close', (s) => !s.on.card && s['foot.title'] === 'Northern Line', 9000); if (Date.now() - t < 4500) throw new Error('the card was open for only ' + (Date.now() - t) + ' ms');
 });
 test('songs: titles of every kind', async () => {
@@ -554,29 +558,28 @@ test('in: what counts as getting in', async () => {
 const lit = (s) => s.on.light === true, LIGHTS = ['u_line', 'u_beam', 'u_ray', 'u_glow'];
 /* somebody has driven for a while and leaves: only then the next one to get in is welcomed at once */
 const away = async () => { await reads(DRIVE); await wait(12500); await leave(); };
-/* it is with the cluster whole, before it begins: four lists of keys, sent at the same moment, that nobody touches until it is over */
-const whole = (s, ms) => {
-  const L = LIGHTS.map((n) => s.lamp[n]); if (L.some((x) => !x)) throw new Error('the light is not whole: ' + Object.keys(s.lamp));
-  if (Math.max(...L.map((x) => x.at)) - Math.min(...L.map((x) => x.at)) > 25) throw new Error('its parts do not start together: ' + L.map((x) => x.at - L[0].at)); L.forEach((x, i) => { if (x.end !== ms || x.interp !== 'linear' || x.keys > 120) throw new Error(LIGHTS[i] + ': ' + JSON.stringify(x)); });
-  return L.map((x) => x.at).join();
-};
+/* the light is now driven by the app: all four uniforms are present and move while the light is visible */
+const hasLight = (s) => { const v = s.lamp && s.lamp.values; return !!v && LIGHTS.every((n) => Array.isArray(v[n]) && v[n].length === 4); };
+const sameLight = (a, b) => LIGHTS.every((n) => JSON.stringify(a.lamp.values[n]) === JSON.stringify(b.lamp.values[n]));
 /* what is seen from now on until f holds: [[ms, what the driver sees], ...] */
 const film = async (f, ms) => { const t0 = Date.now(), all = []; for (;;) { const s = await look(); all.push([Date.now() - t0, s]); if (f(s)) return all; if (Date.now() - t0 > ms) throw new Error('it never ended\n      ' + show(s)); await wait(40); } };
 const first = (all, what, f) => { const x = all.filter((e) => f(e[1]))[0]; if (!x) throw new Error('never seen: ' + what); return x[0]; };
 /* a door opens, as in the car: BMW's own gauges and the word about the door are there for about eight seconds, whatever the app draws. And it is shut again */
 const opens = async (d, o) => { await car({ go: Object.assign({ open: [d], doorSays: true }, o) }); await cr({ lock: 8200 }); }, shuts = (o) => car({ go: Object.assign({ open: [], doorSays: false }, o) });
-/* how the driver has seen a light in a film: from which moment, for how long, and whether from its very beginning. ms: how long that has to be, full: how long the light is, if that is more */
-const sight = (all, ms, full) => {
+/* how the driver has seen a light in a film: from which moment and for how long while the cluster shows it. ms: how long that has to be */
+const sight = (all, ms) => {
   const on = all.filter((e) => lit(e[1])), saw = on.filter((e) => e[1].panel === 'shown'); if (!saw.length) throw new Error(on.length ? 'the light played while BMW had the screen' : 'no light');
-  const end = saw[saw.length - 1], id = (e) => e[1].lamp.u_line.at, last = saw.filter((e) => id(e) === id(end)); if (end[1].lamp.u_line.end !== (full || ms)) throw new Error('another light: ' + end[1].lamp.u_line.end);
-  const cut = on.filter((e) => id(e) === id(end) && e[1].panel !== 'shown').length; if (cut || last[last.length - 1][0] - last[0][0] < ms - 400) throw new Error('only a part of the light was to be seen: ' + (last[last.length - 1][0] - last[0][0]) + ' ms' + (cut ? ', BMW had the screen in between' : '')); return last[0][0];
+  const cut = on.some((e) => e[1].panel !== 'shown'), span = on[on.length - 1][0] - on[0][0];
+  if (cut || span < ms - 400) throw new Error('only a part of the light was to be seen: ' + span + ' ms' + (cut ? ', BMW had the screen in between' : '')); return on[0][0];
 };
 const welcomed = (s) => !lit(s) && s.panel === 'shown' && s.speed === '0' && s.dial.grow === 1 && s.holes.indexOf(HOLE) === 0, IN_MS = 4200, OUT_MS = 3460;
 /* switched off with the button, somebody still in it; and the theme when the goodbye is over */
 const OFF = { kmh: 0, rpm: 0, condition: 5, gear: 'P' }, back = (s) => !lit(s) && s.theme && s.speed === '0' && s.ready === 'OFF' && s.holes.indexOf(HOLE) === 0;
 test('light: it welcomes', async () => {
   await away(); await still(SEATED); await stays('BMW’s own gauges, for a moment', (s) => !s.theme, 1500); const all = await film((s) => !lit(s) && s.map && !fits(s, PARKED).length, 9000), on = first(all, 'the light', lit), at = (what, f) => first(all, what, f) - on, during = all.filter((e) => lit(e[1]));
-  const id = whole(during[0][1], 4200); if (during.some((e) => whole(e[1], 4200) !== id)) throw new Error('it was sent again while it played'); if (during.some((e) => e[1].pixelAt > Date.now() - (Date.now() - during[0][1].lamp.u_line.at) + 50)) throw new Error('pictures went to the cluster while it played');
+  if (during.some((e) => !hasLight(e[1]))) throw new Error('the light uniforms are not all there');
+  if (during.length < 2 || sameLight(during[0][1], during[during.length - 1][1]) || !during.some((e) => !sameLight(e[1], during[0][1]))) throw new Error('the light did not move');
+  const p0 = during[0][1].pixelAt; if (during.some((e) => e[1].pixelAt > p0 + 50)) throw new Error('pictures went to the cluster while it played');
   if (all.some((e) => e[0] < on && (e[1].speed || e[1].holes || e[1].dial.grow > 0))) throw new Error('something came before the light'); const dark = first(all, 'the black ground', (s) => s.on.ground); if (on - dark < 200) throw new Error('BMW’s gauges were still to be seen ' + (on - dark) + ' ms before the light');
   const T = { 'the panels': at('the panels', (s) => s.dial.grow > 0.3), 'the speed': at('the speed', (s) => s.speed === '0'), 'the revs at 7': at('the revs at 7', (s) => s.dial['rpm'] > 6.6), 'the range': at('the range', (s) => !!s.range), 'BMW’s gear': at('BMW’s gear', (s) => s.holes === HOLE), 'the map': at('the map', (s) => s.map), OFF: at('OFF', (s) => !!s.ready) }, S = { 'the panels': 2540, 'the speed': 2830, 'the revs at 7': 3190, 'the range': 3050, 'BMW’s gear': 3600, 'the map': 4260, OFF: 3950 };
   Object.keys(S).forEach((k) => { if (Math.abs(T[k] - S[k]) > 450) throw new Error(k + ' after ' + T[k] + ' ms, not about ' + S[k] + ': ' + JSON.stringify(T)); });
@@ -603,8 +606,8 @@ test('light: BMW has a message', async () => {
   await leave(); await still(Object.assign({ message: true }, SEATED)); const all = await film(welcomed, 9000); sight(all, IN_MS); if (all.some((e) => lit(e[1]) && e[1].holes.indexOf(BOX) >= 0)) throw new Error('a hole in the light'); await reads({ holes: HOLE + ' + ' + BOX }, 1500); await still({ message: false }); await reads(DRIVE);      // it was there before: it can wait until the light is over
 });
 test('light: it says goodbye', async () => {
-  await reads(DRIVE); await wait(12500); await still(OFF); const all = await film(back, 7000), on = first(all, 'the light', lit), during = all.filter((e) => lit(e[1])), end = during[during.length - 1][0], id = whole(during[0][1], OUT_MS);
-  if (during.some((e) => whole(e[1], OUT_MS) !== id)) throw new Error('it was sent again while it played'); if (on > 600 || end - on < 3000 || end - on > 3700) throw new Error('it came after ' + on + ' ms and took ' + (end - on)); const gone = first(all, 'no values', (s) => !s.speed && !s.range && !s.oil && !s.mileage && !s.time && !s.holes); if (gone - on > 1100) throw new Error('the values were there for ' + (gone - on) + ' ms');
+  await reads(DRIVE); await wait(12500); await still(OFF); const all = await film(back, 7000), on = first(all, 'the light', lit), during = all.filter((e) => lit(e[1])), end = during[during.length - 1][0];
+  if (during.some((e) => !hasLight(e[1]))) throw new Error('the light uniforms are not all there'); if (!during.some((e) => !sameLight(e[1], during[0][1]))) throw new Error('the light did not move'); if (on > 600 || end - on < 3000 || end - on > 3700) throw new Error('it came after ' + on + ' ms and took ' + (end - on)); const gone = first(all, 'no values', (s) => !s.speed && !s.range && !s.oil && !s.mileage && !s.time && !s.holes); if (gone - on > 1100) throw new Error('the values were there for ' + (gone - on) + ' ms');
   if (all.some((e) => !e[1].theme || !e[1].hosted)) throw new Error('BMW’s own gauges, or the map let go'); during.forEach((e) => { const t = e[0] - on; if (t < 850 && !e[1].map) throw new Error('the map went before the light had covered it: ' + t); if (t > 1600 && (e[1].map || e[1].speed)) throw new Error('something is still there under the light: ' + t); });
   await reads(PARKED, 3000); await still(AWAY); const out = await film((s) => !s.theme, 1500); if (out.some((e) => lit(e[1]))) throw new Error('a second goodbye'); await stays('BMW’s own gauges', (s) => !s.theme, 1500);
   await still(SEATED); await until('the light, though it was only a moment', lit, 7000); await reads(PARKED, 7000); await still({}); await reads(DRIVE);

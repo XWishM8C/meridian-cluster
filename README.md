@@ -42,13 +42,22 @@ Screenshots from the target car (2026-12-26) show:
 |---|---|---|---|
 | cluster renderer (`仪表盘渲染器`, from robertnisipeanu/idrive-apps) | `cluster-render >= 0.10.0` | **0.11.0** installed | Compatible. Meridian does not use the 0.11-only host turn-card fields; it checks `hostLayers` and `hostLayout` and the log reports no missing renderer features. |
 | Maps on cluster engine (`waze-on-cluster`) | `waze-on-cluster >= 0.18.0` | The installed Maps on cluster app is **0.11.3**, whose own `release.json` requires `waze-on-cluster >= 0.19.0`; the provider is therefore at least 0.19.0 | Compatible. The screenshots do not show the provider's own version number, only the app that depends on it; the map working on the cluster confirms it is present. |
-| GPU renderer (`GPU 渲染器`, mgu-render, cauliflowermossgrape) | Not a Meridian dependency | **2.1.20** installed | Extra third-party component. Meridian's instrument theme talks to cluster-render, not to this GPU renderer. Keep or remove it independently; if the animation problem below is investigated, removing it is a useful A/B test. |
+| GPU renderer (`GPU 渲染器`, mgu-render, cauliflowermossgrape) | Not a Meridian dependency | **2.1.20** installed | Extra third-party component. Meridian's instrument theme talks to cluster-render, not to this GPU renderer. It draws the centre-screen app page; removing it is not expected to change the instrument animation. Keep it for apps that use it. |
 
-No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.0**.
+No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.1**.
 
-### Known on the target car (to be followed up)
+### Animation path on the target car (0.2.1)
 
-On the real car, the big song card was measured appearing only in the last ~0.7–0.8 s of its six-second window, and the welcome/goodbye light was not visible. The bench check for the card passes, and the app log shows no renderer refusal. This looks like a cluster-render/real-display animation issue rather than the `openTill` logic. 0.2.0 adds diagnostic log lines (`theme: show welcome|boot`, `theme: card open/close requested`, `theme: card morph ...`, `theme: welcome/goodbye light ...`) so a new QR log can pinpoint whether the app sends the change and the renderer fails to draw it. See the local analysis notes for the video/log timeline.
+On the real car, the big song card was measured appearing only in the last ~0.7–0.8 s of its six-second window, and the welcome/goodbye light was not visible. The evidence points away from the GPU renderer and a version mismatch, and to cluster-render on iDrive 7: it can miss or only step an animation that is started on a layer that is not yet displayed. Another cluster theme (`ker_cluster`) measured the same thing and replaced its mode-change animation with service-driven uniform updates every 25–33 ms. Meridian's opening card motion and the light were both sent as renderer layer animations before the layers were shown — so the opening was missed and only the closing animation (at the end of the 6 s window) became visible.
+
+**0.2.1** changes those two paths only:
+- the song card is moved by the app every 25 ms (`x/y`, `sx/sy`, and the glass's opacity); its layers are shown before the values are set;
+- the welcome/goodbye light is sent as uniforms every 25 ms, after the light group is visible;
+- rpm, grow, dials and every other value animation stay as they were; the door takeover is still BMW's own and cannot be drawn over.
+
+The bench checks the service-driven values, light timing, cards and notices across the full 137-check suite. It still cannot reproduce the real cluster renderer's upload/animation timing; a real-car confirmation of 0.2.1 is the next step. The 0.2.0 diagnostic log lines remain (`theme: show welcome|boot`, `theme: card open/close requested`, `theme: card morph ...`, `theme: welcome/goodbye light ...`).
+
+If the card or light still fails on the car, the remaining candidates are the display's animation clock and the upload pacing; removing the GPU renderer or downgrading cluster-render is not the first thing to try.
 
 ## Into the car
 
@@ -189,7 +198,7 @@ node tools/publish.js --dry-run
 | `vehicle.js` | the G22 420i calibration: redline, tank, cold-oil curve, temperature bands |
 | `model.js` | decides what to show, in plain values |
 | `theme.js`, `shaders.js`, `letters.js`, `motion.js` | draw it on the cluster |
-| `light.js` | the light that welcomes and says goodbye. The cluster gets the whole movement before it begins and plays it by itself |
+| `light.js` | the light that welcomes and says goodbye. The app sends the four uniforms every 25 ms while it is visible |
 | `backdrop.js` | the blurred cover behind the music |
 | `art/` | lettering and icons, made by `bench/bake.js` |
 | `app.json` | the signals it listens to, its settings |

@@ -4,6 +4,17 @@
 
 This fork is calibrated for one car, a G22 420i with the B48 2.0 litre four (184 PS / 135 kW) and iDrive 7. Every version also goes through the upstream test bench, on the Node version the car has.
 
+**New in 0.2.1 — the animation path on the real car**
+
+The dependency sources showed the likely cause of the song-card and welcome/goodbye-light problems: on iDrive 7, cluster-render can miss or only step a layer animation that is started before the layer is on screen. Another cluster theme (`ker_cluster`) measured the same thing and kept its layer animations away from its mode change, driving the uniform every 25–33 ms instead. In Meridian, both the opening card motion and the light were sent as renderer animations before their layers were shown; the opening was missed and only the closing animation, at the end of the 6 s card window, became visible.
+
+- **The song card is now moved by the app every 25 ms** — position and scale of its parts, and the glass's brightness and rise — and its layers are shown first. Opening and closing no longer depend on the cluster's animation clock. The 6 s open window is unchanged.
+- **The welcome and goodbye light is now sent as four uniforms every 25 ms**, after the light group is visible, using the same `light.js` curves. No renderer uniform animation is used for it any more.
+- **Everything else is unchanged:** rpm, grow, dials and every other value animation, the show/hide rules, the map, the notice cards and the door behaviour. The light's timing (`4200 ms` in, `3460 ms` out) is the same.
+- **Bench:** the light checks now verify that all four uniforms are present and move over the light's duration, and that the light keeps BMW's screen and timing. Cards, notices, doors, calls and summaries pass. The bench still cannot reproduce the real cluster's upload timing, so a real-car run of 0.2.1 is the confirmation.
+- **A note on the GPU renderer:** it is not part of the instrument path. `idrive7-renderd` 2.1.20 draws the centre-screen app page; the instrument theme uses `cluster-render` only. Removing it or downgrading cluster-render is not the next thing to try for this issue.
+- **Version 0.2.1**, same app id `meridian_cluster`, same G22 calibration and the "On while navigating" map option. The 0.2.0 diagnostic log lines are kept for the next real-car log.
+
 **New in 0.2.0 — G22 420i edition**
 
 - **G22 420i calibration.** The red zone starts at the owner-confirmed **6,000 rpm** (gauge still ends at 7,000; the 6 and 7 labels and the front edge are red); the **fuel tank defaults to 59 litres**; the cold-oil rev ceiling now rises from 3,500 rpm at 20 °C to the 6,000 rpm redline at 80 °C. The calibration lives in `apps/meridian_cluster/vehicle.js`.

@@ -51,6 +51,9 @@ module.exports = function eyes(json, now) {
   const value = (ref) => { const v = s.items.get(ref); if (!v) return [0]; const a = last(v, () => true); return a ? Scene.play(a, now) : v.v; };
   see.layers = 0; s.items.forEach((i) => { if (i.type === 'layer' && i.visible) see.layers++; });
   if (!see.layers) return Object.assign(see, { theme: false, map: false, holes: Object.keys(json.cutouts).length ? 'some' : '' });
+  /* the card's title, to see the 25 ms motion in the bench: its place and scale, and whether the display still animates it */
+  const ct = json.items.filter((i) => i.ref === T.card.title.ref)[0];
+  see.cardTitle = ct ? { x: ct.x, y: ct.y, sx: ct.sx, sy: ct.sy, visible: !!ct.visible, anims: Object.keys(ct.anims).length } : null;
   const read = (layer, names) => {
     const l = s.items.get(layer.ref); if (!l || !l.visible || !l.text) return;
     const a = last(l, (x) => x.property === 'uniform' && x.name === 'u_color'), c = a ? Scene.play(a, now) : l.color, k = a ? Math.max(1e-4, c[3]) : 1; if (c[3] < 0.3) return;
@@ -74,5 +77,13 @@ module.exports = function eyes(json, now) {
   see.moves = 0; s.items.forEach((i) => { if (i.anims) see.moves += Object.keys(i.anims).length; });
   return see;
 };
-/* what the cluster has of the light: { uniform: { at, end, keys, interp } } */
-module.exports.lamp = (json) => { const l = json.items.filter((i) => i.ref === T.lamp.ref)[0], see = {}; if (l) Object.keys(l.anims).forEach((n) => { const a = l.anims[n]; if (a.property === 'uniform') see[a.name] = { at: a.at, end: a.keys[a.keys.length - 1][0], keys: a.keys.length, interp: a.interp }; }); return see; };
+/* what the cluster has of the light: old renderer animations { uniform: { at, end, keys, interp } }, and the current
+ * uniform values that the app now sends every 25 ms (values) */
+module.exports.lamp = (json) => {
+  const l = json.items.filter((i) => i.ref === T.lamp.ref)[0], see = { values: {} };
+  if (l) {
+    Object.keys(l.anims).forEach((n) => { const a = l.anims[n]; if (a.property === 'uniform') see[a.name] = { at: a.at, end: a.keys[a.keys.length - 1][0], keys: a.keys.length, interp: a.interp }; });
+    Object.keys(l.uniforms || {}).forEach((n) => { see.values[n] = l.uniforms[n].v; });
+  }
+  return see;
+};
