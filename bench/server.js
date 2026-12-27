@@ -58,7 +58,8 @@ if (process.env.REAL_SERVICE) {
 /* ---------- the app ---------- */
 let app = null, appState = 'stopped', settings = null, soft = null, said = {}, load = null, gone = [], noScreens = false, wasOn = 0, node = '';
 function build() {
-  const r = spawnSync(PYTHON, ['kit/tools/build.py', '--preview-only', ID], { cwd: ROOT, encoding: 'utf8' });
+  const args = ['kit/tools/build.py', '--preview-only', ID]; if (process.env.BENCH_LANG) args.push('--language', process.env.BENCH_LANG);      // BENCH_LANG=zh-CN: look at the Chinese build on the bench
+  const r = spawnSync(PYTHON, args, { cwd: ROOT, encoding: 'utf8' });
   fs.rmSync(path.join(ROOT, 'kit', 'tools', '__pycache__'), { recursive: true, force: true });
   if (r.status !== 0) { say('error', 'build failed\n' + r.stdout + r.stderr); return false; }
   say('info', 'built'); return true;

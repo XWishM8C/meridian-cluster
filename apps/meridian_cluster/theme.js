@@ -16,6 +16,7 @@ const zlib = require('zlib');
 const { ClusterRender } = require('./cluster_render_client');
 const { Letters } = require('./letters');
 const { Glide, Fade, inOut, mono, clamp } = require('./motion');
+const { tx: tr } = require('./words');
 const { COLORS, mmss, FREE } = require('./model');
 const { FULL } = require('./phonemap');
 const jpeg = require('./jpeg');
@@ -479,7 +480,7 @@ class Theme {
     this.heat(this.oil, V.oil, this.last.over); this.heat(this.water, V.water, false); this.fade(G.oil, V.oil ? 1 : 0, 500); this.fade(G.water, V.water ? 1 : 0, 500);
     const light = of(V.light), e = this.D.engine.b; if (!this.V || light.some((v, i) => Math.abs(v - e[i]) > 0.012)) this.turn('engine', light, this.V ? 1500 : 0);
     const free = this.D.lim.b[0]; if (V.free !== free) this.turn('lim', [V.free], this.V ? 900 * Math.min(2, Math.abs(V.free - free)) : 0, true);
-    this.turn('live', [V.off && !this.sweepTill ? 0.4 : 1], 400); if (V.word) { this.write(this.word, L.put('n37', V.word)); this.tint(this.word, V.word === 'OFF' ? C.soft : C.green); } this.fade(G.ready, V.word ? 1 : 0, 400); this.frost(V);
+    this.turn('live', [V.off && !this.sweepTill ? 0.4 : 1], 400); if (V.word) { this.write(this.word, L.put('n37', tr(V.word, V.word === 'OFF' ? '关闭' : '就绪'))); this.tint(this.word, V.word === 'OFF' ? C.soft : C.green); } this.fade(G.ready, V.word ? 1 : 0, 400); this.frost(V);
 
     // foot line
     if (V.outside) { const icy = V.outside.icy; this.write(this.outside, L.icon(icy ? 'ruleice' : 'ruleout') + L.icon(icy ? 'icy' : 'outside') + L.put('n33', V.outside.num) + u('temp', 'n33', '°F', '°C')); this.tint(this.outside, icy ? C.ice : C.ink); }
@@ -493,7 +494,7 @@ class Theme {
     this.backdrop(music && !V.call, moving ? 550 : 700, late);
     this.fade(G.trip, !V.map && !V.message && !V.notice && !V.sum ? 1 : 0, moving ? 550 : 350, late);
     if (V.hint) { this.write(this.hint, L.put('a27', V.hint)); this.tint(this.hint, this.back.on ? C.soft : C.dim); } this.fade(G.hint, V.hint ? 1 : 0, 550, late);
-    if (G.trip.goal) { const units = [u('distance', 'n33', 'mi', 'km'), L.unit('n33', 'min')]; const p = []; V.trip.forEach((s, i) => p.push([180 * i, 'n33', L.icon(i ? 'timeword' : 'tripword') + L.icon('ruletrip')], [1 + 180 * i, 'n33', L.put('n33', s) + units[i]])); this.write(this.trip, L.line(p)); }
+    if (G.trip.goal) { const units = [u('distance', 'n33', 'mi', 'km'), L.unit('n33', tr('min', '分钟'))]; const p = []; V.trip.forEach((s, i) => p.push([180 * i, 'n33', L.icon(tr(i ? 'timeword' : 'tripword', i ? 'timewordZh' : 'tripwordZh')) + L.icon('ruletrip')], [1 + 180 * i, 'n33', L.put('n33', s) + units[i]])); this.write(this.trip, L.line(p)); }
     if (V.card !== this.cardSeen) { this.cardSeen = V.card; this.log.info('theme: card ' + (V.card ? 'open' : 'close') + ' requested'); }
     // the song card owns and moves the glass itself. A BMW notice takes the glass over (lift/fade are left to that path)
     if (V.notice) {
@@ -522,7 +523,7 @@ class Theme {
   /* one snowflake in the middle of the frosted part, while the engine runs, and how many minutes it will be there, if there is
    * room for them. OFF and READY stand in its place */
   frost(V) {
-    const cold = V.free < FREE, L = this.L, min = V.minutes && FREE - V.free >= 4 ? L.skip(8) + L.put('b25', V.minutes) + L.unit('b25', 'min') : '';
+    const cold = V.free < FREE, L = this.L, min = V.minutes && FREE - V.free >= 4 ? L.skip(8) + L.put('b25', V.minutes) + L.unit('b25', tr('min', '分钟')) : '';
     if (cold) this.write(this.flake, L.icon('flake') + min);
     if (cold) { const dx = Math.round(REV.u * (Math.min(V.free / 2, 6) - 3) / 2); if (dx !== this.last.dx) { this.move(this.flake, 'translate', [[0, this.last.dx, 0, 0], [this.V ? 900 : 10, dx, 0, 0]]); this.last.dx = dx; } }
     this.fade(this.G.flake, !cold || this.last.over || V.off ? 0 : 1, this.last.over ? 180 : 600);
@@ -539,7 +540,7 @@ class Theme {
   song(V, foot, quiet) {
     const L = this.L, call = V.call, s = V.song, plays = !!call || s.playing, bar = !call && s.len > 0;
     let title = call ? call.title : s.title, sub = call ? call.sub : s.artist; const loud = !call && V.volume !== null && V.volume !== undefined;
-    if (!L.can('t29', title)) { title = L.can('t29', sub) ? sub : call ? 'Phone call' : s.radio ? 'Radio' : 'Music'; if (title === sub) sub = ''; }
+    if (!L.can('t29', title)) { title = L.can('t29', sub) ? sub : call ? tr('Phone call', '电话') : s.radio ? tr('Radio', '收音机') : tr('Music', '音乐'); if (title === sub) sub = ''; }
     const fill = loud ? V.volume / 100 || -1 : bar ? clamp(s.at / s.len, 0, 1) : -1, began = loud !== this.loud; this.loud = loud;
     if (fill < 0 !== this.last.fill < 0 || Math.abs(fill - this.last.fill) * 528 >= 0.4) { this.turn('song', [fill], fill < 0 || this.last.fill < 0 || !this.V ? 0 : began ? 220 : loud ? 120 : 0, !began); this.last.fill = fill; }
     this.turn('pause', [plays ? 0 : 1], this.V ? 150 : 0);
@@ -557,7 +558,7 @@ class Theme {
     }
     if (quiet) {
       const Q = this.quiet, narrow = !!V.turn, room = narrow ? 390 : 440, d = bar ? 0 : 22; lines(Q, 't48', 'a32', room, false);
-      const w = bar ? room : Math.min(room, Math.max(L.fit('t48', title, room).w, L.fit('a32', call ? 'Incoming call' : sub, room).w)), x = Math.round((narrow ? 940 : 960) - (266 + w) / 2), tx = x + 266;
+      const w = bar ? room : Math.min(room, Math.max(L.fit('t48', title, room).w, L.fit('a32', call ? tr('Incoming call', '来电') : sub, room).w)), x = Math.round((narrow ? 940 : 960) - (266 + w) / 2), tx = x + 266;
       this.place(Q.cover, x, 168); this.place(Q.phone, x + 27, 195); this.place(Q.title, tx, 250 + d - Q.title.base); this.place(Q.sub, tx, 296 + d - Q.sub.base); this.place(Q.bar, tx, bar ? 338 : 346, bar ? w : Math.max(w, 260), 4); this.place(Q.times, tx, (bar ? 378 : 390) - Q.times.base);
       this.flag(Q.cover, !call); this.flag(Q.phone, call); this.flag(Q.bar, bar || loud); this.flag(Q.times, bar || loud);
       const grey = this.back.on ? C.soft : C.dim; this.tint(Q.sub, grey); this.tint(Q.times, loud ? C.ink : grey); if (began) this.appear(Q.times);      // lighter where the cover is behind them
@@ -664,8 +665,8 @@ class Theme {
     this.uniform(this.card.glass, 'u_c', c); this.place(N.car, x - 68, CARD.y - 5 - (!t && D.indexOf('trunk') >= 0 ? 6 : 0)); this.shape(N.car, t, t ? [] : D, c, C.amber); this.tint(N.hot, c); this.tint(N.calm, t ? C.soft : C.ink);
     if (t) {
       t.all.forEach((v, i) => { const low = i === t.i, set = (low ? 'q29' : 'p29') + (i < 2 ? 'up' : ''); (low ? hot : calm).push([x + (i % 2 ? 42 : -40) - K, set, L.put(set, v), i % 2 ? 'left' : 'right']); });
-      hot.push([CARD.x + 268 - K, 'n38', L.put('n38', t.gap) + L.unit('n38', t.unit + ' low')]); calm.push([CARD.x + 269 - K, 's26', L.icon('should') + L.put('s26', t.want)]);
-    } else calm = [[CARD.x + 226 - K, 'n38', L.icon('open' + (D.some((d) => d.length === 2) ? 'door' : D[0]))]];
+      hot.push([CARD.x + 268 - K, 'n38', L.put('n38', t.gap) + L.unit('n38', t.unit + tr(' low', '低'))]); calm.push([CARD.x + 269 - K, 's26', L.icon(tr('should', 'shouldZh')) + L.put('s26', t.want)]);
+    } else calm = [[CARD.x + 226 - K, 'n38', L.icon(tr('open' + (D.some((d) => d.length === 2) ? 'door' : D[0]), 'open' + (D.some((d) => d.length === 2) ? 'door' : D[0]) + 'Zh'))]];
     this.write(N.hot, L.line(hot)); this.write(N.calm, L.line(calm));
   }
   /* the same, small on the foot line. Driving with something open makes it pulse */
@@ -683,14 +684,14 @@ class Theme {
 
   /* the drive in three numbers; two of them if nobody can say what it took */
   drive(o, us) {
-    const L = this.L, w = us.fuel && us.distance ? 256 : 290, all = [['road', o.far, us.distance ? 'mi' : 'km'], ['clock', o.time, o.hours ? 'h' : 'min']]; if (o.use) all.push(['pump', o.use, us.fuel ? 'mpg' : 'l/100 km']);
+    const L = this.L, w = us.fuel && us.distance ? 256 : 290, all = [['road', o.far, us.distance ? 'mi' : 'km'], ['clock', o.time, o.hours ? tr('h', '小时') : tr('min', '分钟')]]; if (o.use) all.push(['pump', o.use, us.fuel ? 'mpg' : 'l/100 km']);
     const x = Math.round(960 - (all.length * w + (all.length - 1) * SUM.gap) / 2), p = []; this.uniform(this.dusk, 'u_col', [x, w, w + SUM.gap, all.length]);
     all.forEach((v, i) => { const X = x + i * (w + SUM.gap) - 460; p.push([X - 4, 'n60', L.icon('big' + v[0])], [X - 2, 'n60', L.put('n60', v[1]) + L.unit('n60', v[2])]); }); this.write(this.sum, L.line(p));
   }
 
   /* the next turn */
   route(t) {
-    this.ways(t); const N = this.next, L = this.L, exit = t.exit ? L.put('exit', 'EXIT ' + t.exit) : '', w = exit ? L.width('exit', exit) + 16 : 0, rx = TX(121) + (exit ? w + 10 : 0);
+    this.ways(t); const N = this.next, L = this.L, exit = t.exit ? L.put('exit', tr('EXIT ', '出口') + t.exit) : '', w = exit ? L.width('exit', exit) + 16 : 0, rx = TX(121) + (exit ? w + 10 : 0);
     this.write(N.arrow, L.line([[0, 'n44', L.icon(t.icon)], [TX(120) - TX(72) + 40, 'n44', L.put('n44', t.dist) + (t.dist ? L.unit('n44', t.unit) : '')]]));
     this.write(N.exit, exit); if (exit) this.place(N.plate, TX(121), 150, w, 28); this.flag(N.plate, exit); this.flag(N.exit, exit);
     this.place(N.road, rx, 174 - N.road.base); this.write(N.road, L.fit('t27', t.road, Math.round(TURN.x + TURN.w + 12) - rx).s);
@@ -708,7 +709,7 @@ class Theme {
       const x = 62 + i * step, bend = l.ways.filter((k) => k !== 'straight')[0], s = l.ways.length === 2 && l.ways.indexOf('straight') >= 0 ? (/L$/.test(bend) ? 1 : -1) : 0;
       l.ways.map((k) => [x + s * (k === 'straight' ? 8 : 1), 'n33', L.icon('lane' + k + (k === l.take ? '' : 'dim'))]).sort((a, b) => a[0] - b[0]).forEach((q) => p.push(q)); if (i < n - 1) p.push([x + Math.round(step / 2), 'n33', L.icon('lanes')]);
     });
-    if (t.then) p.push([w - 42, 'n33', L.icon('then'), 'right'], [w - 36, 'n33', L.icon('then' + t.then)]);
+    if (t.then) p.push([w - 42, 'n33', L.icon(tr('then', 'thenZh')), 'right'], [w - 36, 'n33', L.icon('then' + t.then)]);
     this.uniform(W.glass, 'u_g', [LANES.x - 1262, 45, w, LANES.h]); this.write(W.ways, L.line(p));
   }
 
