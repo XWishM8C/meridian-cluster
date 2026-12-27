@@ -6,6 +6,14 @@ const language = locale.language || 'en';
 const localizedValues = new Set(Object.values(dict));
 const cache = new Map();
 function getLanguage() { return language; }
+/* Runtime language of an app that offers a language setting (app.json "language"): mgu.js sets it from the setting and
+ * the kit's own chrome asks sheet.js word() for its words. While it is set, the app and the chrome already say everything
+ * in that language, so the build-time catalog above must not translate those strings again - the drawing code runs t() on
+ * every non-literal text, and an English (or Japanese) choice in a Chinese-built package would otherwise be turned back
+ * into Chinese. No runtime language (every app without such a setting): exactly the old behavior. */
+let runtime = null;
+function setRuntimeLanguage(code) { runtime = typeof code === 'string' && code ? code : null; return runtime; }
+function getRuntimeLanguage() { return runtime; }
 // Plural forms live in the locale catalogs: "fault|faults<TAB>ошибка|ошибки|ошибок".
 // The key is the English text for 1 and for many, exactly as English shows it (both the same
 // when English does not change, e.g. "items|items"). Without a row the English form is returned
@@ -51,6 +59,7 @@ const pattern = new RegExp('(^|[^A-Za-z0-9_./])(' + phrases.map(escape).join('|'
 function t(value) {
     const s = String(value == null ? '' : value);
     if (language === 'en') return s;
+    if (runtime !== null) return s;     // an app chose its own language: its words (and the kit's) are already in it
     if (!/[A-Za-z]/.test(s)) return s; // numeric telemetry / already translated labels: hot path
     if (s.trim() === 'rpm') return s; // preserve the physical unit; uppercase RPM headings may translate
     if (cache.has(s)) return cache.get(s);
@@ -80,4 +89,4 @@ function t(value) {
     cache.set(s, out);
     return out;
 }
-module.exports = { t, plural, PLURAL_RULES, dict, getLanguage };
+module.exports = { t, plural, PLURAL_RULES, dict, getLanguage, setRuntimeLanguage, getRuntimeLanguage };

@@ -14,6 +14,18 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
+## 语言与动态字形（0.2.2）
+
+0.2.2 增加运行时**仪表盘语言**设置：`自动 / 简体中文 / 日本語 / English`，在应用设置里随时切换，不需要重装或重新构建。
+
+- **切换范围：** 中央页面、设置面板、按钮、启动耗时与地图状态、kit 的“全部停止 / 设置历史 / 安全模式”等自带文字，以及仪表的 `OFF / READY`、日期、提示、来电与音乐占位、行程/转向单位、低胎压与车门提示。`自动` 跟随安装包语言：Store 发布包为简体中文，源码与测试台保持英文。
+- **任意中文/日文动态文本：** 歌曲名、歌手、来电人、导航道路名、提示等不再受固定字库限制。仪表使用现有的 5 个字体，在图画集尾部预留槽位，按需载入 `han.pack` 中的 Noto Sans SC 字形（21,405 个字形：20,976 个汉字、平假名、片假名、半角片假名、标点与全角字符）。每个字符第一次出现时才写入一小块图集，不增加图层，也不增加仪表字体数量。
+- **中央页面：** kit 新增日文字形表 `kit/runtime/fonts/ja.json`，含假名的文本自动使用它；汉字文本继续使用补齐后的 `cjk.json`。
+- **Store 元数据：** 发布包由 `--language zh-CN` 构建，标题保持 **Meridian G22**，描述为中文；App id 仍为 `meridian_cluster`，版本 **0.2.2**，可原地更新 0.2.x 并保留已有设置。
+- **源码与测试：** 默认仍为英文，英文 bench 回归不改；`python kit/tools/build.py --without-sdk meridian_cluster --language zh-CN` 构建中文包，`node tools/release.js --out release/out` 默认即中文包（Windows 需 `PYTHON=python`）。
+- **许可：** 分页字形来自 Noto Sans SC（SIL OFL 1.1），署名与许可文本见 [NOTICE](apps/meridian_cluster/NOTICE) 与 `kit/runtime/fonts/OFL-NotoSansSC.txt`。
+- **仍然不是“歌词源”：** 本版只解决文字显示。若手机播放器把歌词行写进 CarPlay 标题或别的文本字段，仪表会尽量显示；它不会自己联网取歌词，也没有歌词时间轴。
+
 ## G22 420i calibration
 
 The G22 numbers live in [apps/meridian_cluster/vehicle.js](apps/meridian_cluster/vehicle.js), so a later owner can change them in one place.
@@ -44,7 +56,7 @@ Screenshots from the target car (2026-12-26) show:
 | Maps on cluster engine (`waze-on-cluster`) | `waze-on-cluster >= 0.18.0` | The installed Maps on cluster app is **0.11.3**, whose own `release.json` requires `waze-on-cluster >= 0.19.0`; the provider is therefore at least 0.19.0 | Compatible. The screenshots do not show the provider's own version number, only the app that depends on it; the map working on the cluster confirms it is present. |
 | GPU renderer (`GPU 渲染器`, mgu-render, cauliflowermossgrape) | Not a Meridian dependency | **2.1.20** installed | Extra third-party component. Meridian's instrument theme talks to cluster-render, not to this GPU renderer. It draws the centre-screen app page; removing it is not expected to change the instrument animation. Keep it for apps that use it. |
 
-No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.1**.
+No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.2**.
 
 ### Animation path on the target car (0.2.1)
 

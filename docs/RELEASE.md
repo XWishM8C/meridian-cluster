@@ -4,6 +4,16 @@
 
 This fork is calibrated for one car, a G22 420i with the B48 2.0 litre four (184 PS / 135 kW) and iDrive 7. Every version also goes through the upstream test bench, on the Node version the car has.
 
+**新版本 0.2.2 — 运行时语言与中文/日文动态字形**
+
+- **新增“仪表盘语言”设置：** `自动 / 简体中文 / 日本語 / English`，在设置里随时切换，无需重装。`自动` 跟随安装包语言：Store 发布包是简体中文，源码与测试台保持英文。
+- **切换范围：** 中央页面、设置面板与选项、启动/停止按钮、启动耗时、地图状态，以及仪表的 `OFF / READY`、日期、等待提示、来电/音乐占位、行程与转向单位、低胎压、车门/后备箱/引擎盖提示；kit 的“全部停止”、设置历史、安全模式、二维码日志等自带页面也跟随切换。
+- **任意中文、日文动态文本：** 歌曲名、歌手、来电人、道路名等不再受固定字库限制。仪表使用现有 5 个字体，在图集尾部按需写入 Noto Sans SC 分页字形（`han.pack`：20,976 个汉字 + 平假名/片假名/半角片假名/标点/全角字符，共 21,405 个 glyph）；不增加图层或仪表字体数量。中央页面新增日文字形表，含假名的文本自动使用它，汉字文本继续使用补齐的中文字形表。
+- **版本与 Store：** 仍为 App id `meridian_cluster`、版本 **0.2.2**；由 `--language zh-CN` 构建，Store 标题保持 **Meridian G22**，描述为中文；已有 0.2.x 设置保留，可原地更新。
+- **构建：** `node tools/release.js --out release/out` 默认构建中文发布包（Windows 下设置 `PYTHON=python`）；英文对照仍可用 `MERIDIAN_LANGUAGE=en` 构建。源码与 bench 默认英文，英文回归不改。
+- **说明：** 本版解决的是“显示”语言与动态字形，不会自行联网获取歌词；若手机播放器把歌词写进 CarPlay 的标题或其他文本字段，仪表仍会按现有媒体逻辑显示对应文字。
+- **保留 0.2.1 的动画修复与 G22 标定：** 卡片/迎宾灯 25 ms 服务驱动、6000 转红线、59 L 油箱等均保持不变。
+
 **New in 0.2.1 — the animation path on the real car**
 
 The dependency sources showed the likely cause of the song-card and welcome/goodbye-light problems: on iDrive 7, cluster-render can miss or only step a layer animation that is started before the layer is on screen. Another cluster theme (`ker_cluster`) measured the same thing and kept its layer animations away from its mode change, driving the uniform every 25–33 ms instead. In Meridian, both the opening card motion and the light were sent as renderer animations before their layers were shown; the opening was missed and only the closing animation, at the end of the 6 s card window, became visible.

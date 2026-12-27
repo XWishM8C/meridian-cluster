@@ -10,6 +10,7 @@
 const cp = require('child_process'), crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 
 const ROOT = path.join(__dirname, '..'), ID = 'meridian_cluster';
+const LANGUAGE = process.env.MERIDIAN_LANGUAGE || 'zh-CN';   // this fork's Store package is the Chinese build; the source and bench stay English
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
 /* the files in a package: Map of name -> { data, owner, time } */
@@ -31,18 +32,19 @@ function pack(out, base) {
   const folder = path.join(ROOT, 'apps', ID), spec = JSON.parse(fs.readFileSync(path.join(folder, 'app.json'), 'utf8')), name = ID + '@' + spec.version + '.tgz';
   if (!/^\d+\.\d+\.\d+$/.test(spec.version)) throw new Error('the version in app.json has to be x.y.z, it is ' + spec.version);
   const python = process.env.PYTHON || 'python3';             // Windows has no python3 command; PYTHON=python works there
-  const r = cp.spawnSync(python, ['kit/tools/build.py', '--without-sdk', ID], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, process.env, { PYTHONDONTWRITEBYTECODE: '1' }) });
+  const r = cp.spawnSync(python, ['kit/tools/build.py', '--without-sdk', ID, '--language', LANGUAGE], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, process.env, { PYTHONDONTWRITEBYTECODE: '1' }) });
   if (r.error || r.status !== 0) throw new Error('the build failed: ' + (r.error ? r.error.message : r.stdout + r.stderr));
 
   const data = fs.readFileSync(path.join(ROOT, 'dist', name)), icon = fs.readFileSync(path.join(folder, 'icon.png')), files = unpack(data);
   const inside = JSON.parse(files.get('package/package.json').data.toString('utf8')), foreign = Array.from(files.keys()).filter((f) => /(^|\/)(node_modules|oap-sdk)(\/|$)/.test(f));
+  const builtSpec = JSON.parse(files.get('package/javascript/kit/app-spec.json').data.toString('utf8'));   // the Store texts in the package's language
   if (inside.name !== ID || inside.version !== spec.version) throw new Error('the package says it is ' + inside.name + '@' + inside.version + ', not ' + ID + '@' + spec.version);
   if (foreign.length) throw new Error('BMW’s oap-sdk must not be in a release: ' + foreign.join(', '));
   if (icon.readUInt32BE(16) !== 140 || icon.readUInt32BE(20) !== 140) throw new Error('the car’s Apps menu shows the icon pixel for pixel, so it has to be 140 x 140, not ' + icon.readUInt32BE(16) + ' x ' + icon.readUInt32BE(20));
   if (icon.length > 128 * 1024) throw new Error('the Store takes icons up to 128 KB, this one has ' + icon.length + ' bytes');
 
   const catalog = { schema: 2, components: [{
-    id: ID, kind: 'app', title: spec.title, description: spec.description, version: spec.version, icon: ID + '.png', iconSha256: sha256(icon),
+    id: ID, kind: 'app', title: builtSpec.title || spec.title, description: inside.description || spec.description, version: spec.version, icon: ID + '.png', iconSha256: sha256(icon),
     artifact: { name, size: data.length, sha256: sha256(data), url: (base || '') + name },
     requires: spec.requires, uninstallable: true, mguHmi: spec.mguHmi,
   }] };

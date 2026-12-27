@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const qr = require('./qr');
-const { pill, TOP } = require('./sheet');
+const { pill, TOP, word } = require('./sheet');
 
 const SIZES = {
     // (on the car's 1920 x 720 screen: about 6, 5 and 3 screen pixels a module; version 23 is left out, a common
@@ -159,12 +159,14 @@ function qrLogSheet(opts) {
         st.codes = {};
     };
     // the buttons, in the controller's order: turning moves along them, pressing uses one (Next first)
+    // the size's own word in the runtime language (SIZES[...].label stays the English name for logs and tools)
+    const sizeWord = (key) => (key === 'large' ? word('Large', '大', '大') : key === 'small' ? word('Small', '小', '小') : word('Medium', '中', '中'));
     const BUTTONS = [
-        { id: 'prev', label: () => 'Previous', run: () => { turn(-1); return null; } },
-        { id: 'next', label: () => 'Next', run: () => { turn(1); return null; } },
-        { id: 'size', label: () => 'Size: ' + SIZES[st.size].label, run: () => { nextSize(); return null; } },
-        { id: 'refresh', label: () => 'Refresh', run: () => { load(); return null; } },
-        { id: 'back', label: () => 'Back', run: () => 'close' },
+        { id: 'prev', label: () => word('Previous', '上一页', '前へ'), run: () => { turn(-1); return null; } },
+        { id: 'next', label: () => word('Next', '下一页', '次へ'), run: () => { turn(1); return null; } },
+        { id: 'size', label: () => word('Size: ', '尺寸：', 'サイズ：') + sizeWord(st.size), run: () => { nextSize(); return null; } },
+        { id: 'refresh', label: () => word('Refresh', '刷新', '更新'), run: () => { load(); return null; } },
+        { id: 'back', label: () => word('Back', '返回', '戻る'), run: () => 'close' },
     ];
     st.focus = 1;
     const code = (i) => st.codes[i] || (st.codes[i] = qr.encode(st.list[i], { version: SIZES[st.size].version, ecl: 'L' }));
@@ -175,7 +177,7 @@ function qrLogSheet(opts) {
     const turn = (d) => { st.page = Math.max(0, Math.min(st.list.length - 1, st.page + d)); };
     load();
     return {
-        title: o.title || 'QR log',
+        title: o.title || word('QR log', '二维码日志', 'QR ログ'),
         draw(r, t) {
             r.clear(t.bg);
             const targets = [], bottom = 512 + (r.extra || 0) - 6;
@@ -198,9 +200,9 @@ function qrLogSheet(opts) {
             }
             // the text and the buttons on the right
             const tx = x0 + box + 50, tw = 1600 - 40 - tx;
-            r.text(o.title || 'QR log', tx, TOP + 46, 34, t.text, { font: 'bold' });
-            r.text('Page ' + (st.page + 1) + ' of ' + st.list.length, tx, TOP + 92, 26, t.text);
-            const help = o.help || ['Take a photo of every page and add', 'the photos to your issue on GitHub.', 'The newest lines are on page 1.'];
+            r.text(o.title || word('QR log', '二维码日志', 'QR ログ'), tx, TOP + 46, 34, t.text, { font: 'bold' });
+            r.text(word('Page ' + (st.page + 1) + ' of ' + st.list.length, '第 ' + (st.page + 1) + ' / ' + st.list.length + ' 页', (st.page + 1) + ' / ' + st.list.length + ' ページ'), tx, TOP + 92, 26, t.text);
+            const help = o.help || [word('Take a photo of every page and add', '请逐页拍照，然后把照片', 'すべてのページを撮影し、'), word('the photos to your issue on GitHub.', '添加到 GitHub 上的问题中。', 'GitHub の Issue に写真を追加してください。'), word('The newest lines are on page 1.', '最新的日志在第 1 页。', '最新の行は 1 ページ目にあります。')];
             // (a phone's QR reader shows gibberish after the first line: the log is compressed, we decode the photos)
             help.forEach((h, i) => r.text(h, tx, TOP + 138 + i * 32, 22, t.dim));
             // the buttons: the controller's one lit (Next until the controller moves it)
@@ -211,7 +213,9 @@ function qrLogSheet(opts) {
                 pill(r, t, x, y, w, 50, b.label(), i === st.focus);
                 targets.push({ x: x, y: y - 6, w: w, h: 62, act: () => { st.focus = i; return b.run(); } });
             });
-            r.text(st.size === 'small' ? 'Small: more text per code, hold the phone steady.' : st.size === 'large' ? 'Large: easiest to scan, more pages.' : 'Too hard to scan? Try Size: Large.',
+            r.text(st.size === 'small' ? word('Small: more text per code, hold the phone steady.', '小：每个码包含更多文字，请保持手机稳定。', '小：1 つのコードにより多くの文字。スマートフォンを固定してください。')
+                : st.size === 'large' ? word('Large: easiest to scan, more pages.', '大：最易扫描，页数更多。', '大：読み取りやすく、ページ数が多くなります。')
+                : word('Too hard to scan? Try Size: Large.', '难以扫描？试试尺寸：大。', '読み取りにくい場合は「サイズ：大」をお試しください。'),
                 tx, Math.min(bottom - 8, ky + 92), 20, t.dim);
             return targets;
         },

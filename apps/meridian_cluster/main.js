@@ -21,6 +21,9 @@ const { Model, UNITS } = require('./model');
 const { Start } = require('./start');
 const { Theme } = require('./theme');
 const { mono } = require('./motion');
+const { tr, setLanguage } = require('./words');
+const { localizeSettings, kindWord, waitWord } = require('./page-words');
+const kitSheet = require('./kit/sheet');
 
 const APP = 'meridian_cluster';
 const SOCKET = process.env.HUD_CLUSTER_SOCKET || '/dev/shm/cluster-render/render.sock';
@@ -28,10 +31,40 @@ const COVERS = process.env.MERIDIAN_COVERS || '/var/cache/mediaramdisk/covers';
 const TICK = 100;
 const BORN = mono() - process.uptime() * 1000, UNIT = Math.max(0, os.uptime() - process.uptime());      // when the app itself began, and for how long the head unit had been up by then
 
+/* The page's value column: x 380 to a 20 px right margin. English sets a line by its character count; CJK glyphs are
+ * wider than that count suggests, so a Chinese/Japanese line is measured and shrunk (and, if need be, broken at a
+ * space or punctuation mark), so that nothing runs off the screen. English keeps its old count-based rule. */
+const VALUE_X = 380, VALUE_ROOM = 1600 - VALUE_X - 20, CJK = /[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/, BREAK_AFTER = '。、，：；！？）」』】';
+function cjkLines(cv, s) {
+  for (let size = 32; size >= 22; size -= 2) if (cv.textWidth(s, size) <= VALUE_ROOM) return { lines: [s], size };
+  for (let size = 26; size >= 18; size -= 2) {
+    let best = null;
+    for (let i = 1; i < s.length - 1; i++) {
+      const ch = s.charAt(i), after = BREAK_AFTER.indexOf(ch) >= 0;
+      if (ch !== ' ' && !after) continue;
+      const a = s.slice(0, after ? i + 1 : i).replace(/\s+$/, ''), b = s.slice(after ? i + 1 : i).replace(/^\s+/, '');
+      if (!a || !b) continue;
+      const w = Math.max(cv.textWidth(a, size), cv.textWidth(b, size));
+      if (w <= VALUE_ROOM && (best === null || w < best.w)) best = { lines: [a, b], size, w };
+    }
+    if (best) return { lines: best.lines, size: best.size };
+  }
+  return { lines: [s], size: 18 };             // (nothing fits even then: the smallest size, as before)
+}
+
 function engine(c) {
   const log = c.log, set = (k) => c.settings.get(k), atlas = pack.open(path.join(__dirname, 'art')).json('atlas.json');
   /* up to 0.1.2 there was one setting for all units: who had chosen metric keeps it */
   const saved = c.settings.values || {}; if (saved.units !== undefined) { const metric = saved.units === 'metric'; delete saved.units; if (metric) UNITS.forEach((k) => c.settings.set(k, 'metric')); }
+  /* the language chosen in the settings: the app's own words, the kit's built-in chrome and the settings' labels and
+   * option texts all follow it. Applied before anything is drawn or said, and again whenever the setting changes. */
+  function picked() {
+    const code = setLanguage(set('language'));                 // words.js: 'auto' -> the language the package was built with
+    try { kitSheet.setLanguage(code); } catch (e) { /* a kit without the runtime language helper */ }
+    localizeSettings(c.settings.schema);                       // labels/options by key and value, for the sheet and the HMI
+    return code;
+  }
+  picked();
   let theme = null, timer = null, why = 'stopped', turns = null, phone = null, fails = 0, last = { rpm: null, over: false };
 
   /* ---------- the car and the phone ---------- */
@@ -60,8 +93,10 @@ function engine(c) {
     const now = mono(), was = fails;
     safe('tick', () => {
       feed.tick(); media.tick(); map.read(now); theme.ask(now, map.quiet(now), feed.came || theme.play !== null);      // the map is there when the light opens
-      const no = theme.quarantine ? 'the cluster renderer has paused it' : !theme.ready ? 'no cluster renderer' : theme.missing ? 'the cluster renderer is too old' : theme.rival ? theme.rival + ' is on the cluster'
-        : theme.rival === null && now - theme.readyAt < 1500 ? 'asking who else is on the cluster' : model.why(theme.shown && !theme.dark, theme.lit(now), theme.shown ? '' : theme.trouble);
+      /* the reason in the language chosen now (model.why() and waitWord() translate lazily): it is said again when the
+       * language changes, so the page's reason and what a start waits for follow the setting */
+      const no = theme.quarantine ? waitWord('the cluster renderer has paused it') : !theme.ready ? waitWord('no cluster renderer') : theme.missing ? waitWord('the cluster renderer is too old') : theme.rival ? waitWord(theme.rival + ' is on the cluster')
+        : theme.rival === null && now - theme.readyAt < 1500 ? waitWord('asking who else is on the cluster') : model.why(theme.shown && !theme.dark, theme.lit(now), theme.shown ? '' : theme.trouble);
       if (no !== why) { why = no; log.info(no ? 'theme: hidden, ' + no : 'theme: shown'); }
       began.tick(now, feed.isOn(), no, theme.shown && theme.there > 0);
       /* The light plays only where the driver can see it, and the cluster takes its screen back while a door is open. So the
@@ -98,17 +133,36 @@ function engine(c) {
   /* ---------- the app's page on the central display ---------- */
   let screen = null;
   const named = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  function label() { if (screen) { screen.ui.text('BTN_TOGGLE', wanted ? 'Stop theme' : 'Start theme'); draw().catch(() => {}); } }
+  function label() {
+    if (!screen) return;
+    screen.ui.text('BTN_TOGGLE', wanted ? tr('Stop theme', '停止主题', 'テーマを停止') : tr('Start theme', '启动主题', 'テーマを開始'));
+    /* the HMI's own bar (the renderer's slim bar takes its labels over from here): the Settings button follows the
+     * language too. BTN_TOGGLE likewise when the kit runs the screen; its draw replaces the old text. */
+    if (screen.ui.comp && screen.ui.comp('BTN_SETTINGS')) screen.ui.text('BTN_SETTINGS', tr('Settings', '设置', '設定'));
+    draw().catch(() => {});
+  }
+  /* the language setting changed (in the sheet, the HMI screen, Settings history or Stop all's rollback): words, kit
+   * chrome and settings labels follow; the button text, the page and the cluster theme's next tick read it anew */
+  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } });
   if (c.onPanic) c.onPanic((on) => { held = !!on; if (on) end(); else if (wanted) begin(); label(); });
   function rows() {
     const m = map.now(), us = model.us('speed'), v = feed.speed(), k = us ? 1.609344 : 1, unit = us ? ' mph' : ' km/h', r = feed.report(), rpm = feed.rpm(), next = turns ? turns.view('route').show : null, mapMode = set('map'), routeOn = !!(turns && turns.routing());
-    const renderer = !theme ? (fs.existsSync(SOCKET) ? ['found', 1] : ['missing: install Maps on cluster from the Store', 2]) : theme.quarantine ? ['paused until the car is started again: ' + theme.quarantine, 2] : theme.missing ? ['too old: update it in the Store', 2] : theme.ready ? ['connected', 0] : fs.existsSync(SOCKET) ? ['connecting', 1] : ['missing: install Maps on cluster from the Store', 2];
-    const picture = mapMode === 'off' ? ['off in the settings', 1] : mapMode === 'nav' && !routeOn ? ['music until a route starts', 1] : !m.there ? ['Maps on cluster is not running', 2] : m.showing ? map.words() : m.blocked ? ['set Instrument cluster > Central display area to Map view', 2] : m.bmw ? ['BMW\'s own navigation is guiding', 1] : why ? ['comes with the theme', 1] : phone === false ? ['waiting for your phone', 1] : phone === null ? ['no word from CarPlay yet', 1] : ['phone connected, no map yet: start a route once', 1];
-    return [['Theme', held ? ['stopped by "Stop all"', 1] : !theme ? ['stopped', 1] : theme.rival ? [named(theme.rival) + ' is on the cluster: stop it in its own app', 2] : why ? ['BMW\'s gauges are showing: ' + why, 1] : [feed.resting() ? 'on the cluster until you leave the car' : 'on the cluster', 0]], ['Cluster renderer', renderer], ['Phone map', picture],
-      ['Speed, revs', [(v === null ? '-' : (v / k).toFixed(1) + unit + ' true, ' + model.speed().n + ' shown') + '     ' + (rpm === null ? '-' : Math.round(rpm) + ' rpm'), v === null ? 2 : 0]],
-      ['From the car', [r.got.length + ' of ' + (r.got.length + r.not.length) + ' kinds of values', r.got.length ? 0 : 2]], ['Not seen yet', [r.not.join(', ') || 'nothing is missing', r.not.length ? 1 : 0]],
-      ['Last start', [began.said || 'not seen yet', 0]],
-      ['Song, turn, call', [[media.song ? 'song' + (media.found ? ' with cover' : '') : 'no song', next ? 'turn' + (next.kind === 'turn' ? '' : ' (' + next.kind + ')') : 'no turn', media.callState ? 'call: ' + media.callState : 'no call'].join(', '), 0]]];
+    const missing = tr('missing: install Maps on cluster from the Store', '缺失：请在商店安装「Maps on cluster」', '未検出：ストアから「Maps on cluster」をインストールしてください');
+    const renderer = !theme ? (fs.existsSync(SOCKET) ? [tr('found', '已找到', '検出'), 1] : [missing, 2]) : theme.quarantine ? [tr('paused until the car is started again: ', '已暂停，需重新启动车辆：', '一時停止中（車両を再起動するまで）：') + theme.quarantine, 2] : theme.missing ? [tr('too old: update it in the Store', '版本过旧：请在商店更新', '古いバージョンです：ストアで更新してください'), 2] : theme.ready ? [tr('connected', '已连接', '接続済み'), 0] : fs.existsSync(SOCKET) ? [tr('connecting', '连接中', '接続中'), 1] : [missing, 2];
+    const picture = mapMode === 'off' ? [tr('off in the settings', '已在设置中关闭', '設定でオフ'), 1] : mapMode === 'nav' && !routeOn ? [tr('music until a route starts', '导航开始前显示曲目', 'ルート開始までは音楽を表示'), 1] : !m.there ? [tr('Maps on cluster is not running', '「Maps on cluster」未运行', '「Maps on cluster」が起動していません'), 2] : m.showing ? map.words() : m.blocked ? [tr('set Instrument cluster > Central display area to Map view', '请在 车辆设置 > 组合仪表 > 中央显示区域 选择“地图视图”', '車両設定 > メーター > 中央表示エリア を「地図ビュー」に設定してください'), 2] : m.bmw ? [tr('BMW\'s own navigation is guiding', 'BMW 原生导航正在引导', 'BMW 純正ナビが案内中'), 1] : why ? [tr('comes with the theme', '随主题显示', 'テーマとともに表示'), 1] : phone === false ? [tr('waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中'), 1] : phone === null ? [tr('no word from CarPlay yet', '尚未收到 CarPlay 信息', 'CarPlay からまだ応答がありません'), 1] : [tr('phone connected, no map yet: start a route once', '手机已连接，尚无地图：请先开始一次导航', 'スマートフォン接続済み、地図はまだありません：一度ルートを開始してください'), 1];
+    /* the turn kinds, call states and missing value kinds are internal keys: shown in words, never stored translated */
+    const kinds = { turn: ['转向', 'ターン'], branch: ['分支', '分岐'], roundabout: ['环岛', 'ラウンドアバウト'], keep: ['保持主路', '本線維持'], lanechange: ['变道', '車線変更'], destination: ['目的地', '目的地'], transport: ['交通换乘', '公共交通'], follow: ['跟随', 'ルートに従う'] };
+    const calls = { ringing: ['来电中', '着信中'], active: ['通话中', '通話中'], dialing: ['拨号中', '発信中'], held: ['保持中', '保留中'] };
+    const song = media.song ? tr('song', '曲目', '曲') + (media.found ? tr(' with cover', '（含封面）', '（ジャケットあり）') : '') : tr('no song', '无曲目', '曲なし');
+    const kk = next && kinds[next.kind], turn = next ? tr('turn', '转向', 'ターン') + (next.kind === 'turn' ? '' : ' (' + (kk ? tr(next.kind, kk[0], kk[1]) : next.kind) + ')') : tr('no turn', '无转向', 'ターンなし');
+    const cc = media.callState && calls[media.callState], call = media.callState ? tr('call: ', '通话：', '通話：') + (cc ? tr(media.callState, cc[0], cc[1]) : media.callState) : tr('no call', '无通话', '通話なし');
+    const speed = v === null ? '-' : (v / k).toFixed(1) + unit + tr(' true, ', ' 实际，', ' 実速度、') + model.speed().n + tr(' shown', ' 显示', ' 表示');
+    return [[tr('Theme', '主题', 'テーマ'), held ? [tr('stopped by "Stop all"', '已被“全部停止”停止', '「すべて停止」により停止'), 1] : !theme ? [tr('stopped', '已停止', '停止中'), 1] : theme.rival ? [tr(named(theme.rival) + ' is on the cluster: stop it in its own app', named(theme.rival) + ' 正在占用仪表盘：请在其应用中停止', named(theme.rival) + ' がメーターを使用中です：そのアプリで停止してください'), 2] : why ? [tr('BMW\'s gauges are showing: ', '当前显示 BMW 原生仪表：', 'BMW 純正メーターを表示中：') + why, 1] : [feed.resting() ? tr('on the cluster until you leave the car', '显示在仪表盘，直到你离开车辆', '降車するまでメーターに表示') : tr('on the cluster', '已显示在仪表盘', 'メーターに表示中'), 0]], [tr('Cluster renderer', '仪表盘渲染器', 'メーター描画'), renderer], [tr('Phone map', '手机地图', 'スマートフォン地図'), picture],
+      [tr('Speed, revs', '车速、转速', '車速、回転数'), [speed + '     ' + (rpm === null ? '-' : Math.round(rpm) + ' rpm'), v === null ? 2 : 0]],
+      [tr('From the car', '来自车辆', '車両から'), [tr(r.got.length + ' of ' + (r.got.length + r.not.length) + ' kinds of values', '已收到 ' + r.got.length + ' / ' + (r.got.length + r.not.length) + ' 类数据', r.got.length + ' / ' + (r.got.length + r.not.length) + ' 種類の値を受信'), r.got.length ? 0 : 2]],
+      [tr('Not seen yet', '尚未收到', '未受信'), [r.not.map(kindWord).join(tr(', ', '，', '、')) || tr('nothing is missing', '无缺失', '欠けているものはありません'), r.not.length ? 1 : 0]],
+      [tr('Last start', '上次启动', '前回の起動'), [began.said || tr('not seen yet', '尚未记录', 'まだ記録はありません'), 0]],
+      [tr('Song, turn, call', '曲目、导航、通话', '曲、ターン、通話'), [[song, turn, call].join(tr(', ', '，', '、')), 0]]];
   }
   async function draw() {
     if (!screen) return;
@@ -116,8 +170,14 @@ function engine(c) {
     const t = screen.theme(), cv = screen.canvas(1600, 560).clear(t.bg), ink = t.text || '#ffffff', dim = t.dim || '#8a96a8', tone = [ink, '#e5b83a', '#ff7a66'];
     cv.text('Meridian ' + (c.spec && c.spec.version || ''), 60, 72, 44, ink, { literal: true, font: 'bold' });
     rows().forEach((r, i) => {
-      const s = r[1][0], y = 136 + i * 54, cut = s.length > 118 ? s.lastIndexOf(' ', 118) : -1, two = cut > 0;      // a long line is set smaller, a very long one in two
+      const s = r[1][0], y = 136 + i * 54;
       cv.text(r[0], 60, y, 30, dim, { literal: true });
+      if (CJK.test(s)) {                                     // Chinese/Japanese: fit by measured width, then break if need be
+        const fit = cjkLines(cv, s);
+        fit.lines.forEach((l, k) => cv.text(l, VALUE_X, fit.lines.length > 1 ? y - 16 + k * 30 : y, fit.size, tone[r[1][1]], { literal: true }));
+        return;
+      }
+      const cut = s.length > 118 ? s.lastIndexOf(' ', 118) : -1, two = cut > 0;      // a long line is set smaller, a very long one in two
       (two ? [s.slice(0, cut), s.slice(cut + 1, cut + 119)] : [s.slice(0, 118)]).forEach((l, k) => cv.text(l, 380, two ? y - 16 + k * 30 : y, s.length < 66 ? 32 : 24, tone[r[1][1]], { literal: true }));
     });
     await screen.ui.image('MAIN_GFX', cv);

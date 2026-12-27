@@ -27,10 +27,15 @@ function family(name) {
 /** Smallest baked size >= requested (downscaling looks better), else largest. */
 function get(name, size, text) {
     // Shared supplemental atlases avoid duplicating glyphs in every numeric size.
+    // Kana strings use the Japanese sheet (ja.json, kana + common kanji); a
+    // kanji-only string stays on cjk, which carries the app's kanji labels.
     if (text && /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/.test(text)) name = 'korean';
+    else if (text && /[\u3040-\u30ff\uff66-\uff9f]/.test(text)) name = 'ja';
     else if (text && /[\u3000-\u9fff\uff00-\uffef]/.test(text)) name = 'cjk';
     else if (text && /[\u0400-\u04ff]/.test(text)) name = 'cyrillic';
-    const fam = family(name) || family('label');
+    let fam = family(name);
+    if (!fam && name === 'ja') fam = family('cjk');
+    if (!fam) fam = family('label');
     if (!fam) return null;
     let best = null;
     for (const f of fam) if (f.size >= size && (!best || f.size < best.size)) best = f;

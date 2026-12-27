@@ -6,12 +6,23 @@
  *                                                   unit: for how many s the head unit had been up by then
  *   s.tick(now, on, why, there)      on: is the car switched on, null while nobody knows, why: what model.js says ('' while the theme may show),
  *                                    there: whether the cluster shows it
- *   s.said                           the line of the last start, '' before the first */
+ *   s.said                           the line of the last start, '' before the first. It is drawn in the language chosen
+ *                                    in the settings NOW (a language change re-words it), from the wait words kept below */
+const { tr } = require('./words');
+const { waitCanon, waitWord } = require('./page-words');
 const COLD = 180, GIVE_UP = 600000;                          // s after its own start in which the head unit counts as just started
 
 class Start {
-  constructor(o) { this.o = o; this.said = ''; this.fresh = true; this.on = false; this.from = null; this.last = 0; this.parts = []; }
-  add(what, ms) { const p = this.parts, l = p[p.length - 1]; if (l && l[0] === what) l[1] += ms; else p.push([what, ms]); }
+  constructor(o) { this.o = o; this.fresh = true; this.on = false; this.from = null; this.last = 0; this.parts = []; this.result = null; }
+  /* what the car/the app waited for, made the canonical English word so the same wait is one part and can be re-worded */
+  add(what, ms) { const p = this.parts, l = p[p.length - 1], key = waitCanon(what); if (l && l[0] === key) l[1] += ms; else p.push([key, ms]); }
+  /** the line of the last start in the language chosen now */
+  get said() {
+    const r = this.result; if (!r) return '';
+    const s = (ms) => (ms / 1000).toFixed(ms < 9950 ? 1 : 0) + tr(' s', ' 秒', ' 秒'), long = r.parts.filter((p) => p[1] >= 300);
+    return r.all < 300 ? tr('already there when the car was switched on', '车辆启动时已就绪', '車両の起動時には表示済みでした')
+      : s(r.all) + (long.length ? tr(': ', '：', '：') + long.map((p) => waitWord(p[0]) + ' ' + s(p[1])).join(tr(', ', '，', '、')) : '');
+  }
   tick(now, on, why, there) {
     const o = this.o, dt = now - this.last; this.last = now;
     if (on === null) { if (this.from !== null) this.add(this.why, dt); return; }
@@ -25,8 +36,8 @@ class Start {
     this.why = why || 'the cluster';
     if (now - this.from > GIVE_UP) { this.from = null; return; }
     if (why || !there) return;
-    const s = (ms) => (ms / 1000).toFixed(ms < 9950 ? 1 : 0) + ' s', all = now - this.from, long = this.parts.filter((p) => p[1] >= 300); this.from = null;
-    this.said = all < 300 ? 'already there when the car was switched on' : s(all) + (long.length ? ': ' + long.map((p) => p[0] + ' ' + s(p[1])).join(', ') : ''); o.log.info('start: ' + this.said);
+    this.result = { all: now - this.from, parts: this.parts.slice() }; this.from = null;
+    o.log.info('start: ' + this.said);
   }
 }
 

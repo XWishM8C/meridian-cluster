@@ -11,6 +11,7 @@
  * Otherwise its picture is 1088 x 480. Pulled up to our window that looks coarse, so the theme shows it as large as it is. */
 const fs = require('fs');
 const { mono } = require('./motion');
+const { tr } = require('./words');
 
 const FULL = [1632, 656], SMALL = [1088, 480];               // FULL: the same as in cluster-map-layouts.json
 const DIR = process.env.MERIDIAN_MAP_DIR || '/run/waze-on-cluster';
@@ -77,13 +78,15 @@ class PhoneMap {
   /* why the picture is not in the full size, and what to do about it */
   why() {
     const p = this.picture;
-    if (p.how === 'old') return 'update Maps on cluster in the Store';
-    if (p.how === 'sizes') return 'connect the phone again. It did not take it this time';
-    if (p.how === 'one' && this.plan === false) return 'the CarPlay in this car does not offer it';
-    return 'restart the head unit (Store > Settings), then connect the phone again' + (p.why ? '. CarPlay said: ' + p.why : '');
+    if (p.how === 'old') return tr('update Maps on cluster in the Store', '请在商店更新「Maps on cluster」', '「Maps on cluster」をストアで更新してください');
+    if (p.how === 'sizes') return tr('connect the phone again. It did not take it this time', '请重新连接手机，这次未正确应用尺寸', 'スマートフォンを再接続してください。今回はサイズが反映されませんでした');
+    if (p.how === 'one' && this.plan === false) return tr('the CarPlay in this car does not offer it', '本车的 CarPlay 不支持该尺寸', 'この車両の CarPlay ではこのサイズを利用できません');
+    return tr('restart the head unit (Store > Settings), then connect the phone again' + (p.why ? '. CarPlay said: ' + p.why : ''),
+      '请重启车机（商店 > 设置），然后重新连接手机' + (p.why ? '。CarPlay 提示：' + p.why : ''),
+      'ヘッドユニットを再起動し（ストア > 設定）、スマートフォンを再接続してください' + (p.why ? '。CarPlay のメッセージ：' + p.why : ''));
   }
   /* for the app's page: [words, 0 good or 1 could be better] */
-  words() { return this.from ? ['on the cluster, but small. For the full size: ' + this.why(), 1] : ['on the cluster, in full size', 0]; }
+  words() { return this.from ? [tr('on the cluster, but small. For the full size: ', '已显示在仪表盘，但画面较小。要全屏：', 'メーターに表示中ですが小さいサイズです。全画面にするには：') + this.why(), 1] : [tr('on the cluster, in full size', '已显示在仪表盘，全屏', 'メーターにフルサイズで表示中'), 0]; }
 }
 
 module.exports = { PhoneMap, pictureOf, FULL, SMALL };

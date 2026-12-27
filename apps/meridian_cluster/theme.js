@@ -15,7 +15,9 @@
 const zlib = require('zlib');
 const { ClusterRender } = require('./cluster_render_client');
 const { Letters } = require('./letters');
+const { Han } = require('./han');
 const { Glide, Fade, inOut, mono, clamp } = require('./motion');
+const { tr, getLanguage } = require('./words');
 const { COLORS, mmss, FREE } = require('./model');
 const { FULL } = require('./phonemap');
 const jpeg = require('./jpeg');
@@ -75,7 +77,8 @@ const GUARD = /^loss guard: .*$/m;                                        // and
 class Theme {
   /* o: { app, socket, atlas, log } */
   constructor(o) {
-    this.o = o; this.log = o.log; this.L = new Letters(o.atlas);
+    this.han = new Han(o.atlas, { log: o.log });            // CJK/kana glyph tiles, on top of the baked atlas
+    this.o = Object.assign({}, o, { atlas: this.han.atlas }); this.log = o.log; this.L = new Letters(this.o.atlas);
     this.shown = false; this.hiddenAt = null; this.bootAt = -1e9; this.quick = false; this.sweepTill = 0;
     this.all = []; this.G = {}; this.D = {};
     this.rival = null; this.askedAt = -1e9; this.readyAt = 0;   // rival: the name of another theme on the cluster, null until the service has said
@@ -151,6 +154,27 @@ class Theme {
     l.ref = this.cr.text(P); group.layers.push(l); this.all.push(l); return l;
   }
 
+  /* Dynamic text: the baked atlas covers Latin and Cyrillic; Chinese, Japanese and other glyphs the atlas lacks come
+   * from the paged Noto tiles on the app's own atlas (han.js). A line with none of those keeps the old, exact path. */
+  needs(set, text) { for (const c of String(text == null ? '' : text)) if (this.han && this.han.has(set, c)) return true; return false; }
+  /* may this line be shown as it is? A title is still readable when up to a third of its glyphs are missing, as before,
+   * but a glyph the paged font carries counts as present. */
+  covers(set, text) {
+    const all = Array.from(String(text == null ? '' : text)).filter((c) => c.trim() !== ''); if (!all.length) return false;
+    return all.filter((c) => this.L.put(set, c) !== '' || (this.han && this.han.has(set, c))).length >= all.length * 0.67;
+  }
+  /* a line no wider than room: { s, w }. With paged glyphs this scrolls or ends in "…" through han.line. */
+  fit(set, text, room, scroll) {
+    text = String(text == null ? '' : text);
+    if (this.needs(set, text)) return this.han.line(this.L, set, text, room, !!scroll, mono());
+    return this.L.fit(set, text, room);
+  }
+  /* a part of a composed line: glyph codes for this set, including paged glyphs when it needs them. */
+  part(set, text) {
+    text = String(text == null ? '' : text);
+    return this.needs(set, text) ? this.han.encode(set, text) : this.L.put(set, text);
+  }
+
   uniform(l, name, v) { const k = v.map(fine), key = k.join(); if (l.u[name] === key) return; l.u[name] = key; this.cr.uniform(l.ref, name, k); }
   place(l, x, y, w, h) { const r = [x, y, w === undefined ? l.r[2] : w, h === undefined ? l.r[3] : h]; if (same(r, l.r)) return; l.r = r; this.cr.set(l.ref, { x: r[0], y: r[1], w: r[2], h: r[3] }); if (l.kind === 'effect' && !l.plain) this.uniform(l, 'u_r', r); }
   write(l, line) { if (l.line === line) return; l.line = line; this.cr.setText(l.ref, line); }
@@ -212,8 +236,11 @@ class Theme {
   make() {
     const cr = this.cr, A = this.o.atlas, D = (n, v) => this.dial(n, v), E = (g, fs, r, o) => this.effect(g, fs, r, o || {}), T = (g, set, p, c, o) => this.text(g, set, p, c, o);
     this.px = [1 / A.w, 1 / A.h];
-    this.atlas = cr.asset({ target: 'panel', format: 'r8', w: A.w, h: A.h, sampling: 'bilinear' }); cr.pixels(this.atlas, null, zlib.inflateRawSync(Buffer.from(A.z, 'base64')));
+    /* The baked atlas is the top of the grown one: han.js appends its slot rows below it. */
+    const shelf = zlib.inflateRawSync(Buffer.from(A.z, 'base64')), sheet = Buffer.alloc(A.w * A.h); shelf.copy(sheet);
+    this.atlas = cr.asset({ target: 'panel', format: 'r8', w: A.w, h: A.h, sampling: 'bilinear' }); cr.pixels(this.atlas, null, sheet);
     this.fonts = {}; Object.keys(A.fonts).forEach((n) => { const f = A.fonts[n]; this.fonts[n] = cr.font(this.atlas, { line: f.line, glyphs: f.glyphs, kerning: f.kerning }); });
+    this.han.bind(cr, this.atlas);
     this.art = cr.asset({ target: 'panel', format: 'rgba8', w: ART[0], h: ART[1], sampling: 'bilinear' });
     this.backs = [0, 1].map(() => cr.asset({ target: 'panel', format: 'rgba8', w: behind.W, h: behind.H, sampling: 'bilinear' })); this.backs.forEach((ref) => cr.pixels(ref, null, Buffer.alloc(behind.W * behind.H * 4)));      // a layer waits until all its pictures are there
     this.back = { picture: null, made: null, on: false }; this.cover(null, false);
@@ -479,21 +506,21 @@ class Theme {
     this.heat(this.oil, V.oil, this.last.over); this.heat(this.water, V.water, false); this.fade(G.oil, V.oil ? 1 : 0, 500); this.fade(G.water, V.water ? 1 : 0, 500);
     const light = of(V.light), e = this.D.engine.b; if (!this.V || light.some((v, i) => Math.abs(v - e[i]) > 0.012)) this.turn('engine', light, this.V ? 1500 : 0);
     const free = this.D.lim.b[0]; if (V.free !== free) this.turn('lim', [V.free], this.V ? 900 * Math.min(2, Math.abs(V.free - free)) : 0, true);
-    this.turn('live', [V.off && !this.sweepTill ? 0.4 : 1], 400); if (V.word) { this.write(this.word, L.put('n37', V.word)); this.tint(this.word, V.word === 'OFF' ? C.soft : C.green); } this.fade(G.ready, V.word ? 1 : 0, 400); this.frost(V);
+    this.turn('live', [V.off && !this.sweepTill ? 0.4 : 1], 400); if (V.word) { const word = getLanguage() === 'en' ? V.word : tr(V.word === 'OFF' ? 'OFF' : 'READY', V.word === 'OFF' ? '关闭' : '就绪', V.word === 'OFF' ? 'オフ' : '準備完了'); this.write(this.word, this.part('n37', word)); this.tint(this.word, V.word === 'OFF' ? C.soft : C.green); } this.fade(G.ready, V.word ? 1 : 0, 400); this.frost(V);
 
     // foot line
     if (V.outside) { const icy = V.outside.icy; this.write(this.outside, L.icon(icy ? 'ruleice' : 'ruleout') + L.icon(icy ? 'icy' : 'outside') + L.put('n33', V.outside.num) + u('temp', 'n33', '°F', '°C')); this.tint(this.outside, icy ? C.ice : C.ink); }
     this.fade(G.outside, V.outside ? 1 : 0, 500);
     if (V.mileage) this.write(this.mileage, L.icon(V.mileage.length > 6 ? 'rule258' : 'rule226') + L.icon('road') + L.put('n33', V.mileage) + u('distance', 'n33', 'mi', 'km')); this.fade(G.mileage, V.mileage ? 1 : 0, 500);
-    this.write(this.date, L.put('t22', V.date)); this.write(this.time, L.icon('rule166') + L.put('n33', V.time));
+    this.write(this.date, this.part('t22', V.date)); this.write(this.time, L.icon('rule166') + L.put('n33', V.time));
     if (V.message !== this.message) { this.message = V.message; this.messageAt = now; if (!V.message) { this.cr.cutout('panel', null, 1); this.hole = false; } }
     if (V.message && !this.hole && now - this.messageAt > 280) { this.hole = true; this.cr.cutout('panel', MESSAGE, 1); }
     const who = V.call || V.song, foot = !!(V.map && who && !V.message && !V.notice), music = !!(!V.map && who), quiet = music && !V.sum, card = foot && V.card;
     this.fade(G.foot, foot ? 1 : 0, moving ? 825 : 350, moving && V.map ? 275 : 0); this.fade(G.quiet, quiet ? 1 : 0, moving ? 550 : 350, late);
     this.backdrop(music && !V.call, moving ? 550 : 700, late);
     this.fade(G.trip, !V.map && !V.message && !V.notice && !V.sum ? 1 : 0, moving ? 550 : 350, late);
-    if (V.hint) { this.write(this.hint, L.put('a27', V.hint)); this.tint(this.hint, this.back.on ? C.soft : C.dim); } this.fade(G.hint, V.hint ? 1 : 0, 550, late);
-    if (G.trip.goal) { const units = [u('distance', 'n33', 'mi', 'km'), L.unit('n33', 'min')]; const p = []; V.trip.forEach((s, i) => p.push([180 * i, 'n33', L.icon(i ? 'timeword' : 'tripword') + L.icon('ruletrip')], [1 + 180 * i, 'n33', L.put('n33', s) + units[i]])); this.write(this.trip, L.line(p)); }
+    if (V.hint) { this.write(this.hint, this.needs('a27', V.hint) ? this.fit('a27', V.hint, 600, false).s : L.put('a27', V.hint)); this.tint(this.hint, this.back.on ? C.soft : C.dim); } this.fade(G.hint, V.hint ? 1 : 0, 550, late);
+    if (G.trip.goal) { const units = [u('distance', 'n33', 'mi', 'km'), getLanguage() === 'en' ? L.unit('n33', 'min') : this.part('n33', tr('min', '分钟', '分'))]; const p = []; V.trip.forEach((s, i) => p.push([180 * i, 'n33', L.icon(i ? 'timeword' : 'tripword') + L.icon('ruletrip')], [1 + 180 * i, 'n33', L.put('n33', s) + units[i]])); this.write(this.trip, L.line(p)); }
     if (V.card !== this.cardSeen) { this.cardSeen = V.card; this.log.info('theme: card ' + (V.card ? 'open' : 'close') + ' requested'); }
     // the song card owns and moves the glass itself. A BMW notice takes the glass over (lift/fade are left to that path)
     if (V.notice) {
@@ -522,7 +549,7 @@ class Theme {
   /* one snowflake in the middle of the frosted part, while the engine runs, and how many minutes it will be there, if there is
    * room for them. OFF and READY stand in its place */
   frost(V) {
-    const cold = V.free < FREE, L = this.L, min = V.minutes && FREE - V.free >= 4 ? L.skip(8) + L.put('b25', V.minutes) + L.unit('b25', 'min') : '';
+    const cold = V.free < FREE, L = this.L, min = V.minutes && FREE - V.free >= 4 ? L.skip(8) + L.put('b25', V.minutes) + (getLanguage() === 'en' ? L.unit('b25', 'min') : this.part('b25', tr('min', '分钟', '分'))) : '';
     if (cold) this.write(this.flake, L.icon('flake') + min);
     if (cold) { const dx = Math.round(REV.u * (Math.min(V.free / 2, 6) - 3) / 2); if (dx !== this.last.dx) { this.move(this.flake, 'translate', [[0, this.last.dx, 0, 0], [this.V ? 900 : 10, dx, 0, 0]]); this.last.dx = dx; } }
     this.fade(this.G.flake, !cold || this.last.over || V.off ? 0 : 1, this.last.over ? 180 : 600);
@@ -539,7 +566,7 @@ class Theme {
   song(V, foot, quiet) {
     const L = this.L, call = V.call, s = V.song, plays = !!call || s.playing, bar = !call && s.len > 0;
     let title = call ? call.title : s.title, sub = call ? call.sub : s.artist; const loud = !call && V.volume !== null && V.volume !== undefined;
-    if (!L.can('t29', title)) { title = L.can('t29', sub) ? sub : call ? 'Phone call' : s.radio ? 'Radio' : 'Music'; if (title === sub) sub = ''; }
+    if (!this.covers('t29', title)) { title = this.covers('t29', sub) ? sub : call ? tr('Phone call', '电话', '通話') : s.radio ? tr('Radio', '收音机', 'ラジオ') : tr('Music', '音乐', '音楽'); if (title === sub) sub = ''; }
     const fill = loud ? V.volume / 100 || -1 : bar ? clamp(s.at / s.len, 0, 1) : -1, began = loud !== this.loud; this.loud = loud;
     if (fill < 0 !== this.last.fill < 0 || Math.abs(fill - this.last.fill) * 528 >= 0.4) { this.turn('song', [fill], fill < 0 || this.last.fill < 0 || !this.V ? 0 : began ? 220 : loud ? 120 : 0, !began); this.last.fill = fill; }
     this.turn('pause', [plays ? 0 : 1], this.V ? 150 : 0);
@@ -547,7 +574,7 @@ class Theme {
     // while somebody turns the volume, it stands where the artist does, and the line under the song is its level
     const level = (font, set) => L.icon('speaker' + font + (V.volume === 0 ? 0 : V.volume > 33 ? 2 : 1)) + L.put(set, V.volume);
     const lines = (w, a, b, room, ring, v) => {
-      this.write(w.title, L.fit(a, title, room).s); this.write(w.sub, loud && v ? level(v[0], v[1]) : L.fit(b, sub, room).s); if (v) { this.tint(w.sub, loud ? C.ink : C.dim); if (began) this.appear(w.sub); } this.tint(w.title, ink); this.uniform(w.bar, 'u_f', copper); this.uniform(w.phone, 'u_ring', [ring && call && call.ring ? 1 : 0]);
+      this.write(w.title, this.fit(a, title, room, false).s); this.write(w.sub, loud && v ? level(v[0], v[1]) : this.fit(b, sub, room, false).s); if (v) { this.tint(w.sub, loud ? C.ink : C.dim); if (began) this.appear(w.sub); } this.tint(w.title, ink); this.uniform(w.bar, 'u_f', copper); this.uniform(w.phone, 'u_ring', [ring && call && call.ring ? 1 : 0]);
     };
     if (foot) {
       lines(this.foot, 't29', 'a24', 459, true, ['T4', 'v25']); lines(this.card, 't35', 'a27', 321, true, ['T3', 'v28']); this.uniform(this.foot.bar, 'u_t', line);
@@ -557,7 +584,7 @@ class Theme {
     }
     if (quiet) {
       const Q = this.quiet, narrow = !!V.turn, room = narrow ? 390 : 440, d = bar ? 0 : 22; lines(Q, 't48', 'a32', room, false);
-      const w = bar ? room : Math.min(room, Math.max(L.fit('t48', title, room).w, L.fit('a32', call ? 'Incoming call' : sub, room).w)), x = Math.round((narrow ? 940 : 960) - (266 + w) / 2), tx = x + 266;
+      const w = bar ? room : Math.min(room, Math.max(this.fit('t48', title, room, false).w, this.fit('a32', call ? tr('Incoming call', '来电', '着信') : sub, room, false).w)), x = Math.round((narrow ? 940 : 960) - (266 + w) / 2), tx = x + 266;
       this.place(Q.cover, x, 168); this.place(Q.phone, x + 27, 195); this.place(Q.title, tx, 250 + d - Q.title.base); this.place(Q.sub, tx, 296 + d - Q.sub.base); this.place(Q.bar, tx, bar ? 338 : 346, bar ? w : Math.max(w, 260), 4); this.place(Q.times, tx, (bar ? 378 : 390) - Q.times.base);
       this.flag(Q.cover, !call); this.flag(Q.phone, call); this.flag(Q.bar, bar || loud); this.flag(Q.times, bar || loud);
       const grey = this.back.on ? C.soft : C.dim; this.tint(Q.sub, grey); this.tint(Q.times, loud ? C.ink : grey); if (began) this.appear(Q.times);      // lighter where the cover is behind them
@@ -664,8 +691,13 @@ class Theme {
     this.uniform(this.card.glass, 'u_c', c); this.place(N.car, x - 68, CARD.y - 5 - (!t && D.indexOf('trunk') >= 0 ? 6 : 0)); this.shape(N.car, t, t ? [] : D, c, C.amber); this.tint(N.hot, c); this.tint(N.calm, t ? C.soft : C.ink);
     if (t) {
       t.all.forEach((v, i) => { const low = i === t.i, set = (low ? 'q29' : 'p29') + (i < 2 ? 'up' : ''); (low ? hot : calm).push([x + (i % 2 ? 42 : -40) - K, set, L.put(set, v), i % 2 ? 'left' : 'right']); });
-      hot.push([CARD.x + 268 - K, 'n38', L.put('n38', t.gap) + L.unit('n38', t.unit + ' low')]); calm.push([CARD.x + 269 - K, 's26', L.icon('should') + L.put('s26', t.want)]);
-    } else calm = [[CARD.x + 226 - K, 'n38', L.icon('open' + (D.some((d) => d.length === 2) ? 'door' : D[0]))]];
+      const lowUnit = getLanguage() === 'en' ? L.unit('n38', t.unit + ' low') : L.unit('n38', t.unit) + this.part('n38', ' ' + tr('low', '低', '低'));
+      const should = getLanguage() === 'en' ? L.icon('should') : this.part('s26', tr('should', '应该为', '標準'));
+      hot.push([CARD.x + 268 - K, 'n38', this.part('n38', t.gap) + lowUnit]); calm.push([CARD.x + 269 - K, 's26', should + L.put('s26', t.want)]);
+    } else {
+      const kind = D.some((d) => d.length === 2) ? 'door' : D[0];
+      calm = [[CARD.x + 226 - K, 'n38', getLanguage() === 'en' ? L.icon('open' + kind) : this.part('n38', tr('open door', kind === 'door' ? '车门打开' : kind === 'trunk' ? '后备箱打开' : '引擎盖打开', kind === 'door' ? 'ドア開' : kind === 'trunk' ? 'トランク開' : 'ボンネット開'))]];
+    }
     this.write(N.hot, L.line(hot)); this.write(N.calm, L.line(calm));
   }
   /* the same, small on the foot line. Driving with something open makes it pulse */
@@ -683,18 +715,19 @@ class Theme {
 
   /* the drive in three numbers; two of them if nobody can say what it took */
   drive(o, us) {
-    const L = this.L, w = us.fuel && us.distance ? 256 : 290, all = [['road', o.far, us.distance ? 'mi' : 'km'], ['clock', o.time, o.hours ? 'h' : 'min']]; if (o.use) all.push(['pump', o.use, us.fuel ? 'mpg' : 'l/100 km']);
+    const L = this.L, lang = getLanguage(), w = us.fuel && us.distance ? 256 : 290;
+    const all = [['road', o.far, us.distance ? 'mi' : 'km', us.distance ? 'mi' : 'km'], ['clock', o.time, o.hours ? 'h' : 'min', o.hours ? tr('h', '小时', '時間') : tr('min', '分钟', '分')]]; if (o.use) all.push(['pump', o.use, us.fuel ? 'mpg' : 'l/100 km', us.fuel ? 'mpg' : 'l/100 km']);
     const x = Math.round(960 - (all.length * w + (all.length - 1) * SUM.gap) / 2), p = []; this.uniform(this.dusk, 'u_col', [x, w, w + SUM.gap, all.length]);
-    all.forEach((v, i) => { const X = x + i * (w + SUM.gap) - 460; p.push([X - 4, 'n60', L.icon('big' + v[0])], [X - 2, 'n60', L.put('n60', v[1]) + L.unit('n60', v[2])]); }); this.write(this.sum, L.line(p));
+    all.forEach((v, i) => { const X = x + i * (w + SUM.gap) - 460; p.push([X - 4, 'n60', L.icon('big' + v[0])], [X - 2, 'n60', L.put('n60', v[1]) + (lang === 'en' ? L.unit('n60', v[2]) : this.part('n60', v[3]))]); }); this.write(this.sum, L.line(p));
   }
 
   /* the next turn */
   route(t) {
-    this.ways(t); const N = this.next, L = this.L, exit = t.exit ? L.put('exit', 'EXIT ' + t.exit) : '', w = exit ? L.width('exit', exit) + 16 : 0, rx = TX(121) + (exit ? w + 10 : 0);
+    this.ways(t); const N = this.next, L = this.L, nonEn = getLanguage() !== 'en', exit = t.exit ? (nonEn ? this.part('exit', tr('EXIT ', '出口', '出口') + t.exit) : L.put('exit', 'EXIT ' + t.exit)) : '', w = exit ? L.width('exit', exit) + 16 : 0, rx = TX(121) + (exit ? w + 10 : 0);
     this.write(N.arrow, L.line([[0, 'n44', L.icon(t.icon)], [TX(120) - TX(72) + 40, 'n44', L.put('n44', t.dist) + (t.dist ? L.unit('n44', t.unit) : '')]]));
     this.write(N.exit, exit); if (exit) this.place(N.plate, TX(121), 150, w, 28); this.flag(N.plate, exit); this.flag(N.exit, exit);
-    this.place(N.road, rx, 174 - N.road.base); this.write(N.road, L.fit('t27', t.road, Math.round(TURN.x + TURN.w + 12) - rx).s);
-    this.write(N.at, t.at || t.left ? L.line([[0, 'n27', L.icon('flag')], [TX(97) - TX(68), 'n27', L.put('n27', t.at)]]) : ''); this.write(N.left, L.put('t24', t.left));
+    this.place(N.road, rx, 174 - N.road.base); this.write(N.road, this.fit('t27', t.road, Math.round(TURN.x + TURN.w + 12) - rx, false).s);
+    this.write(N.at, t.at || t.left ? L.line([[0, 'n27', L.icon('flag')], [TX(97) - TX(68), 'n27', L.put('n27', t.at)]]) : ''); this.write(N.left, this.needs('t24', t.left) ? this.fit('t24', t.left, 260, false).s : L.put('t24', t.left));
     const near = Math.round(t.near * 1000) / 1000, was = this.last.near;
     if (near === was) return; this.last.near = near;
     if (near < was - 0.2 || !this.G.turn.vis) { const d = this.D.near; this.near.from(near); d.b = [near]; this.fix(d); } else this.near.to(near);       // a new turn starts empty at once
@@ -708,7 +741,7 @@ class Theme {
       const x = 62 + i * step, bend = l.ways.filter((k) => k !== 'straight')[0], s = l.ways.length === 2 && l.ways.indexOf('straight') >= 0 ? (/L$/.test(bend) ? 1 : -1) : 0;
       l.ways.map((k) => [x + s * (k === 'straight' ? 8 : 1), 'n33', L.icon('lane' + k + (k === l.take ? '' : 'dim'))]).sort((a, b) => a[0] - b[0]).forEach((q) => p.push(q)); if (i < n - 1) p.push([x + Math.round(step / 2), 'n33', L.icon('lanes')]);
     });
-    if (t.then) p.push([w - 42, 'n33', L.icon('then'), 'right'], [w - 36, 'n33', L.icon('then' + t.then)]);
+    if (t.then) p.push([w - 42, 'n33', getLanguage() === 'en' ? L.icon('then') : this.part('n33', tr('then', '然后', '次')), 'right'], [w - 36, 'n33', L.icon('then' + t.then)]);
     this.uniform(W.glass, 'u_g', [LANES.x - 1262, 45, w, LANES.h]); this.write(W.ways, L.line(p));
   }
 

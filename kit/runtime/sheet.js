@@ -19,10 +19,22 @@
  */
 const { withAlpha } = require('./canvas');
 const G = require('./gauges');
-const { t: translate } = require('./i18n');
+const { t: translate, setRuntimeLanguage, getRuntimeLanguage } = require('./i18n');
 
 const W = 1600, TOP = 46, BOTTOM = 512;
 const ROW_H = 66, GAP = 8;
+
+/* ---------------- the kit's own words in the language chosen at runtime ----------------
+ * An app whose settings offer a language (app.json "language") can have the kit draw its built-in labels - the sheet's
+ * Settings / Version / Back / Done, "Stop all", "Settings history", the QR log pages, the tabs - in the language the
+ * driver picked. mgu.js (and an app that runs under another harness, as Meridian's bench does) calls setLanguage() with
+ * the resolved code: 'zh-CN', 'ja-JP' or 'en' (any other code keeps English). Other kit apps never call it, so their
+ * labels stay exactly as they were (the build-time locale still applies through translate()). The state itself lives
+ * in i18n.js, whose t() stops re-translating strings while a runtime language is chosen. */
+function setLanguage(code) { return setRuntimeLanguage(code); }
+function getLanguage() { return getRuntimeLanguage(); }
+/** The kit's own text in the runtime language: English unless Simplified Chinese or Japanese was chosen. */
+function word(en, zh, ja) { const l = getRuntimeLanguage(); return l === 'zh-CN' ? zh : l === 'ja-JP' ? ja : en; }
 
 /* ---------------- drawing helpers ---------------- */
 function pill(r, t, x, y, w, h, label, on, opts) {
@@ -42,7 +54,7 @@ function chevron(r, t, x, y, c) {
     r.line(x + 9, y, x, y + 9, 3, c);
 }
 function fit(r, s, size, w, font) {
-    s = translate(String(s));
+    s = translate(String(s));       // (i18n.t: no translation while an app has chosen a runtime language)
     if (r.textWidth(s, size, { font }) <= w) return s;
     while (s.length > 1 && r.textWidth(s + '...', size, { font }) > w) s = s.slice(0, -1);
     return s + '...';
@@ -107,9 +119,20 @@ function values(s, settings) {
         // a value's text in the unit chosen (mgu.js Settings.numberText: "labels", "unitBy")
         const text = (v) => (settings && settings.numberText ? settings.numberText(s, v)
             : s.labels && s.labels[String(v)] !== undefined ? s.labels[String(v)] : String(v) + (s.unit ? ' ' + s.unit : ''));
-        return (s.steps || []).map((v) => [v, text(v) + (s.markDefault && v === s.default ? ' (default)' : '')]);
+        return (s.steps || []).map((v) => [v, text(v) + (s.markDefault && v === s.default ? word(' (default)', '（默认）', '（既定）') : '')]);
     }
     return null;
+}
+
+/** The current value of a setting as the sheet shows it. Bool and the number's "(default)" are the kit's own words. */
+function display(settings, s) {
+    const v = settings.get(s.key);
+    if (s.type === 'bool') return v ? word('On', '开启', 'オン') : word('Off', '关闭', 'オフ');
+    if (s.type === 'number') {
+        const text = settings.numberText ? settings.numberText(s, v) : String(v) + (s.unit ? ' ' + s.unit : '');
+        return text + (s.markDefault && v === s.default ? word(' (default)', '（默认）', '（既定）') : '');
+    }
+    return settings.display(s.key);
 }
 
 /**
@@ -136,7 +159,7 @@ function listSheet(settings, title, opts) {
         return out;
     };
     const sh = {
-        title: title || 'Settings',
+        title: title || word('Settings', '设置', '設定'),
         focus: 0, open: null, sub: 0,        // open: the setting whose values are listed
         group: null, gfocus: 0,              // group: the group whose settings are listed (focus kept in gfocus)
         controller: false,                  // the controller was used: show where it is
@@ -149,7 +172,7 @@ function listSheet(settings, title, opts) {
             return entries(this.group).map((s) => (s.extra ? { label: s.extra.label, value: valueOf(s.extra), kind: s.extra.color ? null : 'more', color: s.extra.color }
                 : s.group && !s.key ? { label: s.group, kind: 'more' }
                 : s.type === 'bool' ? { label: s.label, kind: 'toggle', on: !!settings.get(s.key) }
-                    : { label: s.label, value: settings.display(s.key), kind: values(s) ? 'more' : null }));
+                    : { label: s.label, value: display(settings, s), kind: values(s) ? 'more' : null }));
         },
         draw(r, t) {
             // (its taps through fromChild too, so its Back / 'close' comes back here)
@@ -164,12 +187,12 @@ function listSheet(settings, title, opts) {
             if (!this.open) this.focus = Math.min(this.focus, rows.length - 1);
             // the header's tab names the sheet; a value list names its setting here
             if (this.open || this.group) r.text(this.open ? this.open.label : this.group, 44, TOP + 40, 32, t.text, { font: 'bold' });
-            else if (version) r.text('Version ' + version, 44, TOP + 38, 24, t.dim);
+            else if (version) r.text(word('Version ', '版本 ', 'バージョン ') + version, 44, TOP + 38, 24, t.dim);
             const targets = [];
             // Back (a value list) / Done (the settings): top right
             const bw = 150, bx = W - 40 - bw, by = TOP + 8;
             // (the controller reaches it turning up from the first row: place -1)
-            pill(r, t, bx, by, bw, 46, this.open || this.group ? 'Back' : 'Done', this.controller && (this.open ? this.sub : this.focus) === -1);
+            pill(r, t, bx, by, bw, 46, this.open || this.group ? word('Back', '返回', '戻る') : word('Done', '完成', '完了'), this.controller && (this.open ? this.sub : this.focus) === -1);
             targets.push({ x: bx - 10, y: by - 6, w: bw + 20, h: 58, act: () => this.back() });
             const rects = list(r, t, this.key(), rows, this.open ? this.sub : this.focus, TOP + 74, this.controller);
             rects.forEach((q) => targets.push(Object.assign(q, { act: () => { if (this.open) this.sub = q.i; else this.focus = q.i; return this.choose(); } })));
@@ -254,7 +277,7 @@ function cardSheet(spec) {
             if (sub) r.text(fit(r, sub, 24, w - 90), x + 44, y + 102, 24, accent);
             // close: top right
             const cw = 150, cx = x + w - cw - 24, cy = y + 24;
-            pill(r, t, cx, cy, cw, 46, 'Close', this.controller && this.focus === -1);
+            pill(r, t, cx, cy, cw, 46, word('Close', '关闭', '閉じる'), this.controller && this.focus === -1);
             targets.push({ x: cx - 10, y: cy - 6, w: cw + 20, h: 58, act: () => 'close' });
             // label / value tiles
             const rows = (get('rows') || []).filter(Boolean);
@@ -297,4 +320,8 @@ function cardSheet(spec) {
     return sh;
 }
 
-module.exports = { listSheet, cardSheet, list, pill, TOP };
+/* word is on listSheet too: mgu.js's wireSettings is cut out and run on its own by kit/tools/hu-stub.js with only
+ * listSheet in scope, and its own rows (QR log) use listSheet.word(). */
+listSheet.word = word;
+
+module.exports = { listSheet, cardSheet, list, pill, TOP, setLanguage, getLanguage, word };

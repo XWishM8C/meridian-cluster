@@ -25,7 +25,7 @@ const themes = require('./themes');
 const { Display } = require('./display');
 const { HmiText } = require('./hmi-text');
 const { getLanguage } = require('./i18n');
-const { listSheet } = require('./sheet');
+const { listSheet, word, setLanguage: setKitLanguage } = require('./sheet');
 const { qrLogSheet } = require('./qrlog');
 const { SafeBoot, settingNamed } = require('./safeboot');
 const { Panic } = require('./panic');
@@ -660,7 +660,9 @@ function wireSettings(ctx) {
             const d = ctx.display;
             if (d.sheet && d.sheet.settings) { d.closeSheet(); return null; }
             // every app's last row: its log as QR codes (qrlog.js), for an issue sent without SSH
-            const qrRow = { label: 'QR log', value: 'The app\'s log as codes to photograph', open: () => qrLogSheet({ file: LOG_FILE, app: SPEC.id, version: SPEC.version }) };
+            // (listSheet.word: this function is also cut out of here and run on its own by kit/tools/hu-stub.js, which
+            //  passes listSheet but not word)
+            const qrRow = { label: listSheet.word('QR log', '二维码日志', 'QR ログ'), value: listSheet.word('The app\'s log as codes to photograph', '把应用日志做成可拍照的二维码', 'アプリのログを撮影できる QR コードにします'), open: () => qrLogSheet({ file: LOG_FILE, app: SPEC.id, version: SPEC.version }) };
             // (the kit's own rows: Stop all at the top, Settings history before the QR log; ctx.kitFirstRows / kitRows)
             const sh = listSheet(settings, null, { version: SPEC.version, first: ctx.kitFirstRows,
                 extra: () => settingsRows.concat(ctx.kitRows ? ctx.kitRows() : [], [qrRow]) });
@@ -721,6 +723,17 @@ async function runInner(impl) {
     const boot = safeBoot.begin();
     if (boot.safe) log.warn('safe mode: ' + boot.fails + ' failed starts in a row, the last ' + (boot.last && boot.last.step) + ': ' + (boot.last && boot.last.error));
     const settings = new Settings(SPEC.settings, { memoryOnly: boot.safe });
+    // an app whose settings have a "language" choice: the kit's own labels (sheet chrome, Stop all, Settings history,
+    // tabs, ...) follow it. 'auto' (or any other value) keeps the language the package was built with; apps without
+    // such a setting leave the runtime language unset, exactly as before.
+    const applyKitLanguage = () => {
+        const code = settings.item('language') ? settings.get('language') : null;
+        setKitLanguage(code === 'zh-CN' || code === 'ja-JP' || code === 'en' ? code : getLanguage());
+    };
+    if (settings.item('language')) {
+        applyKitLanguage();
+        settings.onChange((k) => { if (k === 'language') applyKitLanguage(); });
+    }
     // Stop all (panic.js): every app's work on the car stopped and given back, from any app's settings
     const panic = new Panic(SPEC.id), panicFns = [];
     const onPanic = (fn) => {
@@ -988,7 +1001,7 @@ async function runInner(impl) {
         });
         const first = ctx.kitFirstRows;
         ctx.kitFirstRows = () => (on ? [
-            { label: 'Safe mode: Try normal start again', color: '#2fd27a', value: '', open: () => { sheet.focus = 0; sheet.press(); return null; } },
+            { label: word('Safe mode: Try normal start again', '安全模式：重试正常启动', 'セーフモード：通常起動を再試行'), color: '#2fd27a', value: '', open: () => { sheet.focus = 0; sheet.press(); return null; } },
         ] : []).concat(first());
         if (!scr) return;
         ctx.loop(scr.name, 2, () => {

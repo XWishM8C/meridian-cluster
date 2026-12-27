@@ -278,7 +278,8 @@ test('songs: a new one opens the card for six seconds', async () => {
 });
 test('songs: titles of every kind', async () => {
   const long = 'Symphony No. 9 in D minor, Op. 125 "Choral": IV. Finale. Presto – Allegro assai – Alla marcia – Andante maestoso';
-  for (const [title, artist, a, b] of [[long, long, /^Symphony No\. 9.*…$/, /^Symphony No\. 9.*…$/], ['Группа крови', 'Кино', /./, /./], ['Μια πόλη', 'Ελένη', 'Music', /^$|undefined/], ['夜に駆ける', 'YOASOBI', 'YOASOBI', /^$|undefined/], ['🔥🔥🔥', 'Mira Holt', 'Mira Holt', /^$|undefined/],
+  /* Japanese titles are drawn by the paged CJK/kana atlas (han.js), which bench/eyes cannot decode; tools/test-i18n.js covers them. */
+  for (const [title, artist, a, b] of [[long, long, /^Symphony No\. 9.*…$/, /^Symphony No\. 9.*…$/], ['Группа крови', 'Кино', /./, /./], ['Μια πόλη', 'Ελένη', 'Music', /^$|undefined/], ['🔥🔥🔥', 'Mira Holt', 'Mira Holt', /^$|undefined/],
     ['Für Elise', 'Béla Bartók', 'Für Elise', 'Béla Bartók'], ['Łódź', 'Šarūnas', /dź$/, /ar.nas$/], ['1979', 'The Band', '1979', 'The Band'], ['Only a title', '', 'Only a title', /^$|undefined/], ['A\u0000B\u202e\nC', 'x\ty', /^A.*B.*C$/, /x.*y/], ['a'.repeat(3000), 'b'.repeat(3000), /^a+…$/, /^b+…$/]]) {
     await still({ map: true, song: song(title, artist) }); const s = await until(title.slice(0, 30), (x) => x['card.title'] !== undefined && (a instanceof RegExp ? a.test(x['card.title']) : x['card.title'] === a) && (b instanceof RegExp ? b.test(String(x['card.sub'])) : x['card.sub'] === b), 4000); if (s.cut) throw new Error('cut: ' + s.cut);
   }

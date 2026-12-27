@@ -8,6 +8,7 @@
 const { turnOf } = require('./turns');
 const { mono, clamp } = require('./motion');
 const { VEHICLE } = require('./vehicle');
+const { tr } = require('./words');
 
 const MILE = 1.609344;
 const UNITS = ['unit_speed', 'unit_distance', 'unit_temp', 'unit_fuel'];      // the settings, each 'us' or 'metric'
@@ -16,6 +17,7 @@ const TANK = VEHICLE.tankL;                                  // litres in the G2
 const OIL = VEHICLE.oil, WATER = VEHICLE.water;
 const ICE = [143, 208, 255], SILVER = [212, 218, 226], COPPER = [214, 152, 106], AMBER = [255, 172, 38], RED = [255, 70, 56];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ZDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], JDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 const k01 = (v) => clamp(v, 0, 1);
 const mix = (a, b, k) => a + (b - a) * k;
@@ -73,11 +75,11 @@ class Model {
   why(on, lit, trouble) {
     const F = this.o.feed, c = F.car, m = this.o.set('modes'), calm = Math.min(lit, mono() - F.turned), shut = mono() - F.door.at;
     if (F.isOff()) {
-      if (!F.resting()) return 'the car is off'; if (on) return ''; if (!F.came) return 'the car is off';
-      if (trouble) return 'the car is off, and the cluster went dark a moment ago'; if (F.ajar()) return 'a door is open'; if (calm < 2000 || shut < 1000) return 'you have just got in';
-    } else if (!on && trouble && calm < 5000) return 'the cluster went dark a moment ago';
-    if (F.speed() === null) return 'no speed from the car';
-    if (m === 'sport' && c.sport !== true) return 'only in Sport'; if (m === 'calm' && c.sport === true) return 'not in Sport';
+      if (!F.resting()) return tr('the car is off', '车辆已关闭', '車両はオフです'); if (on) return ''; if (!F.came) return tr('the car is off', '车辆已关闭', '車両はオフです');
+      if (trouble) return tr('the car is off, and the cluster went dark a moment ago', '车辆已关闭，仪表盘刚刚熄灭', '車両はオフで、メーターが先ほど消灯しました'); if (F.ajar()) return tr('a door is open', '有车门打开', 'ドアが開いています'); if (calm < 2000 || shut < 1000) return tr('you have just got in', '你刚进入车辆', '搭乗したばかりです');
+    } else if (!on && trouble && calm < 5000) return tr('the cluster went dark a moment ago', '仪表盘刚刚熄灭', 'メーターが先ほど消灯しました');
+    if (F.speed() === null) return tr('no speed from the car', '车辆未提供车速', '車両から車速を受信していません');
+    if (m === 'sport' && c.sport !== true) return tr('only in Sport', '仅在 Sport 模式下显示', 'Sport モードのみ表示'); if (m === 'calm' && c.sport === true) return tr('not in Sport', 'Sport 模式下不显示', 'Sport モードでは表示しません');
     return '';
   }
 
@@ -110,8 +112,9 @@ class Model {
 
   clock(ms) {                                                // the time of day as the car shows it
     const off = this.o.offset(), d = new Date(ms + (off === null ? 0 : off * 60000)), g = (u, l) => (off === null ? l.call(d) : u.call(d)), D = Date.prototype;
-    const h = g(D.getUTCHours, D.getHours), m = g(D.getUTCMinutes, D.getMinutes), day = DAYS[g(D.getUTCDay, D.getDay)], n = g(D.getUTCDate, D.getDate), mon = MONTHS[g(D.getUTCMonth, D.getMonth)];
-    return { time: (this.o.set('clock') === '24h' ? two(h) : h % 12 || 12) + ':' + two(m), date: this.metric() ? day + ' ' + n + ' ' + mon : day + ', ' + mon + ' ' + n };
+    const h = g(D.getUTCHours, D.getHours), m = g(D.getUTCMinutes, D.getMinutes), day = DAYS[g(D.getUTCDay, D.getDay)], n = g(D.getUTCDate, D.getDate), mon = MONTHS[g(D.getUTCMonth, D.getMonth)], wd = g(D.getUTCDay, D.getDay), mo = g(D.getUTCMonth, D.getMonth);
+    const en = this.metric() ? day + ' ' + n + ' ' + mon : day + ', ' + mon + ' ' + n;
+    return { time: (this.o.set('clock') === '24h' ? two(h) : h % 12 || 12) + ':' + two(m), date: tr(en, (mo + 1) + '月' + n + '日 ' + ZDAYS[wd], (mo + 1) + '月' + n + '日(' + JDAYS[wd] + ')') };
   }
 
   /* since: while the light welcomes the driver, only messages that have come after it began count */
@@ -156,7 +159,7 @@ class Model {
     const M = this.o.media, song = M.song, call = M.call(), p = song ? M.time() : null;
     V.song = song ? { key: song.key, title: song.title, artist: song.artist, radio: song.radio, playing: M.playing(), at: p ? p.at : 0, len: p ? p.len : 0 } : null;
     if (this.count === null) this.count = M.count; else if (M.count !== this.count) { this.count = M.count; this.openTill = now + 6000; }
-    V.call = call ? { title: call.name || 'Phone call', sub: call.state === 'ringing' ? 'Incoming call' : call.state === 'dialing' ? 'Calling' : call.state === 'held' ? 'On hold' : mmss(call.s), ring: call.state === 'ringing' } : null;
+    V.call = call ? { title: call.name || tr('Phone call', '电话', '通話'), sub: call.state === 'ringing' ? tr('Incoming call', '来电', '着信') : call.state === 'dialing' ? tr('Calling', '呼叫中', '発信中') : call.state === 'held' ? tr('On hold', '保持', '保留') : mmss(call.s), ring: call.state === 'ringing' } : null;
     const rings = !!(call && /ing$/.test(call.state)), N = this.notice;
     if (rest || (N.what === 'door' && !go) || (N.what === 'tire' && !tire)) N.till = 0; V.notice = !V.message && !rings && now < N.till ? N.what : '';      // BMW's own words go first, then who calls
     V.card = V.map && !V.message && !V.notice && (now < this.openTill || rings);
@@ -165,7 +168,7 @@ class Model {
     V.next = V.limit && c.next ? c.next.value : null;
     V.turn = on('turns') && !V.sum ? this.next(this.o.nav.next(), now, wall, far) : null;
     // what to say while the map is not there
-    V.hint = !showMap || rest || V.sum || V.map || !map.there ? '' : this.phone !== true ? (now - this.began < 60000 ? 'Waiting for your phone' : '') : mode !== 'nav' && now - this.phoneAt > 20000 && !map.bmw && !V.turn ? 'Start a route on your phone' : '';
+    V.hint = !showMap || rest || V.sum || V.map || !map.there ? '' : this.phone !== true ? (now - this.began < 60000 ? tr('Waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中') : '') : mode !== 'nav' && now - this.phoneAt > 20000 && !map.bmw && !V.turn ? tr('Start a route on your phone', '请在手机上开始导航', 'スマートフォンでナビを開始してください') : '';
     return V;
   }
 
@@ -210,7 +213,7 @@ class Model {
     const g = this.o.feed.car.goal; if (g !== this.goalOf) { this.goalOf = g; this.goalAt = g.s === null ? null : wall - (now - g.at) + g.s * 1000; }
     const T = this.turn; if (t.lanes || t.then) T.near = T.near || d === null || d < (t.long ? 1300 : 260);      // lanes matter only when they are there to be seen
     const left = [], way = t.dtd !== null && t.m !== null ? t.dtd + d : g.m;
-    if (this.goalAt !== null) { const min = Math.max(1, Math.round((this.goalAt - wall) / 60000)); left.push(min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + two(min % 60)); }
+    if (this.goalAt !== null) { const min = Math.max(1, Math.round((this.goalAt - wall) / 60000)); left.push(min < 60 ? min + tr(' min', ' 分钟', ' 分') : tr(Math.floor(min / 60) + ' h ' + two(min % 60), Math.floor(min / 60) + ' 小时 ' + two(min % 60) + ' 分', Math.floor(min / 60) + '時間' + two(min % 60) + '分')); }
     if (way !== null && way > 0) left.push(far(way / 1000) + (this.us('distance') ? ' mi' : ' km'));
     return { icon: t.icon, dist: t.dist, unit: t.unit, exit: t.exit, road: t.road, near: d === null ? 0 : k01(1 - d / (t.long ? 800 : 320)), at: this.goalAt === null ? '' : this.clock(this.goalAt).time, left: left.join(' · '), lanes: T.near ? t.lanes : null, then: T.near ? t.then : '' };
   }

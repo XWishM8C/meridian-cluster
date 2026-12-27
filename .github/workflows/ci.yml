@@ -25,6 +25,9 @@ jobs:
           node-version: 22
       - run: node tools/check-es2017.js
       - run: node tools/check-node8.js
+      - run: node tools/test-han.js
+      - run: node tools/check-kit-fonts.js
+      - run: node tools/test-i18n.js
       - run: node tools/test-release.js
       - run: node tools/test-install.js
       - run: node bench/test.js
