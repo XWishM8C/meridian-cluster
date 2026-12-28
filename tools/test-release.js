@@ -6,10 +6,11 @@
  *   node tools/test-release.js */
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const { pack, unpack, sha256, ROOT, ID } = require('./release'), { conflict, older } = require('./publish'), { decide } = require('./wait-ci');
+const BETA = 'meridian_cluster_beta';
 
 let done = 0;
 function ok(is, what, but) { if (!is) throw new Error('FAIL ' + what + (but === undefined ? '' : '\n     ' + (typeof but === 'string' ? but : JSON.stringify(but)))); done++; console.log('ok   ' + what); }
-const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', ID, 'app.json'), 'utf8')), NAME = ID + '@' + spec.version + '.tgz', REPO = 'test/not-a-real-one';
+const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', ID, 'app.json'), 'utf8')), betaSpec = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', BETA, 'app.json'), 'utf8')), NAME = ID + '@' + spec.version + '.tgz', BETA_NAME = BETA + '@' + betaSpec.version + '.tgz', REPO = 'test/not-a-real-one';
 const json = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
 const GH = `#!/usr/bin/env node
@@ -39,7 +40,8 @@ function rig(root) {
   const bin = path.join(root, 'bin'); let n = 0; fs.mkdirSync(bin); shim(bin, 'gh', GH);
   return (release, more, env) => {
     const log = path.join(root, 'log' + (++n)); fs.writeFileSync(log, '');
-    const r = cp.spawnSync(process.execPath, [path.join(__dirname, 'publish.js'), '--repo', REPO, '--work', path.join(root, 'work' + n), '--allow-dirty'].concat(more || []), { encoding: 'utf8', env: Object.assign({}, process.env, { PATH: bin + path.delimiter + process.env.PATH, GH_TOKEN: '', GITHUB_TOKEN: '', FAKE_RELEASE: release, FAKE_LOG: log }, env) });
+    const extra = more && more.indexOf('--id') >= 0 ? more : ['--id', ID].concat(more || []);
+    const r = cp.spawnSync(process.execPath, [path.join(__dirname, 'publish.js'), '--repo', REPO, '--work', path.join(root, 'work' + n), '--allow-dirty'].concat(extra), { encoding: 'utf8', env: Object.assign({}, process.env, { PATH: bin + path.delimiter + process.env.PATH, GH_TOKEN: '', GITHUB_TOKEN: '', FAKE_RELEASE: release, FAKE_LOG: log }, env) });
     const calls = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
     return { good: r.status === 0, said: r.stdout + r.stderr, up: calls.filter((c) => c[1] === 'upload').map((c) => path.basename(c[3]) + (c.indexOf('--clobber') > 0 ? ' over' : '')).join(', '), calls: calls.map((c) => c.slice(0, 2).join(' ')) };
   };
@@ -47,16 +49,25 @@ function rig(root) {
 const list = (dir) => fs.readdirSync(dir).sort().map((f) => f + ' ' + sha256(fs.readFileSync(path.join(dir, f)))).join('\n');
 
 function testPack(root) {
-  const one = path.join(root, 'one'), two = path.join(root, 'two'), c = pack(one, 'https://x/').components[0]; pack(two, 'https://x/');
+  const one = path.join(root, 'one'), two = path.join(root, 'two'), cat = pack(one, 'https://x/'); pack(two, 'https://x/');
   ok(list(one) === list(two), 'the same files give the same bytes');
+  const components = cat.components, c = components.filter((x) => x.id === ID)[0], b = components.filter((x) => x.id === BETA)[0];
+  ok(components.length === 2 && c && b && components[0].id === ID, 'one catalog carries both app components', components.map((x) => x.id));
   const data = fs.readFileSync(path.join(one, NAME)), files = unpack(data), p = JSON.parse(files.get('package/package.json').data.toString('utf8')), names = Array.from(files.keys());
-  ok(c.artifact.name === NAME && c.artifact.size === data.length && c.artifact.sha256 === sha256(data) && c.artifact.url === 'https://x/' + NAME, 'the catalog describes the package as it is', c.artifact);
-  ok(c.iconSha256 === sha256(fs.readFileSync(path.join(one, c.icon))), 'and the icon');
+  ok(c.artifact.name === NAME && c.artifact.size === data.length && c.artifact.sha256 === sha256(data) && c.artifact.url === 'https://x/' + NAME, 'the catalog describes the official package as it is', c.artifact);
+  ok(c.iconSha256 === sha256(fs.readFileSync(path.join(one, c.icon))), 'and its icon');
   ok(c.id === ID && c.version === spec.version && c.requires['cluster-render'] && c.requires['waze-on-cluster'] && c.mguHmi.join() === 'ID7', 'it asks for the renderer and Maps on cluster, for iDrive 7', c);
   ok(p.name === ID && p.version === spec.version && p.main === 'javascript/app.js' && p.mguAppStartType === 'autostart', 'the package starts with the car', p);
-  ok(!names.some((f) => /node_modules|oap-sdk/.test(f)), 'nothing of BMW’s oap-sdk is inside');
+  ok(!names.some((f) => /node_modules|oap-sdk/.test(f)), 'nothing of BMW\u2019s oap-sdk is inside');
   ['javascript/app.js', 'javascript/welcome-name.js', 'javascript/wordmark.js', 'javascript/art.pack', 'javascript/NOTICE', 'javascript/kit/mgu.js', 'cluster-map-layouts.json', 'manifest.json', 'permissions.json', 'rhmiData/application.json'].forEach((f) => ok(files.has('package/' + f), 'inside: ' + f));
-  ok(Array.from(files.values()).every((f) => f.owner === '' && f.time === 499162500), 'no owner’s name and no clock time inside');
+  ok(Array.from(files.values()).every((f) => f.owner === '' && f.time === 499162500), 'no owner\u2019s name and no clock time inside');
+
+  const bdata = fs.readFileSync(path.join(one, BETA_NAME)), bfiles = unpack(bdata), bp = JSON.parse(bfiles.get('package/package.json').data.toString('utf8'));
+  ok(b.id === BETA && b.version === betaSpec.version && b.title === 'Meridian G22 Beta' && b.artifact.name === BETA_NAME && b.artifact.sha256 === sha256(bdata), 'the beta is its own component and version', b);
+  ok(bp.name === BETA && bp.version === betaSpec.version && bp.main === 'javascript/app.js' && bp.mguAppStartType === 'autostart', 'the beta package has its own id', bp);
+  ok(bfiles.has('package/javascript/app.js') && bfiles.has('package/rhmiData/application.json') && b.iconSha256 === sha256(fs.readFileSync(path.join(one, b.icon))), 'and its own icon and package files');
+  const bspec = JSON.parse(bfiles.get('package/javascript/kit/app-spec.json').data.toString('utf8')), setting = (spec, key) => spec.settings.filter((s) => s.key === key)[0], bs = setting(bspec, 'opening'), ba = setting(bspec, 'autostart');
+  ok(bs && bs.default === 'road' && ba && ba.default === 'off', 'the beta opens with Night road and does not start with the car by default', { opening: bs && bs.default, autostart: ba && ba.default });
   return one;
 }
 
@@ -90,6 +101,14 @@ function testPublish(root, built) {
   const c = json(path.join(rel, 'catalog.json')).components[0]; ok(c.artifact.url === 'https://github.com/' + REPO + '/releases/download/catalog/' + NAME && c.artifact.sha256 === sha256(fs.readFileSync(path.join(rel, NAME))), 'the catalog leads to the package on the release', c.artifact);
   ok(sha256(fs.readFileSync(path.join(rel, NAME))) === sha256(fs.readFileSync(path.join(built, NAME))), 'which is the one release.js packs');
   const before = list(rel); r = go(rel); ok(r.good && !r.up && list(rel) === before && /same contents/.test(r.said), 'the same again: nothing is uploaded', r.up + r.said);
+
+  const officialBefore = json(path.join(rel, 'catalog.json')).components.filter((c) => c.id === ID)[0];
+  r = go(rel, ['--id', BETA]); ok(r.good && r.up === [BETA_NAME, BETA + '.png', 'catalog.json over'].join(', '), 'publishing only the beta adds it beside the official entry', r.up + r.said);
+  const both = json(path.join(rel, 'catalog.json')).components;
+  ok(both.length === 2 && both.some((c) => c.id === ID) && both.some((c) => c.id === BETA && c.version === betaSpec.version), 'the catalog keeps both components after a selected publish', both.map((c) => c.id));
+  ok(JSON.stringify(both.filter((c) => c.id === ID)[0]) === JSON.stringify(officialBefore) && fs.existsSync(path.join(rel, NAME)) && fs.existsSync(path.join(rel, BETA_NAME)), 'the unselected official entry and its package stay untouched');
+  r = go(rel, ['--id', BETA]); ok(r.good && !r.up && /same contents/.test(r.said), 'publishing the beta again uploads nothing', r.up + r.said);
+  r = go(rel, ['--id', 'not_an_app']); ok(!r.good && !r.up, 'an unknown component id stops before upload', r.said);
 
   const old = copy('old'), cat = json(path.join(old, 'catalog.json')); cat.components[0].version = '0.0.9'; cat.components[0].artifact.name = ID + '@0.0.9.tgz'; fs.renameSync(path.join(old, NAME), path.join(old, ID + '@0.0.9.tgz')); fs.writeFileSync(path.join(old, 'catalog.json'), JSON.stringify(cat));
   r = go(old); ok(r.good && r.up === NAME + ', catalog.json over' && fs.existsSync(path.join(old, ID + '@0.0.9.tgz')), 'a new version: package, then the catalog; the older package stays', r.up + r.said);
