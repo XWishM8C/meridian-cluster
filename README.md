@@ -158,6 +158,7 @@ The bench builds the app as the Store does, runs it against a pretend car, and d
 
 ```bash
 node bench/server.js
+BENCH_APP=meridian_cluster_beta node bench/server.js   # the beta app in the same bench
 ```
 
 Then open http://localhost:8078. The buttons choose drives, events, modes and settings.

@@ -3,6 +3,7 @@
  * stand-in for the car's drawing service (render.js), and serves a page that draws what the app sends.
  *
  *   node bench/server.js            then open http://localhost:8078
+ *   BENCH_APP=meridian_cluster_beta node bench/server.js    runs the beta app instead
  *
  * APP_NODE=<path of another node> runs the app itself on that one: the car has Node 8.16.2.
  *
@@ -15,7 +16,7 @@ const { fork, spawn, spawnSync } = require('child_process');
 const { Render } = require('./render');
 const { Car } = require('./car');
 
-const ROOT = path.join(__dirname, '..'), PROTO = [path.join(ROOT, 'prototype'), path.join(ROOT, '..', 'prototype')].filter((d) => fs.existsSync(d))[0] || path.join(ROOT, 'prototype'), ID = 'meridian_cluster', PORT = Number(process.env.PORT) || 8078;
+const ROOT = path.join(__dirname, '..'), PROTO = [path.join(ROOT, 'prototype'), path.join(ROOT, '..', 'prototype')].filter((d) => fs.existsSync(d))[0] || path.join(ROOT, 'prototype'), ID = process.env.BENCH_APP || 'meridian_cluster', PORT = Number(process.env.PORT) || 8078;
 const TMP = fs.mkdtempSync(path.join(process.env.BENCH_TMP || os.tmpdir(), 'mb-')), COVERS = path.join(TMP, 'covers'), MAPDIR = path.join(TMP, 'map');
 /* Windows has no filesystem Unix sockets. A named pipe carries the same byte stream to the app, the renderer and the bench. */
 const SOCKET = process.platform === 'win32' ? '\\\\.\\pipe\\meridian-bench-' + process.pid + '-' + Date.now().toString(36) : path.join(TMP, 'r.sock');
