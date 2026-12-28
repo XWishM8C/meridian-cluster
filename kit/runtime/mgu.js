@@ -154,7 +154,10 @@ class Settings {
         for (const s of this.schema) this.values[s.key] = s.default;
         if (this.memoryOnly) return;
         try { Object.assign(this.values, JSON.parse(fs.readFileSync(this.file, 'utf8'))); } catch (e) {}
-        this._applyAliases(this.values);
+        // "aliases": { old value: new value } - a value saved before the setting's values were renamed
+        for (const s of this.schema) {
+            if (s.aliases && Object.prototype.hasOwnProperty.call(s.aliases, this.values[s.key])) this.values[s.key] = s.aliases[this.values[s.key]];
+        }
         // one-time move of saved settings to the new default theme (M Tricolour); later choices are kept
         const th = this.item('theme');
         if (th && this.values._themeV !== 2) {
@@ -175,17 +178,10 @@ class Settings {
         if (changed && fs.existsSync(this.file)) try { Settings.writeWhole(this.file, JSON.stringify(this.values, null, 1)); } catch (e) { /* read-only */ }
     }
     get(key) { return this.values[key]; }
-    // Both files and settings-history snapshots can predate the current choices.
-    _applyAliases(values) {
-        for (const s of this.schema) {
-            if (s.aliases && Object.prototype.hasOwnProperty.call(s.aliases, values[s.key])) values[s.key] = s.aliases[values[s.key]];
-        }
-    }
     /** Leave memory-only (safe mode, started normally again): the saved settings back. */
     load() {
         this.memoryOnly = false;
         try { Object.assign(this.values, JSON.parse(fs.readFileSync(this.file, 'utf8'))); } catch (e) {}
-        this._applyAliases(this.values);
     }
     /**
      * by: who made the change, for Settings history: 'user' (a settings screen), 'app' (the app itself, e.g. a value
@@ -242,10 +238,7 @@ class Settings {
     /** Back to the settings as they were before history entry i (itself kept, so it can be undone). */
     restore(i) {
         const e = this.history()[i];
-        if (!e) return [];
-        const before = Object.assign({}, e.before);
-        this._applyAliases(before);
-        return this._replace(before, 'rollback');
+        return e ? this._replace(e.before, 'rollback') : [];
     }
     /** Every setting to its default (the kit's own marks kept). */
     resetDefaults(by) {

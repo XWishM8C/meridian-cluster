@@ -13,6 +13,7 @@ const CONTENT = {
   auto: ['Auto', '自动', '自動'],
   nav: ['Navigation', '导航', 'ナビ'],
   audio: ['Audio', '音频', 'オーディオ'],
+  trip: ['Trip', '行程', 'トリップ'],
 };
 
 /* settings: labels by setting key, option texts by option value, units by setting key. [English, 中文, 日本語] */
@@ -64,11 +65,6 @@ const SETTINGS = {
     off: ['Off', '关闭', 'オフ'],
   } },
   tank_l: { label: ['Fuel tank', '油箱容量', '燃料タンク容量'], unit: ['liters', '升', 'リットル'] },
-  opening: { label: ['Opening animation', '开场动画', '開始アニメーション'], options: {
-    light: ['One light', '一线光', 'ひとすじの光'],
-    red: ['Red line', '红线', '赤い線'],
-    road: ['Night road', '夜路', '夜の道'],
-  } },
   content: { label: ['Cluster content', '仪表盘内容', 'メーターの表示内容'], options: CONTENT },
   wheel: { label: ['Steering-wheel roller', '方向盘滚轮', 'ハンドルのローラー'], options: {
     content: ['Switch content', '切换内容', '内容を切り替え'],

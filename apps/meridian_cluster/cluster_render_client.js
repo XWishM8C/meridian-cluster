@@ -1061,13 +1061,6 @@ class ClusterRender extends EventEmitter {
         return true;
     }
 
-    /* Read the current local pixel mirror, including partial updates (e.g. paged glyphs).
-     * Callers must not modify it: pixels() also tracks what the renderer has received. */
-    pixelView(ref) {
-        const l = this.layers.get(ref);
-        return l && l.image;
-    }
-
     /* An image or asset update: rects ([{x, y, w, h}]) with their rows
      * packed one rect after another in px, or no rects (null) and the whole
      * image. */

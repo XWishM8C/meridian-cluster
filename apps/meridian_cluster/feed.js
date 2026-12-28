@@ -200,9 +200,7 @@ class Feed {
   state(n) {
     const c = this.car, now = mono(); this.vague = n === null; if (n === null && this.isOff()) return;
     if (n !== c.condition) this.turned = now; c.condition = n;
-    if (INSIDE.indexOf(n) >= 0) {
-      if (!this.off) { this.bye = ON.indexOf(this.was) >= 0; this.off = { at: now, wall: Date.now(), fromDrive: this.bye }; }
-    }
+    if (INSIDE.indexOf(n) >= 0) { if (!this.off) { this.off = { at: now, wall: Date.now() }; this.bye = ON.indexOf(this.was) >= 0; } }
     else if (this.off) { this.off = null; this.bye = false; Object.keys(this.gone).forEach((k) => { this.gone[k] = now; }); }      // its units wake up now: what they said last holds for a moment more
     if (n === null) return;
     this.came = n === 5 && (this.came || this.was === null || LEFT.indexOf(this.was) >= 0);

@@ -12,9 +12,6 @@ const path = require('path');
 const A = require(path.join(__dirname, '..', 'apps', 'meridian_cluster', 'art', 'atlas.json'));
 const { Letters } = require(path.join(__dirname, '..', 'apps', 'meridian_cluster', 'letters.js'));
 const { Han, SIZES } = require(path.join(__dirname, '..', 'apps', 'meridian_cluster', 'han.js'));
-const { Theme } = require(path.join(__dirname, '..', 'apps', 'meridian_cluster', 'theme.js'));
-const { SOFT_W, SOFT_H } = require('../apps/meridian_cluster/wordmark');
-const originalHeight = A.h, originalT3 = A.fonts.T3.glyphs;
 const L = new Letters(A);
 
 const writes = [];
@@ -98,24 +95,11 @@ assert.strictEqual(fb.s, 'Hello');
 
 /* memory, in bench/scene.js's accounting (uncompressed assets count twice;
  * the map reserve is 6,423,552 bytes; usable 10,353,664 of 16 MB). */
-const counted = 2 * (2048 * h.atlas.h + 336 * 228 * 4 + 2 * 204 * 82 * 4 + SOFT_W * SOFT_H);
-console.log('counted atlas/art/backs/wordmark halo', counted, 'of 10,353,664 usable');
+const counted = 2 * (2048 * h.atlas.h + 336 * 228 * 4 + 2 * 204 * 82 * 4);
+console.log('counted atlas/art/backs', counted, 'of 10,353,664 usable');
 assert(counted < 10353664, 'bench pixel-memory budget');
 
 /* the source atlas itself was not modified */
-assert.strictEqual(A.h, originalHeight);
-assert.strictEqual(A.fonts.T3.glyphs, originalT3);
-h.close(); bad.close();
-
-/* Start/stop in the same process, as with the centre page's toggle. Check the OS descriptor, not just han.fd. */
-for (let i = 0; i < 5; i++) {
-  const theme = new Theme({ app: 'test-han', socket: '/none', atlas: A, log: { info() {}, warn() {}, error() {} } });
-  const fd = theme.han.fd;
-  assert.strictEqual(Array.from(theme.han.encode('t29', '你好')).length, 2, 'new theme loads its own glyphs');
-  theme.show(true, false);
-  theme.show(false);
-  assert(fs.fstatSync(fd).isFile(), 'hiding the theme keeps its pack');
-  theme.close(); theme.close();
-  assert.throws(() => fs.fstatSync(fd), (e) => e.code === 'EBADF', 'stopping the theme closes its pack');
-}
-console.log('OK: han.js, han.pack, capacity, memory and theme lifecycle checks passed');
+assert.strictEqual(A.h, 1020);
+assert.strictEqual(A.fonts.T3.glyphs.split(' ').length, 865);
+console.log('OK: han.js, han.pack, capacity and memory checks passed');

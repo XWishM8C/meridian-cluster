@@ -17,7 +17,7 @@ const W = require(path.join(ROOT, 'kit', 'runtime', 'wheel.js'));
 const { Display } = require(path.join(ROOT, 'kit', 'runtime', 'display.js'));
 const { RenderClient } = require(path.join(ROOT, 'kit', 'runtime', 'renderd.js'));
 const log = { info() {}, warn() {}, error() {} };
-const { Input, LIGHT, WHEEL_IFACE, BC_BIT, CLICK_MAX_MS } = I;
+const { Input, LIGHT, WHEEL_IFACE, BC_BIT, CLICK_MAX_MS, LONG_MS } = I;
 
 let n = 0, fails = 0;
 function ok(cond, what) {
@@ -27,10 +27,23 @@ function ok(cond, what) {
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 function flush() { return Promise.resolve().then(() => Promise.resolve()); }
 
-/* fake monotonic clock */
+/* fake monotonic clock and timer queue */
 class Clock {
-    constructor() { this.t = 0; }
-    advance(ms) { this.t += ms; }
+    constructor() { this.t = 0; this.timers = new Map(); this.seq = 1; }
+    set(fn, ms) { const id = this.seq++; this.timers.set(id, { due: this.t + ms, fn: fn }); return id; }
+    clear(id) { this.timers.delete(id); }
+    advance(ms) {
+        const target = this.t + ms;
+        for (;;) {
+            let best = null;
+            for (const [id, timer] of this.timers) if (timer.due <= target && (!best || timer.due < best.timer.due)) best = { id: id, timer: timer };
+            if (!best) break;
+            this.timers.delete(best.id);
+            this.t = best.timer.due;
+            best.timer.fn();
+        }
+        this.t = target;
+    }
 }
 
 /* fake signals.watch; handlers are stored synchronously and can be fed */
@@ -62,6 +75,8 @@ function setup(extra) {
     const input = new Input(Object.assign({
         signals: signals, log: log,
         now: () => clock.t,
+        setTimeout: (fn, ms) => clock.set(fn, ms),
+        clearTimeout: (id) => clock.clear(id),
     }, extra || {}));
     input.onBC((kind) => bc.push(kind));
     input.onWheel((ev) => wheel.push(ev));
@@ -78,7 +93,7 @@ const B = 'IndicatorSteeringColumnComplete';
 function baseline(s) { bc(s, A, 0); bc(s, B, 0); }
 
 async function main() {
-    ok(BC_BIT === 0x40 && CLICK_MAX_MS === 1200, 'constants: BC bit and short-release threshold');
+    ok(BC_BIT === 0x40 && CLICK_MAX_MS === 1200 && LONG_MS === 1500, 'constants: BC bit and thresholds');
 
     /* ---- BC: baseline, click, and coalescing the two fields ---- */
     {
@@ -103,14 +118,14 @@ async function main() {
         ok(s.bc.join() === 'click', 'both fields coalesce into one click (' + s.bc.join() + ')');
     }
 
-    /* ---- only releases within 1.2 s generate an app event ---- */
+    /* ---- thresholds: <= 1.2 s click, 1.2..1.5 none, >= 1.5 s long once ---- */
     for (const ms of [0, 600, 1200]) {
         const s = setup();
         s.input.start(); await flush(); baseline(s);
         bc(s, A, BC_BIT); s.clock.advance(ms); bc(s, A, 0);
         ok(s.bc.join() === 'click', 'release at ' + ms + ' ms clicks (' + s.bc.join() + ')');
     }
-    for (const ms of [1201, 1300, 1499, 1500, 6500]) {
+    for (const ms of [1201, 1300, 1499]) {
         const s = setup();
         s.input.start(); await flush(); baseline(s);
         bc(s, A, BC_BIT); s.clock.advance(ms); bc(s, A, 0);
@@ -121,12 +136,14 @@ async function main() {
         const s = setup();
         s.input.start(); await flush(); baseline(s);
         bc(s, A, BC_BIT);
-        s.clock.advance(1800); bc(s, B, BC_BIT); bc(s, A, 0);
-        ok(s.bc.length === 0, 'no event during a hold, even when the other field takes over');
-        s.clock.advance(100); bc(s, B, 0);
-        ok(s.bc.length === 0, 'release after long does not click');
-        bc(s, A, BC_BIT); s.clock.advance(140); bc(s, A, 0);
-        ok(s.bc.join() === 'click', 'the next short press works normally');
+        s.clock.advance(1499);
+        ok(s.bc.length === 0, 'no long before 1.5 s');
+        s.clock.advance(1);
+        ok(s.bc.join() === 'long', 'long is told at 1.5 s while held');
+        s.clock.advance(5000);
+        ok(s.bc.join() === 'long', 'long is told once');
+        bc(s, A, 0);
+        ok(s.bc.join() === 'long', 'release after long does not click');
     }
     {
         const s = setup();
@@ -231,14 +248,14 @@ async function main() {
         ok(s.wheel.length === 1 && s.wheel[0].steps === 2, 'direct wheel events continue after late attach');
     }
 
-    /* ---- stop discards the active press and restarts need a fresh baseline ---- */
+    /* ---- stop cancels the long timer and restarts need a fresh baseline ---- */
     {
         const s = setup();
         s.input.start(); await flush(); baseline(s);
         bc(s, A, BC_BIT); s.clock.advance(500);
         s.input.stop(); await flush();
         s.clock.advance(3000);
-        ok(s.bc.length === 0, 'stop discards an unfinished press');
+        ok(s.bc.length === 0, 'stop cancels a pending long press');
         ok(s.signals.count(LIGHT) === 0 && s.signals.count(WHEEL_IFACE) === 0, 'stop shuts all watches down');
         s.input.start(); await flush();
         bc(s, A, 0); bc(s, B, 0);                      // new baselines

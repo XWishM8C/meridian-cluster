@@ -94,15 +94,10 @@ class Han {
     catch (e) { this.error = 'han: ' + (e && e.message || e); built = false; }
     if (!built) {
       this._warn(this.error || 'han: not available');
-      this.atlas = original; this.slots = {}; this.close();
+      this.atlas = original; this.ready = false; this.slots = {}; this.index = null;
+      try { if (this.fd !== null) fs.closeSync(this.fd); } catch (e) { /* already gone */ }
+      this.fd = null;
     }
-  }
-
-  close() {
-    const fd = this.fd;
-    this.fd = null; this.ready = false; this.index = null;
-    this.cr = null; this.ref = 0; this.cache.clear();
-    if (fd !== null) try { fs.closeSync(fd); } catch (e) { this._warn('han.pack close: ' + e.message); }
   }
 
   _warn(s) {
@@ -113,12 +108,13 @@ class Han {
   _open(file) {
     const pack = file || path.join(__dirname, 'han.pack');
     try {
-      this.fd = fs.openSync(pack, 'r');     // close() owns it even if reading or building the index fails
+      const fd = fs.openSync(pack, 'r');
       const b = Buffer.alloc(4 + 65537 * 4);
-      if (fs.readSync(this.fd, b, 0, b.length, 0) !== b.length || b.toString('ascii', 0, 4) !== 'TCH1') {
+      if (fs.readSync(fd, b, 0, b.length, 0) !== b.length || b.toString('ascii', 0, 4) !== 'TCH1') {
+        try { fs.closeSync(fd); } catch (e) { /* ignore */ }
         this.error = 'han.pack: not a TCH1 index'; return false;
       }
-      this.index = b; return true;
+      this.fd = fd; this.index = b; return true;
     } catch (e) {
       this.error = 'han.pack: ' + (e && e.message || e); return false;
     }

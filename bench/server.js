@@ -56,7 +56,7 @@ if (process.env.REAL_SERVICE) {
 }
 
 /* ---------- the app ---------- */
-let app = null, appState = 'stopped', settings = null, soft = null, said = {}, load = null, gone = [], noScreens = false, wasOn = 0, node = '', wheelHeld = false;
+let app = null, appState = 'stopped', settings = null, soft = null, said = {}, load = null, gone = [], noScreens = false, wasOn = 0, node = '';
 function build() {
   const r = spawnSync(PYTHON, ['kit/tools/build.py', '--preview-only', ID], { cwd: ROOT, encoding: 'utf8' });
   fs.rmSync(path.join(ROOT, 'kit', 'tools', '__pycache__'), { recursive: true, force: true });
@@ -70,12 +70,11 @@ function start() {
   app = p; appState = 'running'; wasOn = Date.now(); said = {};
   p.on('message', (m) => {
     if (m.t === 'log') say(m.l, m.s);
-    else if (m.t === 'wheelHeld') wheelHeld = m.on;
     else if (m.t === 'ready') say('info', 'the app runs on Node ' + (node = m.node));
     else if (m.t === 'query') { const v = car.query(); setTimeout(() => { if (p.connected) p.send({ t: 'reply', id: m.id, v }); }, 30); } else if (m.t === 'settings') { settings = { schema: m.schema, values: m.values }; tell('settings', settings); } else if (m.t === 'load') load = m; else if (m.t === 'soft') { soft = m.png; said = m.said; tell('soft', { png: m.png }); }
   });
   p.on('error', (e) => { if (e.code !== 'EPIPE' && e.code !== 'ERR_IPC_CHANNEL_CLOSED') say('error', 'the app: ' + e.message); });      // it ended while something was on its way to it
-  p.on('exit', (code, sig) => { if (app === p) { app = null; wheelHeld = false; } appState = 'ended, code ' + code + (sig ? ' ' + sig : ''); say(code ? 'error' : 'info', 'the app ' + appState); tell('app', { s: appState }); });
+  p.on('exit', (code, sig) => { if (app === p) app = null; appState = 'ended, code ' + code + (sig ? ' ' + sig : ''); say(code ? 'error' : 'info', 'the app ' + appState); tell('app', { s: appState }); });
   car.resend();
 }
 const toApp = (m) => { if (app && app.connected) app.send(m); };
@@ -128,7 +127,6 @@ const POST = {
     if (!app) return;
     if (o.set) for (const k in o.set) toApp({ t: 'set', k, v: o.set[k] });
     if (o.click) toApp({ t: 'click', id: o.click });
-    if (o.wheelGate !== undefined) toApp({ t: 'wheelGate', on: !!o.wheelGate });
     if (o.open !== undefined) toApp({ t: 'open', on: o.open });
     if (o.down) { down[o.down] = o.on; toApp({ t: 'down', i: o.down, on: o.on }); if (!o.on) car.resend(); }
     if (o.panic !== undefined) toApp({ t: 'panic', on: o.panic });
@@ -157,7 +155,7 @@ http.createServer(async (req, res) => {
     }
     if (p.startsWith('/px/')) { const b = render.pixels.get(Number(p.slice(4))); if (!b) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' }); return res.end(b); }
     if (p === '/state') return json(res, state());
-    if (p === '/scene') return json(res, { now: Date.now(), scene: render.scene.toJSON(), app: appState, wheelHeld, refused: refused.length, stats, load, map: render.map, quiet: Date.now() - render.tool.at, pixelAt: render.pixelAt, panel: render.panel, page: said, up: app ? Date.now() - wasOn : 0 });
+    if (p === '/scene') return json(res, { now: Date.now(), scene: render.scene.toJSON(), app: appState, refused: refused.length, stats, load, map: render.map, quiet: Date.now() - render.tool.at, pixelAt: render.pixelAt, panel: render.panel, page: said, up: app ? Date.now() - wasOn : 0 });
     if (p === '/page.png') { res.writeHead(200, { 'content-type': TYPE.png, 'cache-control': 'no-store' }); return res.end(Buffer.from(soft || '', 'base64')); }
     if (p === '/real') { render.askReal(); await new Promise((ok) => setTimeout(ok, 300)); return json(res, real); }
     if (p === '/log') return json(res, lines.slice(-(Number(u.searchParams.get('n')) || 200)));

@@ -60,7 +60,7 @@ class PhoneMap {
   /* nothing new for a while although a map is said to show: time to ask the drawing service whether it still has one */
   quiet(now) { return this.said !== null && this.said.state === 'showing' && now - this.changed > 3000; }
 
-  /* offering does not require our host: the provider can start a picture while the native cluster is visible. */
+  /* { there: Maps on cluster runs, showing: the map is there and its size is known, size, bmw, blocked } */
   now() {
     const now = mono(), d = this.o.drawn(), v = this.said, claims = v !== null && v.state === 'showing';
     if (d.at !== this.heard) { this.heard = d.at; this.misses = d.there || d.at <= this.changed ? 0 : this.misses + 1; }
@@ -72,7 +72,7 @@ class PhoneMap {
     }
     const tell = this.size === null ? '' : this.size.join(' x ') + (this.from ? '. For ' + FULL.join(' x ') + ': ' + this.why() : '');
     if (tell !== this.told) { this.told = tell; if (tell) this.o.log.info('map: ' + tell); }
-    return { there, offering: there && !v.bmw_route && !v.turn_card_blocked && (claims || v.state === 'starting'), showing: this.size !== null, size: this.size, bmw: there && !!v.bmw_route, blocked: there && v.turn_card_blocked ? String(v.turn_card_blocked) : '' };
+    return { there, showing: this.size !== null, size: this.size, bmw: there && !!v.bmw_route, blocked: there && v.turn_card_blocked ? String(v.turn_card_blocked) : '' };
   }
 
   /* why the picture is not in the full size, and what to do about it */

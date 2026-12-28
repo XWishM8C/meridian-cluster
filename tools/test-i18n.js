@@ -20,11 +20,10 @@ function schemaIn(lang) {
   const schema = JSON.parse(JSON.stringify(spec.settings));
   const zh = {
     language: ['仪表盘语言', { auto: '自动（跟随应用）', 'zh-CN': '简体中文', 'ja-JP': '日本語', en: 'English' }],
-    opening: ['开场动画', { light: '一线光', red: '红线', road: '夜路' }],
     autostart: ['随车辆启动', { on: '开启', off: '关闭：需手动启动主题' }],
     modes: ['主题显示模式', { all: '所有驾驶模式', sport: '仅 Sport', calm: '除 Sport 外的所有模式' }],
     map: ['手机地图', { on: '开启：手机连接后立即显示', nav: '导航时显示：导航开始前显示曲目', off: '关闭' }],
-    content: ['仪表盘内容', { auto: '自动', nav: '导航', audio: '音频' }],
+    content: ['仪表盘内容', { auto: '自动', nav: '导航', audio: '音频', trip: '行程' }],
     wheel: ['方向盘滚轮', { content: '切换内容', native: '原车列表' }],
   };
   schema.forEach((s) => { if (zh[s.key]) { s.label = zh[s.key][0]; (s.options || []).forEach((o) => { if (zh[s.key][1][o[0]]) o[1] = zh[s.key][1][o[0]]; }); } });
@@ -45,13 +44,11 @@ ok(sc.find((s) => s.key === 'language').label === '仪表盘语言' && sc.find((
 /* The content-switching settings (content, wheel): page-words.js holds their labels and options by setting key and
  * option value, so a schema built in one language is set correctly in another. */
 const NEW_SETTINGS_ZH = [
-  { key: 'opening', label: '开场动画', options: [['light', '一线光'], ['red', '红线'], ['road', '夜路']] },
-  { key: 'content', label: '仪表盘内容', options: [['auto', '自动'], ['nav', '导航'], ['audio', '音频']] },
+  { key: 'content', label: '仪表盘内容', options: [['auto', '自动'], ['nav', '导航'], ['audio', '音频'], ['trip', '行程']] },
   { key: 'wheel', label: '方向盘滚轮', options: [['content', '切换内容'], ['native', '原车列表']] },
 ];
 const NEW_SETTINGS_EN = [
-  { key: 'opening', label: 'Opening animation', options: [['light', 'One light'], ['red', 'Red line'], ['road', 'Night road']] },
-  { key: 'content', label: 'Cluster content', options: [['auto', 'Auto'], ['nav', 'Navigation'], ['audio', 'Audio']] },
+  { key: 'content', label: 'Cluster content', options: [['auto', 'Auto'], ['nav', 'Navigation'], ['audio', 'Audio'], ['trip', 'Trip']] },
   { key: 'wheel', label: 'Steering-wheel roller', options: [['content', 'Switch content'], ['native', "BMW's own lists"]] },
 ];
 const optionText = (schema, key) => schema.find((s) => s.key === key).options.map((o) => o[1]).join('|');
@@ -61,32 +58,31 @@ function newSettingsIn(lang, built) {
   return schema;
 }
 let ns = newSettingsIn('en', NEW_SETTINGS_ZH);
-ok(ns.map((s) => s.label).join('|') === 'Opening animation|Cluster content|Steering-wheel roller' && optionText(ns, 'opening') === 'One light|Red line|Night road' && optionText(ns, 'content') === 'Auto|Navigation|Audio' && optionText(ns, 'wheel') === "Switch content|BMW's own lists", 'English opening/content/wheel labels and options over a Chinese-built schema');
+ok(ns.map((s) => s.label).join('|') === 'Cluster content|Steering-wheel roller' && optionText(ns, 'content') === 'Auto|Navigation|Audio|Trip' && optionText(ns, 'wheel') === "Switch content|BMW's own lists", 'English content/wheel labels and options over a Chinese-built schema');
 ns = newSettingsIn('ja-JP', NEW_SETTINGS_ZH);
-ok(ns.map((s) => s.label).join('|') === '開始アニメーション|メーターの表示内容|ハンドルのローラー' && optionText(ns, 'opening') === 'ひとすじの光|赤い線|夜の道' && optionText(ns, 'content') === '自動|ナビ|オーディオ' && optionText(ns, 'wheel') === '内容を切り替え|車両のリスト', 'Japanese opening/content/wheel labels and options over a Chinese-built schema');
+ok(ns.map((s) => s.label).join('|') === 'メーターの表示内容|ハンドルのローラー' && optionText(ns, 'content') === '自動|ナビ|オーディオ|トリップ' && optionText(ns, 'wheel') === '内容を切り替え|車両のリスト', 'Japanese content/wheel labels and options over a Chinese-built schema');
 ns = newSettingsIn('zh-CN', NEW_SETTINGS_ZH);
-ok(ns.map((s) => s.label).join('|') === '开场动画|仪表盘内容|方向盘滚轮' && optionText(ns, 'opening') === '一线光|红线|夜路' && optionText(ns, 'content') === '自动|导航|音频' && optionText(ns, 'wheel') === '切换内容|原车列表', 'Chinese opening/content/wheel schema is kept');
+ok(ns.map((s) => s.label).join('|') === '仪表盘内容|方向盘滚轮' && optionText(ns, 'content') === '自动|导航|音频|行程' && optionText(ns, 'wheel') === '切换内容|原车列表', 'Chinese content/wheel schema is kept');
 ns = newSettingsIn('zh-CN', NEW_SETTINGS_EN);
-ok(ns.map((s) => s.label).join('|') === '开场动画|仪表盘内容|方向盘滚轮' && optionText(ns, 'opening') === '一线光|红线|夜路' && optionText(ns, 'content') === '自动|导航|音频' && optionText(ns, 'wheel') === '切换内容|原车列表', 'Chinese opening/content/wheel labels and options over an English-built schema');
+ok(ns.map((s) => s.label).join('|') === '仪表盘内容|方向盘滚轮' && optionText(ns, 'content') === '自动|导航|音频|行程' && optionText(ns, 'wheel') === '切换内容|原车列表', 'Chinese content/wheel labels and options over an English-built schema');
 /* and the real app.json schema, once it carries the two settings (schemaIn's zh map makes it a Chinese-built one) */
-for (const [lang, want] of [['en', ['Opening animation', 'One light|Red line|Night road', 'Cluster content', 'Auto|Navigation|Audio', 'Steering-wheel roller', "Switch content|BMW's own lists"]], ['ja-JP', ['開始アニメーション', 'ひとすじの光|赤い線|夜の道', 'メーターの表示内容', '自動|ナビ|オーディオ', 'ハンドルのローラー', '内容を切り替え|車両のリスト']]]) {
-  const real = schemaIn(lang), o = real.filter((s) => s.key === 'opening')[0], c = real.filter((s) => s.key === 'content')[0], w = real.filter((s) => s.key === 'wheel')[0];
-  if (o) ok(o.label === want[0] && optionText(real, 'opening') === want[1], 'app.json opening setting, Chinese-built -> ' + lang);
-  if (c) ok(c.label === want[2] && optionText(real, 'content') === want[3], 'app.json content setting, Chinese-built -> ' + lang);
-  if (w) ok(w.label === want[4] && optionText(real, 'wheel') === want[5], 'app.json wheel setting, Chinese-built -> ' + lang);
+for (const [lang, want] of [['en', ['Cluster content', 'Auto|Navigation|Audio|Trip', 'Steering-wheel roller', "Switch content|BMW's own lists"]], ['ja-JP', ['メーターの表示内容', '自動|ナビ|オーディオ|トリップ', 'ハンドルのローラー', '内容を切り替え|車両のリスト']]]) {
+  const real = schemaIn(lang), c = real.filter((s) => s.key === 'content')[0], w = real.filter((s) => s.key === 'wheel')[0];
+  if (c) ok(c.label === want[0] && optionText(real, 'content') === want[1], 'app.json content setting, Chinese-built -> ' + lang);
+  if (w) ok(w.label === want[2] && optionText(real, 'wheel') === want[3], 'app.json wheel setting, Chinese-built -> ' + lang);
 }
 /* the build-time zh-CN catalog carries the new English app.json keys, so the HMI's static settings are Chinese */
 const zhCatalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'kit', 'runtime', 'locales', 'zh-CN.json'), 'utf8'));
-const NEW_CATALOG = { 'Opening animation': '开场动画', 'One light': '一线光', 'Red line': '红线', 'Night road': '夜路', 'Cluster content': '仪表盘内容', Auto: '自动', Navigation: '导航', Audio: '音频', 'Steering-wheel roller': '方向盘滚轮', 'Switch content': '切换内容', "BMW's own lists": '原车列表' };
+const NEW_CATALOG = { 'Cluster content': '仪表盘内容', Auto: '自动', Navigation: '导航', Audio: '音频', Trip: '行程', 'Steering-wheel roller': '方向盘滚轮', 'Switch content': '切换内容', "BMW's own lists": '原车列表' };
 Object.keys(NEW_CATALOG).forEach((k) => ok(zhCatalog[k] === NEW_CATALOG[k], 'zh-CN build catalog: ' + k));
 
 /* contentWord(): a mode's name for the cluster toast (Lead adds tr('Content: ', '内容：', '表示内容：') in front). */
-const MODES = spec.settings.find((s) => s.key === 'content').options.map((o) => o[0]), PREFIX = (lang) => { words.setLanguage(lang); return words.tr('Content: ', '内容：', '表示内容：'); };
-words.setLanguage('en'); ok(MODES.map((m) => contentWord(m)).join('|') === 'Auto|Navigation|Audio' && contentWord('nope') === 'nope', 'contentWord English, unknown value kept');
+const MODES = ['auto', 'nav', 'audio', 'trip'], PREFIX = (lang) => { words.setLanguage(lang); return words.tr('Content: ', '内容：', '表示内容：'); };
+words.setLanguage('en'); ok(MODES.map((m) => contentWord(m)).join('|') === 'Auto|Navigation|Audio|Trip' && contentWord('nope') === 'nope', 'contentWord English, unknown value kept');
 ok(PREFIX('en') + contentWord('nav') === 'Content: Navigation', 'content toast English');
-words.setLanguage('zh-CN'); ok(MODES.map((m) => contentWord(m)).join('|') === '自动|导航|音频', 'contentWord Chinese');
+words.setLanguage('zh-CN'); ok(MODES.map((m) => contentWord(m)).join('|') === '自动|导航|音频|行程', 'contentWord Chinese');
 ok(PREFIX('zh-CN') + contentWord('nav') === '内容：导航', 'content toast Chinese');
-words.setLanguage('ja-JP'); ok(MODES.map((m) => contentWord(m)).join('|') === '自動|ナビ|オーディオ', 'contentWord Japanese');
+words.setLanguage('ja-JP'); ok(MODES.map((m) => contentWord(m)).join('|') === '自動|ナビ|オーディオ|トリップ', 'contentWord Japanese');
 ok(PREFIX('ja-JP') + contentWord('nav') === '表示内容：ナビ', 'content toast Japanese');
 words.setLanguage('en');
 

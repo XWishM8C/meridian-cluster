@@ -26,23 +26,22 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **许可：** 分页字形来自 Noto Sans SC（SIL OFL 1.1），署名与许可文本见 [NOTICE](apps/meridian_cluster/NOTICE) 与 `kit/runtime/fonts/OFL-NotoSansSC.txt`。
 - **仍然不是“歌词源”：** 本版只解决文字显示。若手机播放器把歌词行写进 CarPlay 标题或别的文本字段，仪表会尽量显示；它不会自己联网取歌词，也没有歌词时间轴。
 
-## 仪表主画面、方向盘与 BC 键（0.2.4）
+## 内容切换、方向盘与 BC 键（0.2.3）
 
-BC 键切换的是两侧仪表之间显示**导航投屏或大音乐页的同一块区域**。车速、转速等仪表继续显示；右侧转向卡和 BMW 消息不参与轮播。
+0.2.3 增加 **Cluster content / 仪表盘内容** 和 **Steering-wheel roller / 方向盘滚轮** 两个设置，并开始使用原车 BC 键与方向盘右侧滚轮来切换内容。
 
-- **自动（默认）：** 有可显示的投屏就显示地图；没有投屏时，有曲目、电台或来电就显示音乐/通话页；都没有时，中央背景透明，透出原车仪表。若只希望导航期间投屏，把“手机地图”设为“导航时显示”。
-  - 原车窗口按原车车模范围略放大后居中：1920 × 720 仪表上的 `(660, 210)`，大小 `600 × 300`。窗口不启动 BMW 地图或车模，仅透出原车当时正在绘制的内容。
-- **手动选择：** 只有「导航」和「音频」。导航使用手机投屏；音频退出地图窗口，显示大封面、曲名和可用的进度。来源暂不可用时显示其他可用内容，不改写所选模式或“手机地图”设置。行程结束后自动显示结算，不是可选页。
-- **开场动画：** 设置 `开场动画` 可选一线光（默认）、红线、夜路。上车和下车都走所选风格；欢迎页仍在完整开场后停留 1.5 秒。
-- **欢迎页：** 开场收尾时，`MERIDIAN` 先淡出，整句 `Welcome! Alizero` 再从同一个位置淡入，第二行是 `Enjoy a great journey`。欢迎页只在完整开场后停留 **1.5 秒**，随后进入可用内容或透出原车区域。途中断开投屏且没有媒体时，直接回到原车区域，不重播欢迎语。起步、来电或原车提示不必等待；欢迎页和原车区域都不占 BC 档位。
-  - **修改署名：** 在 Meridian 中控图形设置 → **启动页文字**（英文界面：**Welcome name**）用触屏或旋钮输入署名，支持英文字母、数字、空格、短横线和撇号，最多 24 个字符。按“保存”生效；“恢复默认 → 保存”回到 `Alizero`。
-  - 如需中文或日文署名，可在应用数据目录的 `settings.json` 中设置 `welcome_name`（例如 `"welcome_name": "小林"`），重启应用后读取。仪表使用已有的动态字库，超宽文字以省略号收尾。
-- **BC 键：** 每次短按松手（≤1.2 秒）按「自动 → 导航 → 音频 → 自动」循环，不因有无投屏或音乐而跳档。如果自动模式已显示地图，第一次短按只把模式设为导航，第二次才是音频。顶部提示所选模式约 2 秒，重启后保留。BC 不依赖滚轮 gate；长按完全留给原车，Meridian 在按住和松手时都不执行操作。
+- **Content 页面：** `自动 / 导航 / 音频 / 行程`，默认自动，保存在设置里，重启后保留。
+  - **导航：** 显示右上角的转向卡与车道条（有路线时）；压掉自动弹出的大音频卡，地图和底部音频小条保留。
+  - **音频：** 有歌曲或来电时让音频卡保持打开（有地图时是大卡；无地图时是原有的大音乐页），并压掉转向卡与车道条。
+  - **行程：** 用现有的熄火总结画面显示本程“距离、驾驶时间、平均油耗”三项；暂时隐藏地图、音乐和转向卡。没有数据或正有来电/BMW 消息/警告时回落到自动或让安全/通信内容优先。
+  - 内容不存在时（例如无路线却选了导航）回落到自动，不强行开关 `Phone map` 设置。
+- **BC 键：** 短按（≤1.2 s）切到下一个内容页，长按（≥1.5 s）回到自动；切换时在仪表顶部短暂显示 `Content: <模式>`。BC 键不会触发原生接管。注意原厂 BC 长按本身有复位显示平均油耗的作用，KOMBI 可能仍会消费该长按。
 - **方向盘滚轮：** `方向盘滚轮` 设为“切换内容”时，Meridian 真正显示在仪表盘期间会通过 kit 的 wheel gate 接管方向盘右侧的菜单键和滚轮：滚轮上下切上一/下一内容，按下切下一内容，菜单键回自动。此时原车自己的媒体/电话列表（右侧滚轮打开的那个列表）不会弹出；切歌键、音量、语音、电话键不受影响。设为“原车列表”则滚轮完全交还原车，内容只由 BC 键和设置切换。
   - 需要 GPU 渲染器 `mgu-renderd 2.1.20` 与 `mgu-inputgate 1.3.0`（目标车已装 2.1.20，inputgate 版本需实车确认）。没有 gate 或中央页面连接时，`hold()` 安全地不生效，BC 键仍然可用；应用日志会写 `wheel: gate available / not available`。
   - 想让原车媒体/电话列表在“原车列表”模式下完整显示，可把 cluster-render 的 `panel_yield_slots = 0x202` 写进 `/var/opt/cluster-render/cluster-render.local.conf`；这是 cluster-render 0.11.0 的配置，应用无法自己设置。
 - **车门与原生接管：** 开门/警告时是 KOMBI 对 slot 的 lock，不是 HMI 内容竞争；应用侧没有任何选项能阻止它，原厂仪表仍会在锁定期显示。本版给仪表场景加上了 `preload`：主题暂时隐藏时（开门或熄火）场景保留已取回的画面，解锁后不再重新拉取而直接恢复，设计上减少恢复时的黑屏/重新加载时间（需实车确认）。开关门仍会出现原厂仪表，这是平台限制，不是应用可覆盖的。
-- **版本与许可：** App id 仍是 `meridian_cluster`，版本 **0.2.4**，Store 包继续以中文构建；BC 状态机和 wheel gate 移植自 `robertnisipeanu/idrive7-apps`（PR #365 / kit/runtime/wheel.js，GPL-3.0-or-later），署名见 [NOTICE](apps/meridian_cluster/NOTICE)。
+- **下一步可用的内容：** 本次已实现“行程”页；胎压页（数据已有，但需与低胎压/车门警报共用 notice 卡并严格让位）、续航/油耗摘要、保养信息（需新信号）、导航 ETA/无转向摘要都可行，但当前 64 层已满，任何常驻新文字/新卡片都要先删/合并层。温度、限速、巡航已常显，BMW 消息/来电是覆盖层，不建议做成手动页。
+- **版本与许可：** App id 仍是 `meridian_cluster`，版本 **0.2.3**，Store 包继续以中文构建；BC 状态机和 wheel gate 移植自 `robertnisipeanu/idrive7-apps`（PR #365 / kit/runtime/wheel.js，GPL-3.0-or-later），署名见 [NOTICE](apps/meridian_cluster/NOTICE)。
 
 ## G22 420i calibration
 
@@ -74,7 +73,7 @@ Screenshots from the target car (2026-12-26) show:
 | Maps on cluster engine (`waze-on-cluster`) | `waze-on-cluster >= 0.18.0` | The installed Maps on cluster app is **0.11.3**, whose own `release.json` requires `waze-on-cluster >= 0.19.0`; the provider is therefore at least 0.19.0 | Compatible. The screenshots do not show the provider's own version number, only the app that depends on it; the map working on the cluster confirms it is present. |
 | GPU renderer (`GPU 渲染器`, mgu-render, cauliflowermossgrape) | Not a Meridian dependency | **2.1.20** installed | Extra third-party component. Meridian's instrument theme talks to cluster-render, not to this GPU renderer. It draws the centre-screen app page; removing it is not expected to change the instrument animation. Keep it for apps that use it. |
 
-No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.4**.
+No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.3**.
 
 ### Animation path on the target car (0.2.1)
 
@@ -124,7 +123,6 @@ The branch `main` works as a source too. The car then builds the app itself, whi
 
 | Setting | Choices, the first one is the default |
 |---|---|
-| Opening animation | One light, Red line, Night road |
 | Start with the car | on, off |
 | Show the theme in | every drive mode, Sport only, every mode except Sport |
 | Speed in | mph, km/h |
@@ -162,8 +160,6 @@ node bench/server.js
 ```
 
 Then open http://localhost:8078. The buttons choose drives, events, modes and settings.
-
-在仪表画面下方点击 **播放开场 → 欢迎页**，可以观看上车动画、个性化欢迎语和最后的透明原车窗口。Bench 在仪表画布下方放置标有“Bench 示意”的底图用于观察透明范围，不是真车画面。可以重复播放，不会重置署名或内容设置；点 **Drive → city** 可返回驾驶场景。
 
 ```bash
 node bench/test.js
@@ -232,7 +228,7 @@ node tools/publish.js --dry-run
 | `vehicle.js` | the G22 420i calibration: redline, tank, cold-oil curve, temperature bands |
 | `model.js` | decides what to show, in plain values |
 | `theme.js`, `shaders.js`, `letters.js`, `motion.js` | draw it on the cluster |
-| `light.js` | the light that welcomes and says goodbye. Three styles share one layer; the app sends the uniforms every 25 ms while it is visible |
+| `light.js` | the light that welcomes and says goodbye. The app sends the four uniforms every 25 ms while it is visible |
 | `backdrop.js` | the blurred cover behind the music |
 | `art/` | lettering and icons, made by `bench/bake.js` |
 | `app.json` | the signals it listens to, its settings |

@@ -2,7 +2,7 @@
   "id": "meridian_cluster",
   "title": "Meridian G22",
   "description": "A map-first gauge cluster theme calibrated for the BMW G22 420i (B48, 184 PS / 135 kW, 6,000 rpm redline, 59 L tank). The phone's map across the screen, speed and revs on two glass panels, oil and water temperature, the song and the next turn. Needs the cluster renderer and Maps on cluster.",
-  "version": "0.2.4",
+  "version": "0.2.3",
   "vendor": "custom",
   "license": "GPL-3.0-or-later",
   "loggingId": "OAMR",
@@ -200,32 +200,10 @@
       ]
     },
     {
-      "key": "opening",
-      "label": "Opening animation",
-      "type": "choice",
-      "default": "light",
-      "markDefault": true,
-      "options": [
-        [
-          "light",
-          "One light"
-        ],
-        [
-          "red",
-          "Red line"
-        ],
-        [
-          "road",
-          "Night road"
-        ]
-      ]
-    },
-    {
       "key": "content",
       "label": "Cluster content",
       "type": "choice",
       "default": "auto",
-      "aliases": { "trip": "auto", "welcome": "auto" },
       "markDefault": true,
       "options": [
         [
@@ -239,6 +217,10 @@
         [
           "audio",
           "Audio"
+        ],
+        [
+          "trip",
+          "Trip"
         ]
       ]
     },

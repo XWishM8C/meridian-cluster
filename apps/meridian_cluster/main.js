@@ -23,14 +23,13 @@ const { Theme } = require('./theme');
 const { mono } = require('./motion');
 const { tr, setLanguage } = require('./words');
 const { localizeSettings, kindWord, waitWord, contentWord } = require('./page-words');
-const { registerNameEditor } = require('./welcome-name');
 const Input = require('./input');
 const kitSheet = require('./kit/sheet');
 
 const APP = 'meridian_cluster';
 const SOCKET = process.env.HUD_CLUSTER_SOCKET || '/dev/shm/cluster-render/render.sock';
 const COVERS = process.env.MERIDIAN_COVERS || '/var/cache/mediaramdisk/covers';
-const TICK = 100, CONTENT_TOAST_MS = 2000;
+const TICK = 100;
 const BORN = mono() - process.uptime() * 1000, UNIT = Math.max(0, os.uptime() - process.uptime());      // when the app itself began, and for how long the head unit had been up by then
 
 /* The page's value column: x 380 to a 20 px right margin. English sets a line by its character count; CJK glyphs are
@@ -70,32 +69,27 @@ function engine(c) {
   let theme = null, timer = null, why = 'stopped', turns = null, phone = null, fails = 0, last = { rpm: null, over: false };
 
   /* The content page: the BC button on the stalk, and the steering wheel's menu button/roller when the kit's wheel gate
-   * is there. The page is a setting, so the background and the centre page agree and it is
+   * is there. The page is a setting (auto, nav, audio, trip), so the background and the centre page agree and it is
    * kept across starts. A page whose content is absent falls back to Auto in model.js. */
-  let input = null, attachedWheel = null, toastUntil = 0, availLast;
-  const PAGES = ['auto', 'nav', 'audio'];
+  let input = null, attachedWheel = null, inSetContent = false, toastText = '', toastAt = -1e9, availLast;
+  const PAGES = ['auto', 'nav', 'audio', 'trip'];
   const pageNow = () => { const p = set('content'); return PAGES.indexOf(p) >= 0 ? p : 'auto'; };
   const pageVisible = () => !!(theme && theme.shown && theme.there > 0);
-  let lastPage = pageNow();
-  function announce() { lastPage = pageNow(); toastUntil = mono() + CONTENT_TOAST_MS; }
+  function announce(p) { toastText = tr('Content: ', '内容：', '表示内容：') + contentWord(p); toastAt = mono(); }
   function setPage(p) {
     if (PAGES.indexOf(p) < 0) p = 'auto';
-    if (pageNow() !== p) c.settings.set('content', p);  // onChange announces the new page
-    else announce();                                   // an explicit reset to Auto is feedback too
+    if (set('content') !== p) { inSetContent = true; try { c.settings.set('content', p); } finally { inSetContent = false; } }
+    announce(p);
   }
-  function stepPage(direction) {
-    const i = PAGES.indexOf(pageNow());
-    setPage(PAGES[(i + direction + PAGES.length) % PAGES.length]);
-  }
-  function onBC(kind) { if (kind === 'click' && pageVisible()) stepPage(1); }
+  function stepPage(d) { setPage(PAGES[(PAGES.indexOf(pageNow()) + (d < 0 ? -1 : 1) + PAGES.length) % PAGES.length]); }
+  function onBC(kind) { if (!pageVisible()) return; if (kind === 'click') stepPage(1); else if (kind === 'long') setPage('auto'); }
   let menuWas = false, pressWas = false;
   function onWheel(ev) {
-    const menuDown = ev.menu && !menuWas, pressDown = ev.press && !pressWas;
+    if (!input || !pageVisible() || !input.held || input.available() !== true) return;
+    if (ev.menu && !menuWas) setPage('auto');
     menuWas = !!ev.menu;
+    if (ev.press && !pressWas) stepPage(1);
     pressWas = !!ev.press;
-    if (!input || !pageVisible() || set('wheel') !== 'content' || !input.held || input.available() !== true) return;
-    if (menuDown) setPage('auto');
-    if (pressDown) stepPage(1);
     if (ev.steps) stepPage(ev.steps < 0 ? -1 : 1);
   }
 
@@ -124,7 +118,7 @@ function engine(c) {
   function tick() {
     const now = mono(), was = fails;
     safe('tick', () => {
-      feed.tick(); media.tick(phone); map.read(now); theme.ask(now, map.quiet(now), feed.came || theme.play !== null);      // the map is there when the light opens
+      feed.tick(); media.tick(); map.read(now); theme.ask(now, map.quiet(now), feed.came || theme.play !== null);      // the map is there when the light opens
       /* the reason in the language chosen now (model.why() and waitWord() translate lazily): it is said again when the
        * language changes, so the page's reason and what a start waits for follow the setting */
       const no = theme.quarantine ? waitWord('the cluster renderer has paused it') : !theme.ready ? waitWord('no cluster renderer') : theme.missing ? waitWord('the cluster renderer is too old') : theme.rival ? waitWord(theme.rival + ' is on the cluster')
@@ -134,25 +128,25 @@ function engine(c) {
       /* The light plays only where the driver can see it, and the cluster takes its screen back while a door is open. So the
        * goodbye comes with the button, the welcome when the doors are shut, and that one again if a door has cut it short */
       if (feed.bye && feed.resting()) { feed.bye = false; if (!no && !feed.ajar() && !feed.messages.on()) theme.leave(now); }
-      if (theme.leaving && !no && feed.isOff() && !feed.messages.on(theme.play.at)) { theme.tick(now); if (theme.roadLeave) theme.leaveSum(model.view()); if (theme.leaving) return; } else if (theme.leaving) theme.stay();
+      if (theme.leaving && !no && feed.isOff() && !feed.messages.on(theme.play.at)) { theme.tick(now); if (theme.leaving) return; } else if (theme.leaving) theme.stay();
       if (theme.shown && feed.fresh && feed.isOff() && (theme.cut || feed.ajar())) { theme.again(); feed.came = true; return; }
       const first = !no && !theme.shown; theme.show(!no, feed.fresh && feed.standing() && !feed.ajar());
+      if (input) {
+        const av = input.available();
+        if (av !== availLast) { availLast = av; log.info('wheel: gate ' + (av === true ? 'available' : av === false ? 'not available (needs mgu-renderd 2.1.20 and mgu-inputgate 1.3.0)' : 'not known yet')); }
+        /* hold the HMI's own menu/roller only while Meridian is actually on the cluster and the driver chose content pages */
+        input.hold(set('wheel') === 'content' && theme.shown && theme.there > 0 && !no);
+      }
       if (no) { if (theme.trouble) feed.fresh = false; return; }
       feed.came = false;                                     // one try each time somebody gets in
       theme.speed(model.speed());
       const r = model.revs(); if (first || r.rpm !== last.rpm || r.over !== last.over) { last = r; theme.revs(r); }       // the revs stopped coming, or the oil got warmer
       model.page = pageNow();
       const V = model.view(theme.greets ? theme.play.at || Infinity : undefined);
-      if (now < toastUntil) V.toast = tr('Content: ', '内容：', '表示内容：') + contentWord(model.page);
+      if (mono() < toastAt) V.toast = toastText;
       theme.apply(V);                                        // what BMW said before the light began can wait until it is over
       if (!theme.play && feed.door.used) feed.fresh = false;      // and one light. It does not count when no door has been open yet: nobody was there to see it
     });
-    // Also release the wheel on the ticks that returned early for the welcome/goodbye or a slot lock.
-    if (input) {
-      const av = input.available();
-      if (av !== availLast) { availLast = av; log.info('wheel: gate ' + (av === true ? 'available' : av === false ? 'not available (needs mgu-renderd 2.1.20 and mgu-inputgate 1.3.0)' : 'not known yet')); }
-      input.hold(!why && pageVisible() && set('wheel') === 'content' && fails === was);
-    }
     if (fails === was) fails = 0; else if (fails > 30) { log.error('theme: stopped after too many errors'); stop(); }
   }
   let wanted = false, held = false;                          // held: "Stop all" is on, in this app or any other of the kit
@@ -160,7 +154,7 @@ function engine(c) {
   function stop() { wanted = false; end(); label(); }
   function begin() {
     if (theme) return;
-    fails = 0; why = '-'; theme = new Theme({ app: APP, socket: SOCKET, atlas, log, style: () => { const s = set('opening'); return s === 'red' || s === 'road' ? s : 'light'; } }); media.again(); theme.connect();
+    fails = 0; why = '-'; theme = new Theme({ app: APP, socket: SOCKET, atlas, log }); media.again(); theme.connect();
     if (input) { input.start(); if (attachedWheel) input.attachWheel(attachedWheel); }
     timer = setInterval(tick, TICK); log.info('theme: started');
   }
@@ -168,7 +162,6 @@ function engine(c) {
     if (!theme) return;
     clearInterval(timer); timer = null; const t = theme; theme = null; why = 'stopped';
     if (input) input.stop();
-    menuWas = pressWas = false; toastUntil = 0;
     try { t.show(false); } catch (e) { /* the connection is gone */ }
     try { t.close(); } catch (e) { /* closed already */ }
     log.info('theme: stopped');
@@ -188,23 +181,14 @@ function engine(c) {
   }
   /* the language setting changed (in the sheet, the HMI screen, Settings history or Stop all's rollback): words, kit
    * chrome and settings labels follow; the button text, the page and the cluster theme's next tick read it anew. A content
-   * change from the settings sheet or physical input also shows the toast, but a write of the same setting does not. */
-  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } else if (k === 'content' && pageNow() !== lastPage) announce(); });
+   * change from the settings sheet (or another writer) also shows the toast; changes made by the input already did. */
+  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } else if (k === 'content' && !inSetContent) announce(pageNow()); });
   if (c.onPanic) c.onPanic((on) => { held = !!on; if (on) end(); else if (wanted) begin(); label(); });
   function rows() {
     const m = map.now(), us = model.us('speed'), v = feed.speed(), k = us ? 1.609344 : 1, unit = us ? ' mph' : ' km/h', r = feed.report(), rpm = feed.rpm(), next = turns ? turns.view('route').show : null, mapMode = set('map'), routeOn = !!(turns && turns.routing());
     const missing = tr('missing: install Maps on cluster from the Store', '缺失：请在商店安装「Maps on cluster」', '未検出：ストアから「Maps on cluster」をインストールしてください');
     const renderer = !theme ? (fs.existsSync(SOCKET) ? [tr('found', '已找到', '検出'), 1] : [missing, 2]) : theme.quarantine ? [tr('paused until the car is started again: ', '已暂停，需重新启动车辆：', '一時停止中（車両を再起動するまで）：') + theme.quarantine, 2] : theme.missing ? [tr('too old: update it in the Store', '版本过旧：请在商店更新', '古いバージョンです：ストアで更新してください'), 2] : theme.ready ? [tr('connected', '已连接', '接続済み'), 0] : fs.existsSync(SOCKET) ? [tr('connecting', '连接中', '接続中'), 1] : [missing, 2];
-    const V = pageVisible() && theme.V, manual = V && !V.window && V.body === pageNow();
-    const picture = manual ? [tr('Content: ', '内容：', '表示内容：') + contentWord(V.body), 0]
-      : mapMode === 'off' ? [tr('off in the settings', '已在设置中关闭', '設定でオフ'), 1]
-      : mapMode === 'nav' && !routeOn && V && V.body === 'welcome' ? [tr('Welcome', '启动页', 'ようこそ'), 1]
-      : mapMode === 'nav' && !routeOn && V && V.body === 'native' ? [tr('BMW instrument cluster', 'BMW 原生仪表', 'BMW 純正メーター'), 0]
-      : mapMode === 'nav' && !routeOn ? [tr('music until a route starts', '导航开始前显示曲目', 'ルート開始までは音楽を表示'), 1]
-      : !m.there ? [tr('Maps on cluster is not running', '「Maps on cluster」未运行', '「Maps on cluster」が起動していません'), 2]
-      : m.showing ? map.words() : m.blocked ? [tr('set Instrument cluster > Central display area to Map view', '请在 车辆设置 > 组合仪表 > 中央显示区域 选择“地图视图”', '車両設定 > メーター > 中央表示エリア を「地図ビュー」に設定してください'), 2]
-      : m.bmw ? [tr('BMW\'s own navigation is guiding', 'BMW 原生导航正在引导', 'BMW 純正ナビが案内中'), 1] : why ? [tr('comes with the theme', '随主题显示', 'テーマとともに表示'), 1]
-      : phone === false ? [tr('waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中'), 1] : phone === null ? [tr('no word from CarPlay yet', '尚未收到 CarPlay 信息', 'CarPlay からまだ応答がありません'), 1] : [tr('phone connected, no map yet: start a route once', '手机已连接，尚无地图：请先开始一次导航', 'スマートフォン接続済み、地図はまだありません：一度ルートを開始してください'), 1];
+    const picture = mapMode === 'off' ? [tr('off in the settings', '已在设置中关闭', '設定でオフ'), 1] : mapMode === 'nav' && !routeOn ? [tr('music until a route starts', '导航开始前显示曲目', 'ルート開始までは音楽を表示'), 1] : !m.there ? [tr('Maps on cluster is not running', '「Maps on cluster」未运行', '「Maps on cluster」が起動していません'), 2] : m.showing ? map.words() : m.blocked ? [tr('set Instrument cluster > Central display area to Map view', '请在 车辆设置 > 组合仪表 > 中央显示区域 选择“地图视图”', '車両設定 > メーター > 中央表示エリア を「地図ビュー」に設定してください'), 2] : m.bmw ? [tr('BMW\'s own navigation is guiding', 'BMW 原生导航正在引导', 'BMW 純正ナビが案内中'), 1] : why ? [tr('comes with the theme', '随主题显示', 'テーマとともに表示'), 1] : phone === false ? [tr('waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中'), 1] : phone === null ? [tr('no word from CarPlay yet', '尚未收到 CarPlay 信息', 'CarPlay からまだ応答がありません'), 1] : [tr('phone connected, no map yet: start a route once', '手机已连接，尚无地图：请先开始一次导航', 'スマートフォン接続済み、地図はまだありません：一度ルートを開始してください'), 1];
     /* the turn kinds, call states and missing value kinds are internal keys: shown in words, never stored translated */
     const kinds = { turn: ['转向', 'ターン'], branch: ['分支', '分岐'], roundabout: ['环岛', 'ラウンドアバウト'], keep: ['保持主路', '本線維持'], lanechange: ['变道', '車線変更'], destination: ['目的地', '目的地'], transport: ['交通换乘', '公共交通'], follow: ['跟随', 'ルートに従う'] };
     const calls = { ringing: ['来电中', '着信中'], active: ['通话中', '通話中'], dialing: ['拨号中', '発信中'], held: ['保持中', '保留中'] };
@@ -240,7 +224,6 @@ function engine(c) {
   function attach(ctx) {
     if (screen) return;
     screen = ctx;
-    registerNameEditor(ctx, kitSheet.pill);
     attachedWheel = ctx.wheel || null;
     if (input && attachedWheel) input.attachWheel(attachedWheel);
     ctx.ui.onClick('BTN_TOGGLE', () => { if (wanted) stop(); else start(); });

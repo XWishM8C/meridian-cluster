@@ -5,7 +5,7 @@
  *
  *   node tools/test-release.js */
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const { pack, unpack, sha256, ROOT, ID } = require('./release'), { conflict, older } = require('./publish'), { decide } = require('./wait-ci');
+const { pack, unpack, sha256, ROOT, ID } = require('./release'), { conflict, older } = require('./publish');
 
 let done = 0;
 function ok(is, what, but) { if (!is) throw new Error('FAIL ' + what + (but === undefined ? '' : '\n     ' + (typeof but === 'string' ? but : JSON.stringify(but)))); done++; console.log('ok   ' + what); }
@@ -27,16 +27,8 @@ else if (what === 'release upload') { const name = path.basename(a[3]), to = pat
 else if (what !== 'release edit') no('the stand-in does not know ' + a.join(' '));
 `;
 
-const WIN_SHIM = '#include <windows.h>\n#include <stdio.h>\n#include <string.h>\nstatic void q(char *d, size_t n, const char *s) { size_t k = strlen(d); d[k++] = \'"\'; for (; *s && k + 3 < n; s++) { if (*s == \'"\' || *s == \'\\\\\') d[k++] = \'\\\\\'; d[k++] = *s; } d[k++] = \'"\'; d[k] = 0; }\nint main(int argc, char **argv) {\n  char exe[MAX_PATH], cmd[32768] = "node "; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 1; int i;\n  GetModuleFileNameA(NULL, exe, MAX_PATH); exe[strlen(exe) - 4] = 0;\n  q(cmd, sizeof(cmd), exe);\n  for (i = 1; i < argc; i++) { strcat(cmd, " "); q(cmd, sizeof(cmd), argv[i]); }\n  ZeroMemory(&si, sizeof(si)); si.cb = sizeof(si); si.dwFlags = STARTF_USESTDHANDLES;\n  si.hStdInput = GetStdHandle(STD_INPUT_HANDLE); si.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE); si.hStdError = GetStdHandle(STD_ERROR_HANDLE);\n  if (!CreateProcessA(NULL, cmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) return 127;\n  WaitForSingleObject(pi.hProcess, INFINITE); GetExitCodeProcess(pi.hProcess, &code);\n  CloseHandle(pi.hProcess); CloseHandle(pi.hThread); return (int)code;\n}\n';
-function shim(dir, name, body) {
-  fs.writeFileSync(path.join(dir, name), body, { mode: 0o755 });
-  if (process.platform !== 'win32') return;
-  const src = path.join(dir, 'shim.c'); if (!fs.existsSync(src)) fs.writeFileSync(src, WIN_SHIM);
-  const built = cp.spawnSync('gcc', ['-O2', '-o', path.join(dir, name + '.exe'), src], { encoding: 'utf8' });
-  if (built.status !== 0) throw new Error('gcc could not build the Windows ' + name + ' stand-in: ' + (built.stderr || built.error || built.stdout));
-}
 function rig(root) {
-  const bin = path.join(root, 'bin'); let n = 0; fs.mkdirSync(bin); shim(bin, 'gh', GH);
+  const bin = path.join(root, 'bin'); let n = 0; fs.mkdirSync(bin); fs.writeFileSync(path.join(bin, 'gh'), GH, { mode: 0o755 });
   return (release, more, env) => {
     const log = path.join(root, 'log' + (++n)); fs.writeFileSync(log, '');
     const r = cp.spawnSync(process.execPath, [path.join(__dirname, 'publish.js'), '--repo', REPO, '--work', path.join(root, 'work' + n), '--allow-dirty'].concat(more || []), { encoding: 'utf8', env: Object.assign({}, process.env, { PATH: bin + path.delimiter + process.env.PATH, GH_TOKEN: '', GITHUB_TOKEN: '', FAKE_RELEASE: release, FAKE_LOG: log }, env) });
@@ -55,21 +47,9 @@ function testPack(root) {
   ok(c.id === ID && c.version === spec.version && c.requires['cluster-render'] && c.requires['waze-on-cluster'] && c.mguHmi.join() === 'ID7', 'it asks for the renderer and Maps on cluster, for iDrive 7', c);
   ok(p.name === ID && p.version === spec.version && p.main === 'javascript/app.js' && p.mguAppStartType === 'autostart', 'the package starts with the car', p);
   ok(!names.some((f) => /node_modules|oap-sdk/.test(f)), 'nothing of BMW’s oap-sdk is inside');
-  ['javascript/app.js', 'javascript/welcome-name.js', 'javascript/wordmark.js', 'javascript/art.pack', 'javascript/NOTICE', 'javascript/kit/mgu.js', 'cluster-map-layouts.json', 'manifest.json', 'permissions.json', 'rhmiData/application.json'].forEach((f) => ok(files.has('package/' + f), 'inside: ' + f));
+  ['javascript/app.js', 'javascript/art.pack', 'javascript/NOTICE', 'javascript/kit/mgu.js', 'cluster-map-layouts.json', 'manifest.json', 'permissions.json', 'rhmiData/application.json'].forEach((f) => ok(files.has('package/' + f), 'inside: ' + f));
   ok(Array.from(files.values()).every((f) => f.owner === '' && f.time === 499162500), 'no owner’s name and no clock time inside');
   return one;
-}
-
-function testWait() {
-  const t0 = 1e12, run = (more) => Object.assign({ databaseId: 1, status: 'completed', conclusion: 'success', url: 'https://example/1', createdAt: '2026-12-28T01:00:00Z', headSha: 'abc' }, more);
-  ok(decide([run()], t0, t0, 1000).ok, 'a finished successful CI is enough');
-  ok(decide([run({ status: 'in_progress', conclusion: null })], t0, t0, 1000).wait, 'Release waits while CI is still running');
-  ok(decide([], t0, t0, 1000).wait, 'and while the push CI has not appeared yet');
-  ok(/Push it to main first/.test(decide([], t0 + 1000, t0, 1000).fail), 'no CI after the wait: stopped');
-  ok(/ended as failure/.test(decide([run({ conclusion: 'failure' })], t0, t0, 1000).fail), 'a failed CI stops the release');
-  ok(/ended as cancelled/.test(decide([run({ conclusion: 'cancelled' })], t0, t0, 1000).fail), 'so does a cancelled one');
-  ok(decide([run({ databaseId: 1, conclusion: 'failure', createdAt: '2026-12-28T01:00:00Z' }), run({ databaseId: 2, createdAt: '2026-12-28T02:00:00Z' })], t0, t0, 1000).ok, 'a later successful re-run is the one that counts');
-  ok(decide([run({ databaseId: 2, status: 'queued', conclusion: null, createdAt: '2026-12-28T02:00:00Z' }), run({ databaseId: 1 })], t0, t0, 1000).wait, 'a newer run still going is waited for, even after an older success');
 }
 
 function testConflict() {
@@ -101,12 +81,12 @@ function testPublish(root, built) {
   r = go(copy('mute'), [], { FAKE_NO_DIGEST: NAME }); ok(!r.good && !r.up, 'contents GitHub does not tell: stopped, nothing uploaded', r.said);
   const broken = path.join(root, 'broken'); r = go(broken, [], { FAKE_BREAK: NAME }); ok(!r.good && r.up === NAME && !fs.existsSync(path.join(broken, 'catalog.json')), 'a package that arrives broken: no catalog', r.up + r.said);
 
-  const git = path.join(root, 'git'); fs.mkdirSync(git); shim(git, 'git', '#!/usr/bin/env node\nprocess.exit(process.argv[2] === "status" ? (console.log(" M apps/x.js"), 0) : 0);\n');
+  const git = path.join(root, 'git'); fs.mkdirSync(git); fs.writeFileSync(path.join(git, 'git'), '#!/bin/sh\n[ "$1" = status ] && echo " M apps/x.js"\nexit 0\n', { mode: 0o755 });
   const d = cp.spawnSync(process.execPath, [path.join(__dirname, 'publish.js'), '--repo', REPO, '--work', path.join(root, 'workd')], { encoding: 'utf8', env: Object.assign({}, process.env, { PATH: git + path.delimiter + path.join(root, 'bin') + path.delimiter + process.env.PATH, FAKE_LOG: path.join(root, 'logd'), FAKE_RELEASE: rel }) });
   ok(d.status === 1 && /not committed/.test(d.stderr) && !fs.existsSync(path.join(root, 'logd')), 'files that are not committed: stopped before GitHub is asked anything', d.stderr);
 }
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-release-'));
-try { testWait(); testConflict(); testPublish(root, testPack(root)); console.log(done + ' checks, 0 failed'); }
+try { testConflict(); testPublish(root, testPack(root)); console.log(done + ' checks, 0 failed'); }
 catch (e) { console.error(e.message); process.exitCode = 1; }
 finally { fs.rmSync(root, { recursive: true, force: true }); }
