@@ -1,5 +1,6 @@
 name: Release
-# Started by hand: waits for the CI of this commit, then puts the app on the release "catalog", which the Store in the car reads.
+# Started by hand: waits for the fast CI of this commit, then puts the app on the release "catalog", which the Store in the car reads.
+# The full bench is a separate Bench workflow, not part of this gate: run it first when full coverage is wanted.
 # tools/publish.js does the uploads and their order. Raise "version" in apps/meridian_cluster/app.json first.
 on:
   workflow_dispatch:

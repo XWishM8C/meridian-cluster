@@ -197,7 +197,7 @@ node tools/test-install.js
 
 With the path of a package after it, it installs that package instead.
 
-GitHub runs all of this on every push, with the app on Node 8.16.2.
+GitHub runs the static checks and unit tests on every push and pull request, with the app on Node 8.16.2. The full bench is a separate **Bench** workflow: it runs on pull requests touching the app, bench, kit or tools, and can be started by hand from **Actions > Bench**. It is not part of the push gate because it takes about 35 minutes.
 
 ## Making a release
 
@@ -205,14 +205,15 @@ The Store reads the release named [catalog](https://github.com/qq542697044/merid
 
 1. Raise `version` in [app.json](apps/meridian_cluster/app.json). The Store offers an update only when it goes up.
 2. Change [docs/RELEASE.md](docs/RELEASE.md) if it no longer fits. It is the text on the release's page.
-3. Push to `main`.
-4. On GitHub, open **Actions > Release** and press **Run workflow**. This does the same:
+3. Push to `main`; the fast CI runs for the commit.
+4. If full bench coverage is wanted, open **Actions > Bench** and press **Run workflow** for that commit. The Bench run is separate from the release gate, so schedule it before the release if you need it.
+5. On GitHub, open **Actions > Release** and press **Run workflow**. This does the same:
 
 ```bash
 gh workflow run Release -R qq542697044/meridian-cluster
 ```
 
-It waits for the CI run of this commit and uploads only if that run passed. The Store in the car then shows the update.
+It waits for the fast CI run of this commit and uploads only if that run passed. The full bench is not part of this gate. The Store in the car then shows the update.
 
 A published version never changes, because a car may have it already. If the app differs from what is published under its number, the run stops and asks for a higher one. To see what a run would do, without uploading anything:
 

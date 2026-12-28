@@ -1,5 +1,6 @@
 name: CI
-# Every check, on each push to main and on each pull request. Release waits for the run of this commit.
+# Fast checks, on each push to main and on each pull request. Release waits for the run of this commit.
+# The full bench is separate (Bench workflow); it runs on pull requests and when started by hand.
 on:
   push:
     branches: [main]
@@ -8,10 +9,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       # the car's own version, for the app; the bench around it needs a newer one
@@ -32,4 +37,3 @@ jobs:
       - run: node tools/test-wordmark.js
       - run: node tools/test-release.js
       - run: node tools/test-install.js
-      - run: node bench/test.js

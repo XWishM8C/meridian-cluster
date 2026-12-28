@@ -1,0 +1,35 @@
+name: Bench
+# The full bench is deliberately not on every push: it takes about 35 minutes.
+# It runs on pull requests and when started by hand. Run it before a release when full bench coverage is wanted.
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'bench/**'
+      - 'kit/**'
+      - 'tools/**'
+      - '.github/workflows/bench.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      # the car's own version, for the app; the bench around it needs a newer one
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 8.16.2
+      - run: echo "APP_NODE=$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node bench/test.js
