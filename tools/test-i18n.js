@@ -22,7 +22,7 @@ function schemaIn(lang) {
     language: ['仪表盘语言', { auto: '自动（跟随应用）', 'zh-CN': '简体中文', 'ja-JP': '日本語', en: 'English' }],
     autostart: ['随车辆启动', { on: '开启', off: '关闭：需手动启动主题' }],
     modes: ['主题显示模式', { all: '所有驾驶模式', sport: '仅 Sport', calm: '除 Sport 外的所有模式' }],
-    map: ['手机地图', { on: '开启：手机连接后立即显示', nav: '导航时显示：导航开始前显示曲目', off: '关闭' }],
+    map: ['手机地图', { on: '开启：接入手机地图', off: '关闭' }],
     content: ['仪表盘内容', { auto: '自动', nav: '导航', audio: '音频' }],
     wheel: ['方向盘滚轮', { content: '切换内容', native: '原车列表' }],
   };
@@ -36,7 +36,7 @@ ok(sc.find((s) => s.key === 'language').label === 'Cluster language' && sc.find(
 ok(sc.find((s) => s.key === 'autostart').label === 'Start with the car' && sc.find((s) => s.key === 'autostart').options[1][1] === 'Off: press Start theme', 'English options');
 sc = schemaIn('ja-JP');
 ok(sc.find((s) => s.key === 'language').label === 'メーターの言語' && sc.find((s) => s.key === 'language').options[1][1] === '简体中文', 'Japanese labels, native language names');
-ok(sc.find((s) => s.key === 'map').label === 'スマートフォンの地図' && sc.find((s) => s.key === 'map').options[1][1].indexOf('ルート開始') >= 0, 'Japanese option texts');
+ok(sc.find((s) => s.key === 'map').label === 'スマートフォンの地図' && sc.find((s) => s.key === 'map').options.map((o) => o[1]).join('|') === 'オン：スマートフォンの地図を接続|オフ', 'Japanese option texts, and only on/off');
 ok(sc.find((s) => s.key === 'language').options[2][1] === '日本語' && sc.find((s) => s.key === 'language').options[3][1] === 'English', 'native names stay');
 sc = schemaIn('zh-CN');
 ok(sc.find((s) => s.key === 'language').label === '仪表盘语言' && sc.find((s) => s.key === 'autostart').options[0][1] === '开启', 'Chinese schema kept');

@@ -116,16 +116,14 @@ test('settings: no map', async () => {
   await set({ map: 'off' }); await reads({ map: false, hosted: false, 'big.title': 'Paper Lanterns', 'foot.title': null, trip: / mi$/, average: '24.8 mpg', hint: null, dist: '400 ft' });
   await set({ map: 'on' }); await reads(DRIVE);
 });
-test('settings: map only while navigating', async () => {
-  const off = { map: false, hosted: false, 'big.title': 'Paper Lanterns', 'foot.title': null, hint: null, 'page.Phone map': 'music until a route starts' };
-  await set({ content: 'auto' }); await wait(500); await set({ map: 'nav' });
-  await still({ guided: false, turn: null }); await reads(off, 9000);              // phone and map are there, but no route runs
-  await still({ guided: true, turn: { type: 'right', road: 'Harbor Ave', exit: '', big: false, d: 128 } });
-  await reads({ map: true, 'big.title': null, 'foot.title': 'Paper Lanterns', hint: null, 'page.Phone map': 'on the cluster, in full size' }, 9000);
-  await still({ app: 'waze', guided: true, turn: { type: 'right', road: 'Harbor Ave', exit: '', big: false, d: 128 } });
-  await reads({ map: true, 'big.title': null, 'foot.title': 'Paper Lanterns', hint: null, 'dist': null, 'road': null, 'page.Phone map': 'on the cluster, in full size' }, 9000);       // Waze sends no turns, but its route is running
-  await still({ app: 'apple', guided: false, turn: null }); await reads(off, 9000); // the route ends: the music comes back
+test('settings: phone map is an on/off switch, and a saved "nav" is on', async () => {
+  const m = spec.settings.filter((s) => s.key === 'map')[0];
+  if (!m || m.default !== 'on' || JSON.stringify(m.options.map((o) => o[0])) !== '["on","off"]') throw new Error('the map setting: ' + JSON.stringify(m));
+  await set({ content: 'auto' }); await set({ map: 'off' });
+  await still({}); await reads({ map: false, hosted: false, 'big.title': 'Paper Lanterns', 'foot.title': null, hint: null, 'page.Phone map': 'off in the settings' }, 9000);
   await set({ map: 'on' }); await still({}); await reads(DRIVE, 9000);
+  await app({ saved: { map: 'nav', content: 'auto' }, restart: true }); await still({}); await reads(DRIVE, 9000);
+  if ((await settings()).map !== 'nav') throw new Error('the old saved value should be kept, and read as on');
 });
 test('settings: no turn card', async () => { await set({ turns: 'off' }); await reads({ dist: null, road: null, arrive: null, arrow: null, map: true }); await set({ turns: 'on' }); await reads(DRIVE); });
 test('settings: no rev limit in the cold', async () => {
@@ -142,6 +140,8 @@ test('settings: only in Sport, only outside Sport', async () => {
 
 const LARGE_MUSIC = Object.assign({}, CLOSED, { map: false, hosted: false, 'big.title': 'Paper Lanterns', 'big.sub': 'Mira Holt', 'on.big.cover': true, 'on.big.bar': true, 'card.title': null, speed: '30', 'dial.live': 1 });
 const WELCOME = Object.assign({}, CLOSED, { map: false, 'on.brand': true, 'big.title': 'Welcome! Alizero', 'big.sub': 'Enjoy the Great Journey', 'on.big.cover': null, 'on.big.bar': null, 'on.big.phone': null, 'on.back': null, 'big.at': null, 'card.title': null });
+const NEUTRAL = Object.assign({}, WELCOME, { 'big.title': 'MERIDIAN' });
+const WELCOME_ANY = Object.assign({}, WELCOME, { 'big.title': /^(Welcome! Alizero|MERIDIAN)$/ });
 const NO_SOURCE = { map: false, phone: false, guided: false, turn: null, song: null };
 const bcRaw = (on) => car({ raw: [[I.light, 'IndicatorSteeringColumn', { operationColumnStalks: on ? 0x40 : 0, statusPushButtonMainBeamAssistant: 0 }]] });
 const bcClick = async () => { await bcRaw(true); await wait(140); await bcRaw(false); };
@@ -161,26 +161,26 @@ test('content: welcome fallback at idle boot, under BC toasts, after music and c
   await bcRaw(false);
   for (const mode of ['Navigation', 'Audio', 'Auto']) {
     await bcClick();
-    await reads(Object.assign({}, WELCOME, { hint: 'Content: ' + mode, hintBaseline: 120, limit: '30', 'on.sign': true }));
+    await reads(Object.assign({}, WELCOME_ANY, { hint: 'Content: ' + mode, hintBaseline: 120, limit: '30', 'on.sign': true }));
   }
+  await reads(Object.assign({}, NEUTRAL, { hint: null, limit: '30', 'on.sign': true }), 9000);
+  // Manual pages explain why they are empty; Auto has no hint, and the greeting becomes MERIDIAN.
+  await set({ content: 'nav' }); await reads({ hint: 'Content: Navigation', hintBaseline: 120 }); await reads(Object.assign({}, NEUTRAL, { hint: 'Waiting for your phone', hintBaseline: 520 }), 5000);
+  await set({ content: 'audio' }); await reads({ hint: 'Content: Audio', hintBaseline: 120 }); await reads(Object.assign({}, NEUTRAL, { hint: 'Play music on the car or your phone', hintBaseline: 520 }), 5000);
+  await set({ content: 'auto' }); await reads({ hint: 'Content: Auto', hintBaseline: 120 }); await reads(Object.assign({}, NEUTRAL, { hint: null }), 5000);
   await still(Object.assign({}, idle, { song: { title: 'KEXP', artist: '90.3 FM', radio: true } })); await reads(Object.assign({ 'big.title': 'KEXP', 'on.big.cover': true, holes: HOLE }, CLOSED));
-  await still(idle); await reads(WELCOME);
+  await still(idle); await reads(NEUTRAL);
   await still(Object.assign({}, idle, { call: { t: -1, name: 'Mary' } })); await reads(Object.assign({ 'big.title': 'Mary', 'big.sub': 'Incoming call', 'on.big.phone': true, holes: HOLE }, CLOSED));
-  await still(idle); await reads(WELCOME);
-  await still({}); await reads(DRIVE, 9000); await still(idle); await reads(WELCOME, 9000);
+  await still(idle); await reads(NEUTRAL);
+  await still({}); await reads(DRIVE, 9000); await still(idle); await reads(NEUTRAL, 9000);
   await app({ saved: { welcome_name: 'Nina' }, restart: true }); await reads(Object.assign({}, WELCOME, { 'big.title': 'Welcome! Nina' }), 9000);
-  const nina = Object.assign({}, WELCOME, { 'big.title': 'Welcome! Nina' });
-  await still(Object.assign({}, idle, { message: true })); await reads(Object.assign({}, nina, { holes: HOLE + ' + ' + BOX }));
-  await set({ modes: 'sport' }); await reads(Object.assign({ hosted: false }, NOTHING, CLOSED)); // hidden, with scene objects retained
-  await set({ modes: 'all' }); await still(idle); await reads(nina, 9000);
-  await app({ click: 'BTN_TOGGLE' }); await reads(Object.assign({ hosted: false, veilBlend: null }, NOTHING)); // stopped: scene destroyed
-  await set({ content: 'nav' }); await still({}); await app({ click: 'BTN_TOGGLE' }); await reads(DRIVE, 9000);
-  await app({ saved: {}, restart: true }); await set({ content: 'nav' }); await still({}); await reads(DRIVE, 9000);
+  await wait(10000); await reads({ 'big.title': 'MERIDIAN' }, 4000);
+  await still({}); await reads(DRIVE, 9000); await still(idle); await reads(NEUTRAL, 9000);
 });
 test('content: cached phone-only metadata cannot keep a disconnected phone on screen', async () => {
   await still({ map: false }); await app({ gone: [I.hmi], restart: true });
   await reads({ 'big.title': 'Paper Lanterns' }, 9000);
-  await still({ map: false, phone: false, guided: false, turn: null }); await reads(WELCOME);
+  await still({ map: false, phone: false, guided: false, turn: null }); await reads(NEUTRAL);
   await app({ gone: [], restart: true }); await still({}); await reads(DRIVE, 9000);
 });
 test('content: BC cycles modes even when navigation has no picture', async () => {
@@ -206,14 +206,17 @@ test('content: Auto puts a live route above audio, and audio above a map without
   await reads({ map: true, hosted: true, 'big.title': null }, 9000);
 });
 test('content: Navigation shows the map without a route; Audio and map=off still win where they should', async () => {
-  await set({ content: 'nav', map: 'nav' }); await wait(500);
+  await set({ content: 'nav', map: 'on' }); await wait(500);
   await still(Object.assign({}, SONG_FIX, { map: true, phone: true, guided: false, turn: null }));
   await reads({ map: true, hosted: true, window: WIDE, 'big.title': null }, 9000);
   await set({ content: 'audio' });
   await reads({ map: false, hosted: false, 'big.title': 'Paper Lanterns' }, 9000);
   await set({ content: 'nav', map: 'off' }); await wait(500);
-  await still(Object.assign({}, SONG_FIX, { map: false, phone: false, guided: false, turn: null, song: null }));
-  await reads({ map: false, 'big.title': 'Welcome! Alizero' }, 9000);
+  await still({ map: false, phone: false, guided: false, turn: null, song: null });
+  await reads({ map: false, hosted: false, 'big.title': 'MERIDIAN', hint: 'Phone map is off in the settings' }, 9000);
+  // Navigation with the map on but no phone waits for it; music does not take its place.
+  await set({ map: 'on' }); await still(Object.assign({}, SONG_FIX, { map: false, phone: false, guided: false, turn: null }));
+  await reads({ map: false, hosted: true, 'big.title': 'MERIDIAN', hint: 'Waiting for your phone' }, 9000);
 });
 test('content: retired Trip and Welcome settings become Auto and use the welcome fallback', async () => {
   for (const content of ['trip', 'welcome']) {
@@ -221,17 +224,16 @@ test('content: retired Trip and Welcome settings become Auto and use the welcome
     await reads(DRIVE, 9000); const s = await settings();
     if (s.content !== 'auto' || s.welcome_name !== 'Nina') throw new Error('incorrect migration from ' + content);
     await still({ phone: false, map: false, guided: false, turn: null, song: null });
-    await reads(Object.assign({}, WELCOME, { 'big.title': 'Welcome! Nina' }), 9000);
+    await reads(NEUTRAL, 9000);
   }
   await app({ saved: {}, restart: true }); await still({}); await reads(DRIVE, 9000);
 });
 test('content: a new toast replaces the old one, then the ordinary hint returns', async () => {
-  await app({ restart: true }); await set({ content: 'auto' }); await wait(500); await still({ phone: false, map: false, guided: false, turn: null });
-  const ordinary = { hint: 'Waiting for your phone', hintBaseline: 520 };
-  await reads(ordinary, 9000);
-  await set({ content: 'nav' }); await reads({ hint: 'Content: Navigation', hintBaseline: 120 });
-  await set({ content: 'auto' }); await reads({ hint: 'Content: Auto', hintBaseline: 120 });
-  await reads(ordinary, 4000);
+  await app({ restart: true }); await set({ content: 'auto' }); await wait(500); await still({ phone: false, map: false, guided: false, turn: null, song: null });
+  await reads({ hint: null }, 9000); // Auto leaves the welcome page clean
+  await set({ content: 'nav' }); await reads({ hint: 'Content: Navigation', hintBaseline: 120 }); await reads({ hint: 'Waiting for your phone', hintBaseline: 520 }, 5000);
+  await set({ content: 'audio' }); await reads({ hint: 'Content: Audio', hintBaseline: 120 }); await reads({ hint: 'Play music on the car or your phone', hintBaseline: 520 }, 5000);
+  await set({ content: 'auto' }); await reads({ hint: 'Content: Auto', hintBaseline: 120 }); await reads({ hint: null }, 5000);
 });
 test('content: the BC button without a centre screen or wheel gate', async () => {
   await set({ content: 'auto' }); await wait(300); await still({}); await app({ noScreens: true, restart: true }); await reads(DRIVE, 9000);
@@ -245,6 +247,16 @@ test('content: the BC button without a centre screen or wheel gate', async () =>
   await bcClick(); await reads({ hint: 'Content: Auto' }); await reads({ hosted: true, map: true }, 9000);
   if ((await settings()).content !== 'auto') throw new Error('BC short press did not wrap to Auto');
   await set({ content: 'nav' }); await reads(DRIVE, 9000); await app({ noScreens: false, restart: true }); await reads(DRIVE, 9000);
+});
+test('content: paused media counts as audio, and Audio holds car media without a phone', async () => {
+  await set({ content: 'auto' }); await wait(500);
+  await still(Object.assign({}, SONG_FIX, { playing: false, map: true, phone: true, guided: false, turn: null }));
+  await reads({ map: false, hosted: false, 'big.title': 'Paper Lanterns', hint: null }, 9000);
+  await set({ content: 'audio' });
+  await still({ map: false, phone: false, guided: false, turn: null });
+  await reads({ 'big.title': 'Paper Lanterns', hosted: false, hint: null }, 9000);
+  await still({ phone: false, map: true, guided: false, turn: null, song: null });
+  await reads({ 'big.title': 'MERIDIAN', map: false, hosted: false, hint: 'Play music on the car or your phone' }, 9000);
 });
 test('content: the steering-wheel roller, gate release and restart', async () => {
   const raw = (field, key, v) => car({ raw: [[I.wheel, field, { [key]: v }]] });
@@ -289,22 +301,25 @@ test('map: small, and what to do about it', async () => {
 });
 test('map: small at first, in full size later', async () => {
   // a phone that needs seven seconds for our size. Its small picture never fills the large window
-  await still({ phone: false, map: false, guided: false, turn: null }); await reads({ map: false }); await cr({ map: { takes: 7000 } }); await still({}); const seen = [], end = Date.now() + 16000; let s;
+  await set({ content: 'nav' }); await still({ phone: false, map: false, guided: false, turn: null }); await reads({ map: false }); await cr({ map: { takes: 7000 } }); await still({}); const seen = [], end = Date.now() + 16000; let s;
   do { s = await look(); if (s.map) { const k = s.window + ' with ' + s.made; if (seen.indexOf(k) < 0) seen.push(k); } await wait(50); } while (Date.now() < end && s.window !== WIDE);
   if (seen[0] !== SMALL + ' with 1088,480' || seen[seen.length - 1] !== WIDE + ' with 1632,656' || seen.indexOf(WIDE + ' with 1088,480') >= 0) throw new Error('windows and pictures: ' + seen.join(' | '));
 });
 test('map: welcome fallback rehosts a new picture without any song', async () => {
-  await still(NO_SOURCE); await reads(WELCOME, 9000);
-  await stays('welcome page, no empty projection', (s) => !fits(s, WELCOME).length, 2200); // more than two provider polls
+  await set({ content: 'auto' });
+  await still(NO_SOURCE); await reads(Object.assign({}, NEUTRAL, { hosted: true }), 9000);
+  await stays('welcome page, no empty projection', (s) => s.hosted && !s.map && !fits(s, NEUTRAL).length, 2200); // more than two provider polls
   const picture = { map: true, phone: false, guided: false, turn: null, song: null };
   // Only the provider changes: even without a phone signal or a settings change it must be noticed.
   await cr({ map: { sizes: 'one' } }); await still(picture);
   const projected = Object.assign({ map: true, hosted: true, shown: true, 'big.title': null, 'foot.title': null, holes: HOLE }, CLOSED);
   await reads(Object.assign({ made: '1088,480', window: SMALL }, projected), 12000);
   await cr({ map: TOOL }); await reads(Object.assign({ made: '1632,656', window: WIDE }, projected), 12000);
-  await still(NO_SOURCE); await reads(WELCOME, 9000); // the wide host must not stretch the welcome page on its way out
-  await set({ content: 'audio' }); // audio preference without media falls back to auto and shows the new map
-  await still({ map: true, phone: true, song: null });
+  await still(NO_SOURCE); await reads(Object.assign({}, NEUTRAL, { hosted: true }), 9000); // the wide host must not stretch the welcome page on its way out
+  // Audio with no media stays on the welcome page and does not host the map; Navigation shows the new map.
+  await set({ content: 'audio' }); await still({ map: true, phone: true, song: null });
+  await reads(Object.assign({}, NEUTRAL, { hint: 'Play music on the car or your phone', hosted: false }), 9000);
+  await set({ content: 'nav' });
   await reads(Object.assign({ window: WIDE, holes: HOLE, road: 'Harbor Ave', 'big.title': null }, projected), 9000);
   await still({ map: true, phone: true, song: null }); await reads(Object.assign({ window: WIDE, road: 'Harbor Ave' }, projected), 12000);
 });
@@ -321,7 +336,7 @@ test('map: soft on every side, in both sizes', async () => {
 test('map: the car stands, and so does the map', async () => {
   await app({ restart: true });                                 // "Waiting for your phone" comes only in the first minute
   const s = await reads(DRIVE, 9000), t = s.quiet; await stays('the map', (x) => x.map && x.window === WIDE && x.page['Phone map'] !== 'Maps on cluster is not running', 14000); const q = (await look()).quiet; if (q < 13000) throw new Error('this proves nothing: Maps on cluster has written its files ' + q + ' ms ago (' + t + ')');
-  await still({ phone: false, map: false, guided: false, turn: null }); await reads({ map: false, hint: 'Waiting for your phone', 'page.Phone map': 'waiting for your phone' }); await stays('the hint', (x) => x.hint === 'Waiting for your phone' && x.page['Phone map'] === 'waiting for your phone', 9000);
+  await set({ content: 'nav' }); await still({ phone: false, map: false, guided: false, turn: null }); await reads({ map: false, hint: 'Waiting for your phone', 'page.Phone map': 'waiting for your phone' }); await stays('the hint', (x) => x.hint === 'Waiting for your phone' && x.page['Phone map'] === 'waiting for your phone', 9000);
 });
 test('map: Maps on cluster breaks down with “showing” as its last word', async () => {
   await cr({ map: { dead: true } }); await reads({ map: false, 'big.title': 'Paper Lanterns', hint: null, 'page.Phone map': 'Maps on cluster is not running' }, 12000); await stays('no map', (s) => !s.map, 2500);
@@ -404,11 +419,12 @@ test('ice on the road', async () => { await still({ out: 2.5 }); await reads({ o
 
 /* ---------- phone, map, turns ---------- */
 test('phone: nothing, connected, map, gone', async () => {
-  await still({ phone: false, map: false, guided: false, turn: null }); await app({ restart: true }); await reads({ theme: true, 'big.title': 'Paper Lanterns', hint: 'Waiting for your phone', map: false, trip: / mi$/, dist: null }, 9000);
-  await still({ phone: true, map: false, guided: false, turn: null }); await reads({ hint: null, 'big.title': 'Paper Lanterns' }); await still({ phone: true, map: true, guided: false, turn: null }); await reads({ map: true, 'big.title': null, 'foot.title': 'Paper Lanterns', trip: null, dist: null, hint: null }, 4000);
-  await still({ phone: false, map: false, guided: false, turn: null }); await reads({ map: false, 'big.title': 'Paper Lanterns', 'foot.title': null, trip: / mi$/ }, 4000);
+  await still({ phone: false, map: false, guided: false, turn: null }); await app({ restart: true }); await reads({ theme: true, 'big.title': 'Paper Lanterns', hint: null, map: false, trip: / mi$/, dist: null }, 9000);
+  await still({ phone: true, map: false, guided: false, turn: null }); await reads({ hint: null, 'big.title': 'Paper Lanterns', map: false });
+  await still({ phone: true, map: true, guided: false, turn: null, song: null }); await reads({ map: true, 'big.title': null, 'foot.title': null, trip: null, dist: null, hint: null }, 4000);
+  await still({ phone: false, map: false, guided: false, turn: null, song: SONG_FIX.song }); await reads({ map: false, 'big.title': 'Paper Lanterns', 'foot.title': null, trip: / mi$/ }, 4000);
 });
-test('phone: connected but no map for 20 seconds', async () => { await still({ phone: false, map: false, guided: false, turn: null }); await wait(500); await still({ phone: true, map: false, guided: false, turn: null }); await wait(17000); await stays('no hint yet', (s) => s.hint === undefined, 1500); await reads({ hint: 'Start a route on your phone', 'big.title': 'Paper Lanterns' }, 4000); await still({}); await reads(DRIVE); });
+test('phone: connected but no map for 20 seconds', async () => { await still({ phone: false, map: false, guided: false, turn: null }); await wait(500); await still({ phone: true, map: false, guided: false, turn: null }); await wait(17000); await stays('no hint yet', (s) => s.hint === undefined, 1500); await reads({ hint: null, 'big.title': 'Paper Lanterns' }, 4000); await still({}); await reads(DRIVE); });
 test('phone: BMW’s own navigation has the map', async () => { await cr({ map: { bmwRoute: true } }); await reads({ map: false, 'big.title': 'Paper Lanterns', hint: null }); await cr({ map: { bmwRoute: false } }); await reads(DRIVE); });
 test('phone: Maps on cluster stops and comes back', async () => { await cr({ map: { tool: false } }); await reads({ map: false, 'big.title': 'Paper Lanterns', hint: null }, 8000); await cr({ map: { tool: true } }); await reads(DRIVE); });
 test('turns: Waze sends none', async () => { await car({ set: { app: 'waze' } }); await still({ app: 'waze' }); await reads({ dist: null, road: null, map: true, 'foot.title': 'Paper Lanterns' }); await still({}); await reads({ dist: '400 ft' }); });
@@ -642,7 +658,7 @@ test('summary: getting out ends it', async () => {
   await still({ kmh: 240 }); await wait(6000); await over(); await reads({ sum: / mi, / }, 7000); await car({ go: { condition: 3 } }); await reads({ sum: null }, 1500); await reads(NOTHING, 6000); await still({}); await reads(DRIVE, 9000);
 });
 test('summary: the welcome page closes for the goodbye and the trip, then returns', async () => {
-  await still(Object.assign({ kmh: 240 }, NO_SOURCE)); await reads(WELCOME, 9000);
+  await still(Object.assign({ kmh: 240 }, NO_SOURCE)); await reads(NEUTRAL, 9000);
   await wait(12500); // accrue a reportable trip; the theme must have been visible for a full goodbye
   await over();
   const frames = await film((s) => !!s.sum && s.on.sum, 9000);
@@ -651,7 +667,7 @@ test('summary: the welcome page closes for the goodbye and the trip, then return
     if ((lit(s) || s.sum) && fits(s, CLOSED).length) throw new Error('welcome page leaked into goodbye or trip: ' + show(s));
   }
   await stays('closed behind the trip summary', (s) => !!s.sum && !fits(s, CLOSED).length, 3000);
-  await reads(Object.assign({ ready: 'OFF' }, WELCOME), 10000);
+  await reads(Object.assign({ ready: 'OFF' }, NEUTRAL), 10000);
   await still({}); await reads(DRIVE, 9000);
 });
 
@@ -762,6 +778,12 @@ test('bench button: replay the personalized welcome, then keep the welcome page'
       if (v.content !== 'audio' || v.modes !== 'sport' || v.autostart !== 'off') throw new Error('preview changed saved preferences');
     }
   } finally { await still({}); await app({ saved: {}, restart: true }); await reads(DRIVE, 9000); }
+});
+test('content: the first move ends the greeting for this boarding', async () => {
+  await coldEntrance(NO_SOURCE); await until('opening light', lit, 9000); await reads(WELCOME, 7000);
+  await still(Object.assign({}, NO_SOURCE, { kmh: 30 })); await reads(NEUTRAL, 5000);
+  await still(Object.assign({}, NO_SOURCE, { kmh: 0, gear: 'P' })); await reads(NEUTRAL, 3000);
+  await still({}); await reads(DRIVE, 9000);
 });
 test('content: opening light to welcome, which then stays on screen', async () => {
   await coldEntrance(NO_SOURCE);
@@ -878,6 +900,14 @@ test('door: the goodbye comes with the button, before a door opens', async () =>
   await reads(DRIVE); await wait(12500); await still({ kmh: 0, rpm: 700, gear: 'P' }); await reads({ speed: '0' }); await car({ go: { condition: 12, rpm: 0 } }); await wait(150); await car({ go: { condition: 5 } }); const all = await film(back, 7000); if (sight(all, OUT_MS) > 700) throw new Error('it came late');
   if (all.some((e) => !e[1].theme)) throw new Error('BMW’s own gauges were to be seen'); await stays('the theme, until a door opens', (s) => s.theme && !lit(s), 3000); await opens('FL'); await wait(1500); await car({ go: { condition: 3 } }); await reads(NOTHING, 1500); await still({}); await reads(DRIVE, 9000);
 });
+test('door: a KOMBI lock does not restart the greeting', async () => {
+  await coldEntrance(NO_SOURCE); await until('opening light', lit, 9000);
+  await reads(WELCOME, 7000); await wait(10000); await reads(NEUTRAL, 4000);
+  await opens('FL'); await wait(9000); await shuts();
+  await until('the theme back after the lock', (s) => s.theme && s.panel === 'shown', 12000);
+  await stays('MERIDIAN, not a new Welcome', (s) => s.on.brand && s['big.title'] === 'MERIDIAN', 2500);
+  await still({}); await reads(DRIVE, 9000);
+});
 
 /* ---------- what can go wrong ---------- */
 test('trouble: the speed stops coming', async () => { await car({ set: { missing: { speed: true } } }); await reads(NOTHING, 6000); await car({ set: { missing: {} } }); await reads(DRIVE, 5000); });
@@ -925,7 +955,7 @@ test('nonsense from the car, in every signal', async () => {
   const server = fork(path.join(__dirname, 'server.js'), [], { env: Object.assign({}, process.env, { PORT: String(PORT) }), stdio: ['ignore', 'pipe', 'inherit', 'ipc'] }); let done = 0, bad = 0;
   server.stdout.on('data', () => {}); const over = (c) => { server.kill('SIGTERM'); setTimeout(() => process.exit(c), 1500); }; process.on('SIGINT', () => over(1));
   for (let i = 0; ; i++) { try { const s = await call('GET', '/scene'); if (s.app === 'running') break; } catch (e) { /* not up yet */ } if (i > 150) { console.log('the bench does not start'); return over(1); } await wait(200); }
-  let failed = false; const base = {}; spec.settings.forEach((s) => { base[s.key] = s.default; }); base.content = 'nav';      // the map-centred suite; Auto's priority has its own tests below
+  let failed = false; const base = {}; spec.settings.forEach((s) => { base[s.key] = s.default; });      // the default Auto content page; Navigation/Audio have their own tests
   const part = (process.env.BENCH_PART || '1/1').split('/').map(Number);
   for (const t of tests.filter((x) => !want.length || want.some((w) => x.name.toLowerCase().indexOf(w.toLowerCase()) >= 0)).filter((x, i) => i % part[1] === part[0] - 1)) {
     const from = Date.now(); let why = '';

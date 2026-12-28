@@ -53,6 +53,7 @@ const ART = [336, 228], COVER = { big: [0, 0, 226, 226], card: [230, 0, 104, 104
 const LATER = { glass: 2050, sign: 2400, cruise: 2400, main: 2450, fuel: 2550, range: 2700, oil: 2700, water: 2850, foot: 2700, trip: 2700, mileage: 2900, outside: 3000, note: 3000, flake: 3550, ready: 3550, scene: 3500, veil: 3500, quiet: 3700, hint: 3700, card: 3700, notice: 3700, turn: 3700, lanes: 3700, sum: 3700 };
 const LEAD = 200;                                            // ms between handing the light over and its first glimmer: by then the cluster has all of it
 const WELCOME_HOLD = 1500;                                   // once, measured from a completed entrance, never from a phone update
+const GREET_MS = 10000;                                      // how long a new boarding's Welcome! stays before the neutral MERIDIAN page
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const of = (c) => c.map((v) => Math.round(v / 255 * 1e4) / 1e4);
@@ -95,6 +96,12 @@ class Theme {
     this.cardSong = false; this.cardDrive = false;              // service-driven card motion: the song card owns the glass, and its 25 ms driver is running
     this.lightDrive = null; this.pump = null;                   // service-driven light motion, and the one interval that moves card and light
     this.branding = false; this.welcomeUntil = 0;
+    /* The welcome page has two texts: Welcome! <name> for a new boarding, then MERIDIAN. A KOMBI
+     * lock or warning must not start that greeting again; only a new boarding, or the first
+     * welcome page after the app starts, arms it. */
+    this.greetArmed = true; this.greetSince = 0; this.greetSeen = false; this.greetMoved = false;
+    this.greetNow = false; this.greetReplay = false; this.firstShow = true;
+    this.greetCache = null; this.haloName = null;
     const cr = this.cr = new ClusterRender(o.app, o.socket);
     cr.on('ready', () => {
       this.ready = true; this.dark = false; this.readyAt = mono(); this.rival = null; this.askedAt = -1e9; this.missing = ['texts', 'values', 'cuts', 'curves', 'hostLayers', 'hostLayout'].filter((k) => !cr[k]).join(', ');
@@ -362,6 +369,8 @@ class Theme {
     const now = mono(); this.shown = on; this.welcomeUntil = 0;
     if (on) {
       const short = this.hiddenAt !== null && now - this.hiddenAt < 20000 && !(seated && this.left), grand = !!seated && !short;      // back after a moment: no start-up show
+      if (this.firstShow || (grand && !this.greetReplay)) this.armGreeting();
+      this.firstShow = false; this.greetReplay = false;
       this.onAt = now; this.left = this.cut = false; this.play = grand ? { name: 'in', at: 0 } : null;
       Object.keys(this.G).forEach((k) => { const g = this.G[k]; g.fade.jump(g.rest); g.goal = g.rest; g.vis = g.rest > 0; this.settle(g); });
       this.morph(0, true); this.lift(false, true); this.loud = false; this.map = null; this.mapAt = -1e9; this.glide.stop(); this.near.stop();
@@ -475,7 +484,9 @@ class Theme {
   /* the goodbye is over at once: the car is started again */
   stay() { this.dim(); }
   /* the welcome is over, and somebody gets it again in a moment */
-  again() { this.show(false); this.left = true; }
+  again() { this.greetReplay = true; this.show(false); this.left = true; }
+  /* a new boarding, or the first welcome page after the app starts: show Welcome! <name> for a while */
+  armGreeting() { this.greetArmed = true; this.greetSince = 0; this.greetSeen = false; this.greetMoved = false; }
   /* it welcomes somebody, or waits to */
   get greets() { return this.play !== null && this.play.name === 'in'; }
   get leaving() { return this.play !== null && this.play.name === 'out'; }
@@ -524,6 +535,20 @@ class Theme {
       // after the hold use the newest view, not a queued song or a stale navigation choice.
       V = Object.assign({}, V, { body: V.sum ? 'trip' : 'welcome', map: false, song: null, card: false, turn: null, hint: '' });
     }
+    /* Welcome! <name> belongs to a new boarding for ten seconds, while no content has been shown
+     * and the car has not moved. Everything after that is the neutral MERIDIAN page until the
+     * next real boarding; hiding for a KOMBI lock does not change this state. */
+    const greetVisible = V.body === 'welcome' && !this.play;
+    if (V.stands === false) { this.greetMoved = true; this.greetArmed = false; }
+    if (V.body === 'welcome') {
+      if (greetVisible && !this.greetSeen && !this.greetMoved) {
+        if (!this.greetSince) this.greetSince = now;
+        if (now - this.greetSince >= GREET_MS) this.greetArmed = false;
+      }
+      this.greetNow = greetVisible && this.greetArmed && !this.greetSeen && !this.greetMoved && !!this.greetSince && now - this.greetSince < GREET_MS;
+    } else {
+      this.greetNow = false; this.greetSeen = true; this.greetArmed = false;
+    }
     const fromGreeting = this.branding && G.light.goal === 1 && !this.play;
     if (V.map !== this.map) { if (this.map !== null) this.mapAt = now; this.map = V.map; }
     const moving = now - this.mapAt < 1100, late = moving && !V.map ? 550 : 0;                   // what was there leaves first, then the map comes; and the other way round
@@ -568,7 +593,7 @@ class Theme {
     if (V.message && !this.hole && now - this.messageAt > 280) { this.hole = true; this.cr.cutout('panel', MESSAGE, 1); }
     const who = V.call || V.song, foot = !!(V.map && who && !V.message && !V.notice), music = !!(!V.map && who), quiet = music && !V.sum, card = foot && V.card;
     const welcome = V.body === 'welcome' && !this.play;
-    if (welcome) { this.brand(true); this.greeting(V.welcomeName); }
+    if (welcome) { this.brand(true); this.greeting(this.greetNow ? 'Welcome! ' + V.welcomeName : 'MERIDIAN'); }
     if (!this.play) this.fade(G.light, welcome ? 1 : 0, 300);
     // The greeting and the large song use the same text layers. Bring in the new layout softly.
     if (this.V && fromGreeting && quiet && this.V.body === 'welcome') {
@@ -626,17 +651,22 @@ class Theme {
 
   /* Match the logo's baseline, wide face and optical center. The subtitle has its own smaller
    * cut of Saira; neither a long name nor its tracking can push it away from center. */
-  greeting(name) {
-    const Q = this.quiet, title = this.wordmark.layout('Welcome! ' + name);
+  greeting(text) {
+    const Q = this.quiet, key = String(text == null ? '' : text), spacing = 1.5;
+    let c = this.greetCache;
+    if (!c || c.text !== key) {
+      const title = this.wordmark.layout(key), sub = this.L.fit('a27', 'Enjoy the Great Journey', 560);
+      c = this.greetCache = { text: key, title: title, sub: sub, width: sub.w + (Array.from(sub.s).length - 1) * spacing };
+    }
+    const title = c.title, sub = c.sub;
     this.flag(Q.cover, false); this.flag(Q.phone, false); this.flag(Q.bar, false); this.flag(Q.times, false);
     this.track(Q.title, title.spacing, 'center'); this.place(Q.title, 960 - MARK_WIDTH / 2, 322 - Q.title.base, MARK_WIDTH);
     this.write(Q.title, title.line); this.tint(Q.title, PEARL);
-    if (this.haloName !== name) {
+    if (this.haloName !== key) {
       const pixels = this.wordmark.soft(title, this.cr.pixelView(this.atlas));
-      if (this.cr.pixels(this.signatureHalo, null, pixels)) this.haloName = name;
+      if (this.cr.pixels(this.signatureHalo, null, pixels)) this.haloName = key;
     }
-    const sub = this.L.fit('a27', 'Enjoy the Great Journey', 560), spacing = 1.5, width = sub.w + (Array.from(sub.s).length - 1) * spacing;
-    this.track(Q.sub, spacing); this.place(Q.sub, Math.round(960 - width / 2), 375 - Q.sub.base, Math.ceil(width) + 4);
+    this.track(Q.sub, spacing); this.place(Q.sub, Math.round(960 - c.width / 2), 375 - Q.sub.base, Math.ceil(c.width) + 4);
     this.write(Q.sub, sub.s); this.tint(Q.sub, CAPTION);
   }
 

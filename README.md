@@ -26,14 +26,15 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **许可：** 分页字形来自 Noto Sans SC（SIL OFL 1.1），署名与许可文本见 [NOTICE](apps/meridian_cluster/NOTICE) 与 `kit/runtime/fonts/OFL-NotoSansSC.txt`。
 - **仍然不是“歌词源”：** 本版只解决文字显示。若手机播放器把歌词行写进 CarPlay 标题或别的文本字段，仪表会尽量显示；它不会自己联网取歌词，也没有歌词时间轴。
 
-## 仪表主画面、方向盘与 BC 键（0.2.6）
+## 仪表主画面、方向盘与 BC 键（0.2.7）
 
 BC 键切换的是两侧仪表之间显示**导航投屏或大音乐页的同一块区域**。车速、转速等仪表继续显示；右侧转向卡和 BMW 消息不参与轮播。
 
-- **自动（默认）：** 依次按「导航中的地图 > 音频 > 无导航地图 > 欢迎页」选择。正在导航且地图可用时显示地图；否则有曲目、电台或来电时显示音频/通话页；否则在“手机地图”为开时显示未导航地图；都没有时持续显示欢迎页。若只希望导航期间投屏，把“手机地图”设为“导航时显示”。
-- **手动选择：** 只有「导航」和「音频」。**导航页**在地图可用时总是显示地图，即使尚未开始导航；“导航时显示”的限制在这个页面不再生效，但“手机地图=关”仍然生效。**音频页**退出地图窗口，显示大封面、曲名和可用的进度。来源暂不可用时回落到自动逻辑，不改写所选模式或“手机地图”设置。行程结束后自动显示结算，不是可选页。
+- **自动（默认）：** 依次按「导航中的地图 > 音频 > 无导航地图 > 欢迎页」选择。正在导航且地图可用时显示地图；否则有曲目、电台或来电（暂停时也算音频）时显示音频/通话页；否则在“手机地图”为开时显示未导航地图；都没有时持续显示欢迎页。
+- **手动选择：** 只有「导航」和「音频」；没有内容时回到欢迎页，不改走自动内容。**导航页**在地图可用时总是显示地图，即使尚未开始导航；地图关闭或不可用时显示欢迎页：手机未连接提示“等待手机连接”，手机地图关闭提示“手机地图已在设置中关闭”，不会再提示“请在手机上开始导航”。**音频页**有音频或来电就显示，不依赖手机连接；没有音频时显示欢迎页并提示“请在车机或手机上播放音乐”。行程结束后自动显示结算，不是可选页。
+- **手机地图：** 只有「开 / 关」两档，默认开；旧版本保存的“导航时显示”按“开”处理。关闭后任何页面都不申请地图窗口；自动和导航在等待地图时保持地图窗口，音频页释放地图窗口（自动模式下若有正在导航的路线，会继续等待地图以便恢复导航地图）。
 - **开场动画：** 固定为一线光；欢迎页在完整开场后停留 1.5 秒。0.2.4 新增的红线、夜路及其重型 `LIGHT` shader 已在 0.2.5 移除，避免 KOMBI layer 过重触发 loss guard（仪表/HUD 掉线、故障音）。
-- **欢迎页：** 开场收尾时，`MERIDIAN` 先淡出，整句 `Welcome! Alizero` 再从同一个位置淡入，第二行是 `Enjoy the Great Journey`。欢迎页在完整开场后停留 **1.5 秒**，随后进入可用内容；**没有任何可用内容时，欢迎页持续显示**，不再退回原车仪表窗口。途中断开投屏且没有媒体时也回到欢迎页，不重播欢迎语。起步、来电或原车提示不必等待；欢迎页不占 BC 档位。
+- **欢迎页两态：** 开场收尾时，`MERIDIAN` 先淡出，整句 `Welcome! Alizero` 再从同一个位置淡入，第二行固定为 `Enjoy the Great Journey`。新一次上车后的 10 秒内，只要仍显示欢迎页、没有出现内容且车辆未起步，保持“迎宾态”；一旦显示过任何内容、车辆起步或满 10 秒，本次上车后续回到欢迎页一律显示中性 `MERIDIAN`，直到下一次真实上车。开门/警告导致的 KOMBI 锁屏不会重置迎宾态或重新开始欢迎语。启动后第一次欢迎页也是迎宾态。欢迎页在完整开场后停留 **1.5 秒**，随后进入可用内容；**没有任何可用内容时，欢迎页持续显示**，不再退回原车仪表窗口。途中断开投屏且没有媒体时也回到欢迎页，不重播欢迎语。起步、来电或原车提示不必等待；欢迎页不占 BC 档位。
   - **修改署名：** 在 Meridian 中控图形设置 → **启动页文字**（英文界面：**Welcome name**）用触屏或旋钮输入署名，支持英文字母、数字、空格、短横线和撇号，最多 24 个字符。按“保存”生效；“恢复默认 → 保存”回到 `Alizero`。
   - 如需中文或日文署名，可在应用数据目录的 `settings.json` 中设置 `welcome_name`（例如 `"welcome_name": "小林"`），重启应用后读取。仪表使用已有的动态字库，超宽文字以省略号收尾。
 - **BC 键：** 每次短按松手（≤1.2 秒）按「自动 → 导航 → 音频 → 自动」循环，不因有无投屏或音乐而跳档。如果自动模式已显示地图，第一次短按只把模式设为导航，第二次才是音频。顶部提示所选模式约 2 秒，重启后保留。BC 不依赖滚轮 gate；长按完全留给原车，Meridian 在按住和松手时都不执行操作。
@@ -41,7 +42,7 @@ BC 键切换的是两侧仪表之间显示**导航投屏或大音乐页的同一
   - 需要 GPU 渲染器 `mgu-renderd 2.1.20` 与 `mgu-inputgate 1.3.0`（目标车已装 2.1.20，inputgate 版本需实车确认）。没有 gate 或中央页面连接时，`hold()` 安全地不生效，BC 键仍然可用；应用日志会写 `wheel: gate available / not available`。
   - 想让原车媒体/电话列表在“原车列表”模式下完整显示，可把 cluster-render 的 `panel_yield_slots = 0x202` 写进 `/var/opt/cluster-render/cluster-render.local.conf`；这是 cluster-render 0.11.0 的配置，应用无法自己设置。
 - **车门与原生接管：** 开门/警告时是 KOMBI 对 slot 的 lock，不是 HMI 内容竞争；应用侧没有任何选项能阻止它，原厂仪表仍会在锁定期显示。本版给仪表场景加上了 `preload`：主题暂时隐藏时（开门或熄火）场景保留已取回的画面，解锁后不再重新拉取而直接恢复，设计上减少恢复时的黑屏/重新加载时间（需实车确认）。开关门仍会出现原厂仪表，这是平台限制，不是应用可覆盖的。
-- **版本与许可：** App id 仍是 `meridian_cluster`，版本 **0.2.6**，Store 包继续以中文构建；BC 状态机和 wheel gate 移植自 `robertnisipeanu/idrive7-apps`（PR #365 / kit/runtime/wheel.js，GPL-3.0-or-later），署名见 [NOTICE](apps/meridian_cluster/NOTICE)。
+- **版本与许可：** App id 仍是 `meridian_cluster`，版本 **0.2.7**，Store 包继续以中文构建；BC 状态机和 wheel gate 移植自 `robertnisipeanu/idrive7-apps`（PR #365 / kit/runtime/wheel.js，GPL-3.0-or-later），署名见 [NOTICE](apps/meridian_cluster/NOTICE)。
 
 ## G22 420i calibration
 
@@ -111,7 +112,7 @@ The branch `main` works as a source too. The car then builds the app itself, whi
 |---|---|---|
 | Theme | on the cluster | It says why BMW's gauges are showing, or which other theme to stop |
 | Cluster renderer | connected | Install or update Maps on cluster in the Store |
-| Phone map | on the cluster, in full size | Set Map view (step 2), connect the phone, or start a route once. If the map is there but small, the line says what to do. Most often it is the restart in step 5 |
+| Phone map | on the cluster, in full size | Set Map view (step 2) and connect the phone. If the map is there but small, the line says what to do. Most often it is the restart in step 5 |
 | Speed, revs | both have numbers | Without a speed the theme stays off |
 | From the car | 17 of 17 kinds of values | The next line names the missing ones |
 | Not seen yet | nothing is missing | Their places on the cluster stay empty |
@@ -131,7 +132,7 @@ The branch `main` works as a source too. The car then builds the app itself, whi
 | Fuel use in | mpg, l/100 km |
 | Speed shown | as BMW shows it, true speed |
 | Clock | 12-hour, 24-hour |
-| Phone map | on, on while navigating, off |
+| Phone map | on, off |
 | Turn card | on, off |
 | Rev limit while the oil is cold | on, off |
 | Room for BMW's messages | on, off |
@@ -139,7 +140,7 @@ The branch `main` works as a source too. The car then builds the app itself, whi
 
 The way to a turn is in the unit you chose for distances, whatever the phone counts in. A speed limit stays the number on the sign. The date has the day before the month once all four units are metric.
 
-With Auto and no route, audio (or a call) takes the middle of the cluster while the phone map is set to "on while navigating"; the map comes up as soon as the car or phone reports navigation. Choosing Navigation shows the map even without a route (map=off still wins). The map picture itself still comes from Maps on cluster, and a phone that sends no picture leaves the music/welcome page where it is.
+The phone map is an on/off switch. With Auto, a live route map wins first, then audio (a paused song, radio or a call counts), then a phone map without a route, then the welcome page. Navigation shows the map whenever it is available, even without a route; when it is unavailable it stays on the welcome page and gives the reason. Audio shows media or a call from the car or the phone, even without a phone connection; with none it stays on the welcome page with a hint. `map=off` means no page hosts the map window. The map picture itself still comes from Maps on cluster, and a phone that sends no picture leaves the music/welcome page where it is.
 
 ## Another car
 

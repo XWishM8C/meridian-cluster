@@ -71,7 +71,7 @@ function engine(c) {
 
   /* The content page: the BC button on the stalk, and the steering wheel's menu button/roller when the kit's wheel gate
    * is there. The page is a setting, so the background and the centre page agree and it is
-   * kept across starts. A page whose content is absent falls back to Auto in model.js. */
+   * kept across starts. A page whose content is absent falls back to the welcome page in model.js. */
   let input = null, attachedWheel = null, toastUntil = 0, availLast;
   const PAGES = ['auto', 'nav', 'audio'];
   const pageNow = () => { const p = set('content'); return PAGES.indexOf(p) >= 0 ? p : 'auto'; };
@@ -192,18 +192,16 @@ function engine(c) {
   c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } else if (k === 'content' && pageNow() !== lastPage) announce(); });
   if (c.onPanic) c.onPanic((on) => { held = !!on; if (on) end(); else if (wanted) begin(); label(); });
   function rows() {
-    const m = map.now(), us = model.us('speed'), v = feed.speed(), k = us ? 1.609344 : 1, unit = us ? ' mph' : ' km/h', r = feed.report(), rpm = feed.rpm(), next = turns ? turns.view('route').show : null, mapMode = set('map'), routeOn = !!(turns && turns.routing());
+    const m = map.now(), us = model.us('speed'), v = feed.speed(), k = us ? 1.609344 : 1, unit = us ? ' mph' : ' km/h', r = feed.report(), rpm = feed.rpm(), next = turns ? turns.view('route').show : null, mapOn = set('map') !== 'off';
     const missing = tr('missing: install Maps on cluster from the Store', '缺失：请在商店安装「Maps on cluster」', '未検出：ストアから「Maps on cluster」をインストールしてください');
     const renderer = !theme ? (fs.existsSync(SOCKET) ? [tr('found', '已找到', '検出'), 1] : [missing, 2]) : theme.quarantine ? [tr('paused until the car is started again: ', '已暂停，需重新启动车辆：', '一時停止中（車両を再起動するまで）：') + theme.quarantine, 2] : theme.missing ? [tr('too old: update it in the Store', '版本过旧：请在商店更新', '古いバージョンです：ストアで更新してください'), 2] : theme.ready ? [tr('connected', '已连接', '接続済み'), 0] : fs.existsSync(SOCKET) ? [tr('connecting', '连接中', '接続中'), 1] : [missing, 2];
     const V = pageVisible() && theme.V, manual = V && !V.window && V.body === pageNow();
     const picture = manual ? [tr('Content: ', '内容：', '表示内容：') + contentWord(V.body), 0]
-      : mapMode === 'off' ? [tr('off in the settings', '已在设置中关闭', '設定でオフ'), 1]
-      : mapMode === 'nav' && !routeOn && V && V.body === 'welcome' ? [tr('Welcome', '启动页', 'ようこそ'), 1]
-      : mapMode === 'nav' && !routeOn && (!V || V.body !== 'nav') ? [tr('music until a route starts', '导航开始前显示曲目', 'ルート開始までは音楽を表示'), 1]
+      : !mapOn ? [tr('off in the settings', '已在设置中关闭', '設定でオフ'), 1]
       : !m.there ? [tr('Maps on cluster is not running', '「Maps on cluster」未运行', '「Maps on cluster」が起動していません'), 2]
       : m.showing ? map.words() : m.blocked ? [tr('set Instrument cluster > Central display area to Map view', '请在 车辆设置 > 组合仪表 > 中央显示区域 选择“地图视图”', '車両設定 > メーター > 中央表示エリア を「地図ビュー」に設定してください'), 2]
       : m.bmw ? [tr('BMW\'s own navigation is guiding', 'BMW 原生导航正在引导', 'BMW 純正ナビが案内中'), 1] : why ? [tr('comes with the theme', '随主题显示', 'テーマとともに表示'), 1]
-      : phone === false ? [tr('waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中'), 1] : phone === null ? [tr('no word from CarPlay yet', '尚未收到 CarPlay 信息', 'CarPlay からまだ応答がありません'), 1] : [tr('phone connected, no map yet: start a route once', '手机已连接，尚无地图：请先开始一次导航', 'スマートフォン接続済み、地図はまだありません：一度ルートを開始してください'), 1];
+      : phone === false ? [tr('waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中'), 1] : phone === null ? [tr('no word from CarPlay yet', '尚未收到 CarPlay 信息', 'CarPlay からまだ応答がありません'), 1] : [tr('phone connected, no map yet', '手机已连接，尚无地图', 'スマートフォン接続済み、地図はまだありません'), 1];
     /* the turn kinds, call states and missing value kinds are internal keys: shown in words, never stored translated */
     const kinds = { turn: ['转向', 'ターン'], branch: ['分支', '分岐'], roundabout: ['环岛', 'ラウンドアバウト'], keep: ['保持主路', '本線維持'], lanechange: ['变道', '車線変更'], destination: ['目的地', '目的地'], transport: ['交通换乘', '公共交通'], follow: ['跟随', 'ルートに従う'] };
     const calls = { ringing: ['来电中', '着信中'], active: ['通话中', '通話中'], dialing: ['拨号中', '発信中'], held: ['保持中', '保留中'] };
