@@ -14,6 +14,14 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
+## 0.2.8：默认公制、Sport 让位原厂仪表、熄火收尾与导航页修复
+
+- **全新安装默认公制：** 车速/距离/温度/油耗四项默认改为 `km/h`、`km`、`°C`、`l/100 km`，设置选项公制在前；已有保存的单位选择（包括旧版统一 `units` 键的 US/metric 选择）保持不变。时钟默认仍为 12 小时制，首次可按需设为 24 小时；油箱默认 59 L。
+- **Sport 模式默认显示原厂 Sport 仪表：** `Show the theme in` 默认改为“Every mode except Sport / 除 Sport 外的所有模式”（`modes = calm`）；进入 Sport 时隐藏 Meridian、显示 BMW 原厂 Sport 仪表，切回其他模式自动恢复（不重播开场灯）。设置里仍可改为所有模式或仅 Sport；模式信号未知时不误隐藏。
+- **熄火/驻车修正：** 原地启动后熄火不再出现 `Welcome!`；熄火后地图/音乐仍可用则保留，无内容时回落中性 `MERIDIAN` 页（无等待提示），迎宾态在熄火驻车时强制关闭；重新点火不重播欢迎，离开后再次上车才重新迎宾。行程总结仍只在有效行驶后显示（`fromDrive` 且本程 > 0.2 km），从完全可见起停留约 10 秒；离车灯收尾时总结页或中性页会在光下提前淡入，不再硬切。
+- **修复导航页无地图时叠加音频页：** `内容页=导航` 且无地图（手机未连接、地图未出或手机地图关闭）时只显示欢迎页和对应提示，不再同时叠加音频大页、封面背景或被覆盖的欢迎标题；Auto/Audio 行为不变。
+- **版本：** App id 仍是 `meridian_cluster`，版本 **0.2.8**，Store 包继续中文构建；本版**不包含** Night road 开场动画（独立 Beta `meridian_cluster_beta` 仍为 0.2.7 实验包）。
+
 ## 语言与动态字形（0.2.2）
 
 0.2.2 增加运行时**仪表盘语言**设置：`自动 / 简体中文 / 日本語 / English`，在应用设置里随时切换，不需要重装或重新构建。
@@ -74,7 +82,7 @@ Screenshots from the target car (2026-12-26) show:
 | Maps on cluster engine (`waze-on-cluster`) | `waze-on-cluster >= 0.18.0` | The installed Maps on cluster app is **0.11.3**, whose own `release.json` requires `waze-on-cluster >= 0.19.0`; the provider is therefore at least 0.19.0 | Compatible. The screenshots do not show the provider's own version number, only the app that depends on it; the map working on the cluster confirms it is present. |
 | GPU renderer (`GPU 渲染器`, mgu-render, cauliflowermossgrape) | Not a Meridian dependency | **2.1.20** installed | Extra third-party component. Meridian's instrument theme talks to cluster-render, not to this GPU renderer. It draws the centre-screen app page; removing it is not expected to change the instrument animation. Keep it for apps that use it. |
 
-No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.6**.
+No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.8**.
 
 ### Animation path on the target car (0.2.1)
 
@@ -98,9 +106,9 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `qq542697044/meridian-cluster`, pick **Releases**.
 4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). To try the experimental animation, also install **Meridian G22 Beta**; it is a separate app and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
-6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; after installing, check the four units, the clock and the fuel tank (the G22 default is 59 l).
+6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; a fresh install defaults to metric units and a 59 l tank, while the clock still starts at 12-hour (set it to 24-hour once if wanted).
 
-The target car already runs metric settings (km/h, km, °C, l/100 km) and a 24-hour clock. This build keeps upstream's US defaults so the existing test suite and other cars behave as before; set those four units and the clock once in the app if a fresh install starts in US units. The `Phone map` setting includes the G22-requested **"On while navigating"** choice (music until a route starts); the default remains "On". With **Cluster content = Navigation**, the map is shown even before a route starts; `Phone map = Off` still wins. With Auto, a live route beats audio, and audio beats a map without a route.
+A fresh install defaults to the target car's metric units (km/h, km, °C, l/100 km); existing saved choices are kept. The clock still defaults to 12-hour, set it to 24-hour once if wanted. The `Phone map` setting is an on/off switch (default On); `Phone map = Off` disables the map window everywhere. With **Cluster content = Navigation**, the map is shown as soon as the phone map is available, even before a route starts; with Auto, a live route beats audio, and audio beats a map without a route. By default (`Show the theme in`: every mode except Sport) Sport mode shows BMW's own Sport instrument cluster instead of Meridian.
 
 To take it off again: **Stop theme** on its page gives you BMW's gauges back at once, and the Store removes the app.
 
@@ -125,11 +133,11 @@ The branch `main` works as a source too. The car then builds the app itself, whi
 | Setting | Choices, the first one is the default |
 |---|---|
 | Start with the car | on, off |
-| Show the theme in | every drive mode, Sport only, every mode except Sport |
-| Speed in | mph, km/h |
-| Distance in | miles, kilometers |
-| Temperature in | Fahrenheit, Celsius |
-| Fuel use in | mpg, l/100 km |
+| Show the theme in | every mode except Sport, every drive mode, Sport only |
+| Speed in | km/h, mph |
+| Distance in | kilometers, miles |
+| Temperature in | Celsius, Fahrenheit |
+| Fuel use in | l/100 km, mpg |
 | Speed shown | as BMW shows it, true speed |
 | Clock | 12-hour, 24-hour |
 | Phone map | on, off |

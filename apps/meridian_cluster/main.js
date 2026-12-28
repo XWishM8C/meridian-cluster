@@ -56,8 +56,8 @@ function cjkLines(cv, s) {
 
 function engine(c) {
   const log = c.log, set = (k) => c.settings.get(k), atlas = pack.open(path.join(__dirname, 'art')).json('atlas.json');
-  /* up to 0.1.2 there was one setting for all units: who had chosen metric keeps it */
-  const saved = c.settings.values || {}; if (saved.units !== undefined) { const metric = saved.units === 'metric'; delete saved.units; if (metric) UNITS.forEach((k) => c.settings.set(k, 'metric')); }
+  /* up to 0.1.2 there was one setting for all units: a saved choice keeps its own US/metric value; a fresh install takes the new defaults */
+  const saved = c.settings.values || {}; if (saved.units !== undefined) { const metric = saved.units === 'metric'; delete saved.units; UNITS.forEach((k) => c.settings.set(k, metric ? 'metric' : 'us')); }
   /* the language chosen in the settings: the app's own words, the kit's built-in chrome and the settings' labels and
    * option texts all follow it. Applied before anything is drawn or said, and again whenever the setting changes. */
   function picked() {
@@ -134,14 +134,19 @@ function engine(c) {
       /* The light plays only where the driver can see it, and the cluster takes its screen back while a door is open. So the
        * goodbye comes with the button, the welcome when the doors are shut, and that one again if a door has cut it short */
       if (feed.bye && feed.resting()) { feed.bye = false; if (!no && !feed.ajar() && !feed.messages.on()) theme.leave(now); }
-      if (theme.leaving && !no && feed.isOff() && !feed.messages.on(theme.play.at)) { theme.tick(now); if (theme.leaving) return; } else if (theme.leaving) theme.stay();
+      if (theme.leaving && !no && feed.isOff() && !feed.messages.on(theme.play.at)) {
+        model.page = pageNow(); model.sumVisibleAt = theme.sumVisibleAt || 0;
+        theme.leavingView(model.view(undefined), now);
+        theme.tick(now);
+        if (theme.leaving) return;
+      } else if (theme.leaving) theme.stay();
       if (theme.shown && feed.fresh && feed.isOff() && (theme.cut || feed.ajar())) { theme.again(); feed.came = true; return; }
       const first = !no && !theme.shown; theme.show(!no, feed.fresh && feed.standing() && !feed.ajar());
       if (no) { if (theme.trouble) feed.fresh = false; return; }
       feed.came = false;                                     // one try each time somebody gets in
       theme.speed(model.speed());
       const r = model.revs(); if (first || r.rpm !== last.rpm || r.over !== last.over) { last = r; theme.revs(r); }       // the revs stopped coming, or the oil got warmer
-      model.page = pageNow();
+      model.page = pageNow(); model.sumVisibleAt = theme.sumVisibleAt || 0;
       const V = model.view(theme.greets ? theme.play.at || Infinity : undefined);
       if (now < toastUntil) V.toast = tr('Content: ', '内容：', '表示内容：') + contentWord(model.page);
       theme.apply(V);                                        // what BMW said before the light began can wait until it is over

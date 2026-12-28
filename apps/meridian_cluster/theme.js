@@ -102,6 +102,7 @@ class Theme {
     this.greetArmed = true; this.greetSince = 0; this.greetSeen = false; this.greetMoved = false;
     this.greetNow = false; this.greetReplay = false; this.firstShow = true;
     this.greetCache = null; this.haloName = null;
+    this.sumVisibleAt = 0; this.sumShown = false; this.sumLead = 800;
     const cr = this.cr = new ClusterRender(o.app, o.socket);
     cr.on('ready', () => {
       this.ready = true; this.dark = false; this.readyAt = mono(); this.rival = null; this.askedAt = -1e9; this.missing = ['texts', 'values', 'cuts', 'curves', 'hostLayers', 'hostLayout'].filter((k) => !cr[k]).join(', ');
@@ -476,10 +477,25 @@ class Theme {
   leave(now) {
     if (this.play || !this.shown || !this.there || now - this.onAt < 12000) return;
     this.log.info('theme: goodbye light sent');
+    this.sumVisibleAt = 0; this.sumShown = false;
     if (this.open || this.cardDrive) this.morph(0, true);                // the song card is over; the goodbye fades the glass with the rest
     const off = (names, ms, wait) => names.forEach((n) => this.fade(this.G[n], 0, ms, wait));
     this.bootAt = -1e9; this.quick = false; this.shine(now, 'out', 60);
     off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum'], 500, 60); off(['glass'], 320, 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950); this.gear(0, 60, 500);
+  }
+  /* While the goodbye light plays: in its last moments reveal the drive summary (or the neutral page) under it, so the
+   * two are one continuous sequence instead of a cut. The summary's visible time is counted from play.end. */
+  leavingView(V, now) {
+    if (!this.shown || !this.play || !this.play.end || now < this.play.end - this.sumLead) return;
+    if (V.sum) {
+      this.drive(V.sum, V.us);
+      this.fade(this.G.sum, 1, 450);
+      if (!this.sumVisibleAt) this.sumVisibleAt = this.play.end;
+      this.sumShown = true;
+    } else if (V.body === 'welcome') {
+      this.greeting('MERIDIAN');
+      this.fade(this.G.quiet, 1, 450);
+    }
   }
   /* the goodbye is over at once: the car is started again */
   stay() { this.dim(); }
@@ -539,6 +555,7 @@ class Theme {
      * and the car has not moved. Everything after that is the neutral MERIDIAN page until the
      * next real boarding; hiding for a KOMBI lock does not change this state. */
     const greetVisible = V.body === 'welcome' && !this.play;
+    if (V.switchedOff) { this.greetArmed = false; this.greetSeen = true; this.greetMoved = true; }
     if (V.stands === false) { this.greetMoved = true; this.greetArmed = false; }
     if (V.body === 'welcome') {
       if (greetVisible && !this.greetSeen && !this.greetMoved) {
@@ -549,6 +566,7 @@ class Theme {
     } else {
       this.greetNow = false; this.greetSeen = true; this.greetArmed = false;
     }
+    if (V.sum && !this.play) { if (!this.sumVisibleAt) this.sumVisibleAt = now; } else if (!V.sum && !this.play && !this.leaving) { this.sumVisibleAt = 0; this.sumShown = false; }
     const fromGreeting = this.branding && G.light.goal === 1 && !this.play;
     if (V.map !== this.map) { if (this.map !== null) this.mapAt = now; this.map = V.map; }
     const moving = now - this.mapAt < 1100, late = moving && !V.map ? 550 : 0;                   // what was there leaves first, then the map comes; and the other way round
@@ -591,7 +609,8 @@ class Theme {
     this.write(this.date, this.part('t22', V.date)); this.write(this.time, L.icon('rule166') + L.put('n33', V.time));
     if (V.message !== this.message) { this.message = V.message; this.messageAt = now; if (!V.message) { this.cr.cutout('panel', null, 1); this.hole = false; } }
     if (V.message && !this.hole && now - this.messageAt > 280) { this.hole = true; this.cr.cutout('panel', MESSAGE, 1); }
-    const who = V.call || V.song, foot = !!(V.map && who && !V.message && !V.notice), music = !!(!V.map && who), quiet = music && !V.sum, card = foot && V.card;
+    const who = V.call || V.song, audioBody = V.body === 'audio';
+    const foot = !!(V.map && who && !V.message && !V.notice), music = !!(audioBody && who), quiet = music && !V.sum, card = foot && V.card;
     const welcome = V.body === 'welcome' && !this.play;
     if (welcome) { this.brand(true); this.greeting(this.greetNow ? 'Welcome! ' + V.welcomeName : 'MERIDIAN'); }
     if (!this.play) this.fade(G.light, welcome ? 1 : 0, 300);
@@ -620,7 +639,7 @@ class Theme {
     }
     this.fade(G.notice, V.notice ? 1 : 0, 420);
     if (V.sign) this.mark(V.sign); this.fade(G.note, V.sign && !V.notice ? 1 : 0, 350);
-    if (who) this.song(V, foot, quiet); if (V.sum) this.drive(V.sum, us); this.fade(G.sum, V.sum ? 1 : 0, 500);
+    if (who && (foot || quiet)) this.song(V, foot, quiet); if (V.sum) this.drive(V.sum, us); this.fade(G.sum, V.sum ? 1 : 0, 500);
 
     if (V.turn) this.route(V.turn); this.fade(G.turn, V.turn ? 1 : 0, 350); this.fade(G.lanes, V.turn && (V.turn.lanes || V.turn.then) ? 1 : 0, 350);
     this.V = V; this.quick = false;

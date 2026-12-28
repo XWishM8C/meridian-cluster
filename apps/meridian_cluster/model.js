@@ -28,7 +28,7 @@ const two = (n) => (n < 10 ? '0' : '') + n;
 const burn = (l, us) => (us ? Math.min(235.215 / l, 199.9).toFixed(1) : l < 19.95 ? l.toFixed(1) : String(Math.round(Math.min(l, 99))));
 const PSI = 14.5038;                                         // in one bar
 const LOW = { sign: 0.2, gone: 0.1, bad: 0.8, wait: 4000 };  // bar a tire has to miss before it is low, and still misses when it is well again; red from this part of what it should have; for how long before it counts
-const SHOW = { tire: 7000, door: 6000, volume: 2600, sum: [600, 10600] };       // ms
+const SHOW = { tire: 7000, door: 6000, volume: 2600, sum: [600, 20000, 10000] };  // ms; sum: appears from off, latest, how long once fully visible
 const HOT = VEHICLE.hot;                                     // °C the oil would end at: on the way there it warms ever slower
 const mmss = (s) => { s = Math.max(0, Math.floor(s)); return s >= 3600 ? Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60) : Math.floor(s / 60) + ':' + two(s % 60); };
 
@@ -61,7 +61,7 @@ class Model {
   constructor(o) {
     this.o = o; this.num = null; this.calm = {}; this.blocks = null; this.count = null; this.openTill = 0;
     this.began = mono(); this.phone = null; this.phoneAt = 0; this.turn = null; this.goalAt = null; this.goalOf = null;
-    this.low = null; this.told = {}; this.notice = { what: '', till: 0 }; this.offOf = null; this.sumAt = 0; this.sumKm = 0; this.warm = { from: null, tau: null, min: null, at: 0 };
+    this.low = null; this.told = {}; this.notice = { what: '', till: 0 }; this.offOf = null; this.sumAt = 0; this.sumKm = 0; this.sumVisibleAt = 0; this.sumDone = false; this.warm = { from: null, tau: null, min: null, at: 0 };
     this.page = 'auto';                                         // persisted preference; V.body is the page actually on screen
   }
 
@@ -138,6 +138,7 @@ class Model {
     V.oil = oil === null ? null : Object.assign({ num: deg(oil) }, heat(oil, OIL)); V.water = water === null ? null : Object.assign({ num: deg(water) }, heat(water, WATER));
     V.free = this.free(); V.light = light(oil, water);
     const rpm = F.rpm(), rest = F.resting(); V.off = rpm === null || rpm < 400; V.word = rest ? 'OFF' : V.off && rpm !== null && c.condition === 10 ? 'READY' : '';
+    V.rest = rest; V.switchedOff = rest && !!(F.off && F.off.fromDrive);
 
     // how long the cold goes on, a tire that has lost air, something that stands open, the drive in three numbers
     const left = this.minutes(rest || V.free >= FREE ? null : now); V.minutes = V.off ? null : left;
@@ -205,6 +206,7 @@ class Model {
     } else if (V.body === 'trip') {
       V.window = mapOn;                                       // the summary is not a selectable page; leave the map host as it was
     }
+    if (rest) V.hint = '';                                    // off/parked never asks for a phone or music
     // The opening animation needs the signature even when the map or music is already ready.
     const rawName = this.o.set('welcome_name');
     if (!this.welcomeName || rawName !== this.rawName) { this.rawName = rawName; this.welcomeName = nameOf(rawName); }
@@ -239,12 +241,13 @@ class Model {
   sum(now, us, far) {
     const F = this.o.feed, t = F.trip; if (t.km < this.sumKm) this.sumKm = 0;
     if (F.off !== this.offOf) {
-      const ago = F.off ? now - F.off.at : 0; this.offOf = F.off;
+      const ago = F.off ? now - F.off.at : 0; this.offOf = F.off; this.sumVisibleAt = 0; this.sumDone = false;
       // Sitting down in an already parked car is another "off" event, not the end of yesterday's drive.
       this.sumAt = F.off && F.off.fromDrive && t.km - this.sumKm > 0.2 && ago < 6000 ? (ago < 1000 ? now : now - SHOW.sum[0]) : 0;
       if (F.off) this.sumKm = t.km;
     }
-    if (!this.sumAt || now - this.sumAt < SHOW.sum[0] || now - this.sumAt > SHOW.sum[1] || !F.resting()) return null;
+    if (!this.sumAt || this.sumDone || now - this.sumAt < SHOW.sum[0] || now - this.sumAt > SHOW.sum[1] || !F.resting()) return null;
+    if (this.sumVisibleAt && now - this.sumVisibleAt >= SHOW.sum[2]) { this.sumDone = true; return null; }
     const m = Math.max(1, Math.floor(t.ms / 60000)), use = F.used(), mpg = use && us.fuel ? Math.min(235.215 / use.l, 199) : 0;
     return { far: far(t.km), time: m < 60 ? String(m) : Math.floor(m / 60) + ':' + two(m % 60), hours: m >= 60, use: !use ? '' : us.fuel ? (use.sure ? mpg.toFixed(1) : String(Math.round(mpg))) : burn(use.l, false) };
   }

@@ -2,7 +2,7 @@
   "id": "meridian_cluster",
   "title": "Meridian G22",
   "description": "A map-first gauge cluster theme calibrated for the BMW G22 420i (B48, 184 PS / 135 kW, 6,000 rpm redline, 59 L tank). The phone's map across the screen, speed and revs on two glass panels, oil and water temperature, the song and the next turn. Needs the cluster renderer and Maps on cluster.",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "vendor": "custom",
   "license": "GPL-3.0-or-later",
   "loggingId": "OAMR",
@@ -204,7 +204,10 @@
       "label": "Cluster content",
       "type": "choice",
       "default": "auto",
-      "aliases": { "trip": "auto", "welcome": "auto" },
+      "aliases": {
+        "trip": "auto",
+        "welcome": "auto"
+      },
       "markDefault": true,
       "options": [
         [
@@ -259,9 +262,13 @@
       "key": "modes",
       "label": "Show the theme in",
       "type": "choice",
-      "default": "all",
+      "default": "calm",
       "markDefault": true,
       "options": [
+        [
+          "calm",
+          "Every mode except Sport"
+        ],
         [
           "all",
           "Every drive mode"
@@ -269,10 +276,6 @@
         [
           "sport",
           "Sport only"
-        ],
-        [
-          "calm",
-          "Every mode except Sport"
         ]
       ]
     },
@@ -280,16 +283,16 @@
       "key": "unit_speed",
       "label": "Speed in",
       "type": "choice",
-      "default": "us",
+      "default": "metric",
       "markDefault": true,
       "options": [
         [
-          "us",
-          "mph"
-        ],
-        [
           "metric",
           "km/h"
+        ],
+        [
+          "us",
+          "mph"
         ]
       ]
     },
@@ -297,16 +300,16 @@
       "key": "unit_distance",
       "label": "Distance in",
       "type": "choice",
-      "default": "us",
+      "default": "metric",
       "markDefault": true,
       "options": [
         [
-          "us",
-          "Miles"
-        ],
-        [
           "metric",
           "Kilometers"
+        ],
+        [
+          "us",
+          "Miles"
         ]
       ]
     },
@@ -314,16 +317,16 @@
       "key": "unit_temp",
       "label": "Temperature in",
       "type": "choice",
-      "default": "us",
+      "default": "metric",
       "markDefault": true,
       "options": [
         [
-          "us",
-          "Fahrenheit"
-        ],
-        [
           "metric",
           "Celsius"
+        ],
+        [
+          "us",
+          "Fahrenheit"
         ]
       ]
     },
@@ -331,16 +334,16 @@
       "key": "unit_fuel",
       "label": "Fuel use in",
       "type": "choice",
-      "default": "us",
+      "default": "metric",
       "markDefault": true,
       "options": [
         [
-          "us",
-          "mpg"
-        ],
-        [
           "metric",
           "l/100 km"
+        ],
+        [
+          "us",
+          "mpg"
         ]
       ]
     },
@@ -453,7 +456,64 @@
       "default": 59,
       "markDefault": true,
       "unit": "liters",
-      "steps": [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90]
+      "steps": [
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90
+      ]
     }
   ],
   "config": {
