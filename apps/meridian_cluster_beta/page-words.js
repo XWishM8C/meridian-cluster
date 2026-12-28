@@ -53,8 +53,7 @@ const SETTINGS = {
     '24h': ['24-hour (14:35)', '24 小时制（14:35）', '24 時間制（14:35）'],
   } },
   map: { label: ['Phone map', '手机地图', 'スマートフォンの地図'], options: {
-    on: ['On: as soon as the phone is connected', '开启：手机连接后立即显示', 'オン：スマートフォン接続後すぐに表示'],
-    nav: ['On while navigating: music until a route starts', '导航时显示：导航开始前显示曲目', 'オン（ナビ中）：ルート開始までは音楽を表示'],
+    on: ['On: connect the phone map', '开启：接入手机地图', 'オン：スマートフォンの地図を接続'],
     off: ['Off', '关闭', 'オフ'],
   } },
   turns: { label: ['Turn card', '转向卡片', 'ターンカード'], options: { on: ['On', '开启', 'オン'], off: ['Off', '关闭', 'オフ'] } },

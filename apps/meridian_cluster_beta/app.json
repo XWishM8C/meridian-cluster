@@ -2,7 +2,7 @@
   "id": "meridian_cluster_beta",
   "title": "Meridian G22 Beta",
   "description": "A map-first gauge cluster theme calibrated for the BMW G22 420i (B48, 184 PS / 135 kW, 6,000 rpm redline, 59 L tank). The phone's map across the screen, speed and revs on two glass panels, oil and water temperature, the song and the next turn. Needs the cluster renderer and Maps on cluster.",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "vendor": "custom",
   "license": "GPL-3.0-or-later",
   "loggingId": "OAMR",
@@ -404,11 +404,7 @@
       "options": [
         [
           "on",
-          "On: as soon as the phone is connected"
-        ],
-        [
-          "nav",
-          "On while navigating: music until a route starts"
+          "On"
         ],
         [
           "off",

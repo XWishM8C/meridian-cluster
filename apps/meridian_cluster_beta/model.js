@@ -152,10 +152,9 @@ class Model {
     V.trip = [far(F.trip.km), String(Math.floor(F.trip.ms / 60000))];
     V.message = on('messages') && F.messages.on(since); V.stands = F.standing();
 
-    // the phone's map
-    const page = this.page || 'auto', map = this.o.map(), mode = this.o.set('map'), routing = !!(this.o.nav.routing && this.o.nav.routing());
-    const showMap = mode !== 'off' && (mode === 'on' || routing || page === 'nav');      // navigation page shows the map even without a route
-    V.window = showMap; V.map = showMap && map.showing; V.size = V.map ? map.size : null;
+    // the phone's map. `map` is an on/off switch; a saved old "nav" is treated as on.
+    const page = this.page || 'auto', map = this.o.map(), mapOn = this.o.set('map') !== 'off', routing = !!(this.o.nav.routing && this.o.nav.routing());
+    V.map = mapOn && map.showing; V.size = V.map ? map.size : null; V.window = false;
     if (this.phone !== this.o.nav.phone()) { this.phone = this.o.nav.phone(); this.phoneAt = now; }
 
     // song and call
@@ -170,23 +169,19 @@ class Model {
 
     V.next = V.limit && c.next ? c.next.value : null;
     V.turn = on('turns') && !V.sum ? this.next(this.o.nav.next(), now, wall, far) : null;
-    // what to say while the map is not there
-    V.hint = !showMap || rest || V.sum || V.map || !map.there ? '' : this.phone !== true ? (now - this.began < 60000 ? tr('Waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中') : '') : mode !== 'nav' && now - this.phoneAt > 20000 && !map.bmw && !V.turn ? tr('Start a route on your phone', '请在手机上开始导航', 'スマートフォンでナビを開始してください') : '';
+    V.hint = '';
 
-    /* Auto: a live route first, then audio, then a phone map without a route. Audio: audio while it
-     * lasts. Navigation: the map whether or not a route is running (the map=off setting still wins).
-     * Calls count as audio. Anything else stays on the persistent welcome page. */
-    const audio = !!(V.song || V.call), audioPage = page === 'audio' && audio;
-    // Audio normally releases the map window, but keep it when a route or the Navigation page
-    // has priority and the picture is only on its way; otherwise a map that is not showing yet
-    // would never get a window to appear in.
-    const keepMap = showMap && (page === 'nav' || (!audioPage && (routing || !audio)));
+    /* Calls and any song or radio count as audio, paused or not; audio does not depend on a phone.
+     * Auto: a live route above audio, then audio, then a phone map without a route, then welcome.
+     * Navigation: the map whether or not a route runs; with no map, welcome.
+     * Audio: audio only; with none, welcome. map=off wins everywhere. Trip is an automatic summary. */
+    const audio = !!(V.song || V.call);
     if (V.sum) {
       V.body = 'trip';
     } else if (page === 'nav') {
-      V.body = V.map ? 'nav' : audio ? 'audio' : 'welcome';
-    } else if (page === 'audio' && audio) {
-      V.body = 'audio';
+      V.body = V.map ? 'nav' : 'welcome';
+    } else if (page === 'audio') {
+      V.body = audio ? 'audio' : 'welcome';
     } else if (routing && V.map) {
       V.body = 'nav';
     } else if (audio) {
@@ -197,10 +192,18 @@ class Model {
       V.body = 'welcome';
     }
     if (V.body === 'audio') {
-      V.window = keepMap && (page === 'nav' || routing || map.offering); V.map = false; V.size = null; V.card = false; if (page === 'audio') V.hint = '';
+      // A manual Audio page lets the map window go. In Auto a live route still has priority:
+      // keep asking for the map while audio plays, so a map that is only on its way can appear.
+      V.window = mapOn && page === 'auto' && routing; V.map = false; V.size = null; V.card = false;
     } else if (V.body === 'welcome') {
-      V.window = keepMap && (page === 'nav' || routing || map.offering); // keep asking for a higher-priority map while the welcome page waits
-      V.hint = '';
+      V.map = false; V.size = null; V.card = false;
+      V.window = mapOn && (page === 'auto' || page === 'nav');      // keep asking for the map while Auto/Navigation wait
+      if (page === 'nav') V.hint = !mapOn ? tr('Phone map is off in the settings', '手机地图已在设置中关闭', 'スマートフォン地図は設定でオフです') : this.phone !== true ? tr('Waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中') : '';
+      else if (page === 'audio') V.hint = tr('Play music on the car or your phone', '请在车机或手机上播放音乐', '車載機またはスマートフォンで音楽を再生してください');
+    } else if (V.body === 'nav') {
+      V.window = mapOn;
+    } else if (V.body === 'trip') {
+      V.window = mapOn;                                       // the summary is not a selectable page; leave the map host as it was
     }
     // The opening animation needs the signature even when the map or music is already ready.
     const rawName = this.o.set('welcome_name');
