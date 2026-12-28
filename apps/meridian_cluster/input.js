@@ -7,7 +7,7 @@
  * the callbacks below into the content mode logic.
  *
  *   const input = new Input({ signals: c.signals, wheel: ctx.wheel, log });
- *   input.onBC((kind) => ...);       // 'click' (<= 1.2 s) or 'long' (>= 1.5 s, once per press)
+ *   input.onBC((kind) => ...);       // 'click' on release (<= 1.2 s); no long-press action
  *   input.onWheel((ev) => ...);      // { menu, steps, press }; steps is per message, signed
  *   input.start();                   // explicit; idempotent
  *   input.hold(true);                // hold the car's own wheel list while our menu is up
@@ -19,8 +19,7 @@
  * the first value of each field is only a baseline; a press starts when a
  * field's bit rises and ends when neither field has it, so duplicate fields
  * coalesce into one press.  A press released within CLICK_MAX_MS is 'click'.
- * LONG_MS after it started, while still held, 'long' is told once.  A press
- * held between the two does nothing.  A high-beam-assistant press
+ * Longer holds are left to BMW; the app neither acts while held nor clicks on release. A high-beam-assistant press
  * (statusPushButtonMainBeamAssistant) cancels the press.
  *
  * Steering wheel: with a ctx.wheel (kit/runtime/wheel.js) passed at start,
@@ -48,12 +47,12 @@
  * Indicator value (the same place the reference BC widget reads it).
  */
 
+const { mono } = require('./motion');
 const LIGHT = 'de.bmw.body.Light';
 const WHEEL_IFACE = 'de.bmw.infotainment.controlelements.SteeringWheelPushButton';
 const BC_FIELDS = ['IndicatorSteeringColumn', 'IndicatorSteeringColumnComplete'];
 const BC_BIT = 0x40;
 const CLICK_MAX_MS = 1200;
-const LONG_MS = 1500;
 const PRESSED = { TASTER_GEDRUECKT: 1, RAENDELRAD_GEDRUECKT: 1 };
 const INVALID = { SIGNAL_UNGUELTIG: 1 };
 const REST = 127, STEPS_INVALID = 255;
@@ -104,9 +103,7 @@ class Input {
         this.signals = o.signals || null;
         this.wheel = o.wheel || null;
         this.log = o.log || { info() {}, warn() {}, error() {} };
-        this.now = typeof o.now === 'function' ? o.now : Date.now;
-        this.setTimeout = typeof o.setTimeout === 'function' ? o.setTimeout : (fn, ms) => setTimeout(fn, ms);
-        this.clearTimeout = typeof o.clearTimeout === 'function' ? o.clearTimeout : (t) => clearTimeout(t);
+        this.now = typeof o.now === 'function' ? o.now : mono;
         this.wheelEvents = o.wheelEvents || 'auto';   // auto | signals | gate
         this.started = false;
         this.run = 0;                                 // invalidates watch promises across stop/start
@@ -175,7 +172,6 @@ class Input {
     stop() {
         this.started = false;
         this.run++;
-        this._clearLong();
         this._resetPress();
         const subs = this.subs;
         this.subs = [];
@@ -194,15 +190,6 @@ class Input {
     _resetPress() {
         this.bc = Object.create(null);               // per-field { down } once its baseline came
         this.pressAt = -1;
-        this.longTold = false;
-        this.longTimer = null;
-    }
-
-    _clearLong() {
-        if (this.longTimer) {
-            try { this.clearTimeout(this.longTimer); } catch (e) { /* gone */ }
-            this.longTimer = null;
-        }
     }
 
     _emitBC(kind) {
@@ -228,35 +215,19 @@ class Input {
     _stalk(field, v) {
         const down = stalkBit(v);
         if (down === null) return;
-        if (assistant(v) && this.pressAt >= 0) this._endPress(true);
         const was = this.bc[field];
+        const held = () => BC_FIELDS.some((f) => this.bc[f] && this.bc[f].down);
+        const wasDown = held(), cancelled = assistant(v);
+        if (cancelled) this.pressAt = -1;
         this.bc[field] = { down: down };
         if (!was) return;                           // the first value of each field is a baseline
-        const any = Object.keys(this.bc).some((k) => this.bc[k].down);
-        if (down && !was.down && this.pressAt < 0) {
+        if (down && !wasDown && !cancelled) {
             this.pressAt = this.now();
-            this.longTold = false;
-            this._clearLong();
-            this.longTimer = this.setTimeout(() => {
-                this.longTimer = null;
-                if (this.started && this.pressAt >= 0 && !this.longTold) {
-                    this.longTold = true;
-                    this._emitBC('long');
-                }
-            }, LONG_MS);
-        } else if (!any && this.pressAt >= 0) {
-            this._endPress(false);
+        } else if (!held() && this.pressAt >= 0) {
+            const duration = this.now() - this.pressAt;
+            this.pressAt = -1;
+            if (duration >= 0 && duration <= CLICK_MAX_MS) this._emitBC('click');
         }
-    }
-
-    _endPress(cancelled) {
-        if (this.pressAt < 0) return;
-        const held = this.now() - this.pressAt;
-        const long = this.longTold;
-        this.pressAt = -1;
-        this.longTold = false;
-        this._clearLong();
-        if (!cancelled && !long && held >= 0 && held <= CLICK_MAX_MS) this._emitBC('click');
     }
 
     /* ---- steering wheel (SteeringWheelPushButton) ---- */
@@ -341,4 +312,3 @@ module.exports.WHEEL_IFACE = WHEEL_IFACE;
 module.exports.BC_FIELDS = BC_FIELDS;
 module.exports.BC_BIT = BC_BIT;
 module.exports.CLICK_MAX_MS = CLICK_MAX_MS;
-module.exports.LONG_MS = LONG_MS;

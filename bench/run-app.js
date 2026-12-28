@@ -24,6 +24,14 @@ const { headUnit } = require('../kit/tools/hu-stub.js');
 const page = { said: {}, what: '' };                    // the app's own page in words: { what a line is about: what it says }
 const image = (name, cv) => { try { send({ t: 'soft', name, png: (Buffer.isBuffer(cv) ? cv : cv.png()).toString('base64'), said: page.said }); } catch (e) { log.warn('screen: ' + e); } return Promise.resolve(); };
 const hu = headUnit(stage, { live: true, dataDir, log, image, noScreens: process.env.NO_SCREENS === '1' });
+// Use the packaged wheel adapter and normal signal subscriptions. Only the centre display's native gate is simulated.
+let gateAvailable = false, wheelHeld = false;
+const gate = { wheeling: false, wheelAvailable: () => gateAvailable, wheel(on) { this.wheeling = on; reportGate(); } };
+function reportGate() {
+  const held = gateAvailable && gate.wheeling;
+  if (wheelHeld !== held) { wheelHeld = held; send({ t: 'wheelHeld', on: held }); }
+}
+hu.ctx.wheel = require(path.join(hu.kitDir, 'wheel')).create(gate, hu.ctx.signals, log);
 const canvas = hu.ctx.canvas;
 hu.ctx.canvas = (w, h) => {
   const cv = canvas(w, h); page.said = {}; page.what = '';
@@ -50,12 +58,14 @@ S.watch = (iface, inst, handlers, own, ...rest) => {
     else if (own) own.warn('subscribe ' + iface + '.' + f + ': the manifest does not ask for it');
   });
   return watch(iface, inst, mine, own, ...rest).then((res) => {
-    (watched[iface] = watched[iface] || []).push(res);
+    const list = watched[iface] = watched[iface] || [], shutdown = res.shutdown;
+    list.push(res);
+    res.shutdown = () => { const i = list.indexOf(res); if (i !== -1) list.splice(i, 1); return shutdown(); };
     res.proxy = { getValue: (f) => new Promise((ok, no) => setTimeout(() => {               // the car asked for a value of its own
       const k = iface + ' ' + inst, v = [held[k], last[k]].filter((x) => x && x[f] !== undefined)[0]; if (v && !down[iface]) ok(v[f]); else no(new Error('timeout'));
     }, 20)) };
     setTimeout(() => {
-      if (down[iface]) return;
+      if (down[iface] || list.indexOf(res) === -1) return;
       const L = last[iface + ' ' + inst] || {};
       if (held[iface + ' ' + inst]) res.available = true;
       Object.keys(L).forEach((f) => { if (mine[f]) { res.available = true; try { mine[f](L[f]); } catch (e) { log.warn(iface + '.' + f + ': ' + e); } } });
@@ -92,6 +102,7 @@ process.on('message', (m) => {
   else if (m.t === 'reply') { const f = waiting[m.id]; delete waiting[m.id]; if (f) f(m.v); }
   else if (m.t === 'down') { down[m.i] = m.on; (watched[m.i] || []).forEach((r) => { r.available = !m.on; }); }
   else if (m.t === 'set') press(m.k, m.v);
+  else if (m.t === 'wheelGate') { gateAvailable = m.on; reportGate(); }
   else if (m.t === 'click') hu.ui.comp(m.id).emit('action', {});
   else if (m.t === 'open') { if (m.on) hu.ui.open(hu.spec.screens[0].name); else hu.ui.home(); }
   else if (m.t === 'panic') hu.panic.set(m.on);                    // "Stop all", pressed in any app of the kit

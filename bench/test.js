@@ -5,7 +5,8 @@
  *   node bench/test.js titles stop  only the checks with these words in their names
  *
  * BENCH_PORT=<number> in front: a second bench beside the first, from a copy of this folder, because both build into dist/
- * BENCH_PART=2/4 in front: only every fourth check, from the second on. Four copies with four ports do it all in a quarter of the time */
+ * BENCH_PART=2/4 in front: only every fourth check, from the second on. Four copies with four ports do it all in a quarter of the time
+ * BENCH_CHROME=<Chrome or Edge executable>: also read back the exact native rectangle's RGBA pixels in the 'map: native' test */
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -22,6 +23,7 @@ const jpeg = require('../apps/meridian_cluster/jpeg');
 const { Media } = require('../apps/meridian_cluster/media');
 const { Model } = require('../apps/meridian_cluster/model');
 const { Start } = require('../apps/meridian_cluster/start');
+const replayWelcome = require('./welcome-replay');
 
 const PORT = Number(process.env.BENCH_PORT) || 8079, want = process.argv.slice(2), tests = [], wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const test = (name, f, o) => tests.push({ name, f, o: o || {} });
@@ -34,7 +36,7 @@ const call = (method, p, o) => new Promise((ok, no) => {
 const pixels = (ref) => new Promise((ok, no) => { http.get({ host: '127.0.0.1', port: PORT, path: '/px/' + ref }, (res) => { const b = []; res.on('data', (d) => b.push(d)); res.on('end', () => ok(Buffer.concat(b))); }).on('error', no); });
 const car = (o) => call('POST', '/car', o), cr = (o) => call('POST', '/cr', o), app = (o) => call('POST', '/app', o), set = (o) => app({ set: o });
 const still = (o) => car({ still: Object.assign({ kmh: 45, rpm: 1650 }, o) });
-const look = async () => { const r = await call('GET', '/scene'), see = eyes(r.scene, r.now); see.app = r.app; see.page = r.page; see.shown = r.map.shows; see.made = r.map.made.join(); see.quiet = r.quiet; see.panel = r.panel; see.pixelAt = r.pixelAt; see.lamp = eyes.lamp(r.scene); see.stats = r.stats; see.refused = r.refused; return see; };
+const look = async () => { const r = await call('GET', '/scene'), see = eyes(r.scene, r.now); see.app = r.app; see.page = r.page; see.shown = r.map.shows; see.made = r.map.made.join(); see.quiet = r.quiet; see.panel = r.panel; see.wheelHeld = r.wheelHeld; see.pixelAt = r.pixelAt; see.lamp = eyes.lamp(r.scene); see.stats = r.stats; see.refused = r.refused; return see; };
 const show = (s) => { const c = Object.assign({}, s); ['alpha', 'wide', 'stats', 'refused', 'app', 'moves', 'lamp'].forEach((k) => delete c[k]); return JSON.stringify(c); };
 
 /* waits until f holds, or says what there was instead */
@@ -53,8 +55,10 @@ async function reads(w, ms) {
   let bad = []; try { return await until('', (s) => { bad = fits(s, w); return !bad.length; }, ms); } catch (e) { throw new Error('should be ' + bad.map((k) => k + ' = ' + (w[k] instanceof RegExp || typeof w[k] === 'function' ? String(w[k]) : JSON.stringify(w[k]))).join(', ') + e.message.slice(e.message.indexOf('\n'))); }
 }
 const HOLE = '1190,660,260,60', BOX = '640,606,540,114', WIDE = '144,0,1632,656', SMALL = '416,88,1088,480';
-const DRIVE = { theme: true, speed: '30', unit: 'mph', limit: '30', range: '312 mi', cruise: null, oil: ['214°F', 'ink'], water: ['203°F', 'ink'], flake: null, ready: null, outside: ['43°F', 'ink'], mileage: ['<road>24,318 mi', 'ink'], date: /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+$/, time: /^1?\d:\d\d$/, hint: null, trip: null, average: ['24.8 mpg', 'ink'], driving: null,
-  'big.title': null, 'big.sub': null, 'foot.title': ['Paper Lanterns', 'ink'], 'foot.sub': ['Mira Holt', 'dim'], arrow: '<turnR>', dist: '400 ft', exit: null, road: 'Harbor Ave', arrive: /^1?\d:\d\d$/, left: /^12 min · 8\.\d mi$/, flag: '<flag>', map: true, shown: true, window: WIDE, made: '1632,656', holes: HOLE, 'dial.lim': 12, 'dial.live': 1, 'dial.grow': 1 };
+const OPEN = require('../apps/meridian_cluster/theme').NATIVE.join();
+const CLOSED = { veilBlend: 'premultiplied', nativeRect: OPEN, reveal: 0 };
+const DRIVE = Object.assign({}, CLOSED, { theme: true, speed: '30', unit: 'mph', limit: '30', range: '312 mi', cruise: null, oil: ['214°F', 'ink'], water: ['203°F', 'ink'], flake: null, ready: null, outside: ['43°F', 'ink'], mileage: ['<road>24,318 mi', 'ink'], date: /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+$/, time: /^1?\d:\d\d$/, hint: null, trip: null, average: ['24.8 mpg', 'ink'], driving: null,
+  'big.title': null, 'big.sub': null, 'foot.title': ['Paper Lanterns', 'ink'], 'foot.sub': ['Mira Holt', 'dim'], arrow: '<turnR>', dist: '400 ft', exit: null, road: 'Harbor Ave', arrive: /^1?\d:\d\d$/, left: /^12 min · 8\.\d mi$/, flag: '<flag>', map: true, shown: true, window: WIDE, made: '1632,656', holes: HOLE, 'dial.lim': 12, 'dial.live': 1, 'dial.grow': 1 });
 const SETTLED = Object.assign({ quiet: (ms) => ms > 1500 }, DRIVE);                       // and the app, which looks about once a second, knows the map's last word
 const NOTHING = { theme: false, holes: '' };
 const METRIC = { unit_speed: 'metric', unit_distance: 'metric', unit_temp: 'metric', unit_fuel: 'metric' };
@@ -137,27 +141,120 @@ test('settings: only in Sport, only outside Sport', async () => {
   await still({ mode: 'SPORT_DYNAMIC' }); await reads(NOTHING); await set({ modes: 'all' }); await reads(DRIVE);
 });
 
-test('content: auto, navigation, audio and trip', async () => {
+const LARGE_MUSIC = Object.assign({}, CLOSED, { map: false, hosted: false, 'big.title': 'Paper Lanterns', 'big.sub': 'Mira Holt', 'on.big.cover': true, 'on.big.bar': true, 'card.title': null, speed: '30', 'dial.live': 1 });
+const WELCOME = Object.assign({}, CLOSED, { map: false, 'on.brand': true, 'big.title': 'Welcome! Alizero', 'big.sub': 'Enjoy a great journey', 'on.big.cover': null, 'on.big.bar': null, 'on.big.phone': null, 'on.back': null, 'big.at': null, 'card.title': null });
+const NO_SOURCE = { map: false, phone: false, guided: false, turn: null, song: null };
+const NATIVE = { theme: true, 'on.ground': true, 'on.veil': true, veilZ: 1, veilBlend: 'none', veilAlpha: 1, nativeRect: OPEN, nativeWindow: OPEN, reveal: 1,
+  map: false, hosted: false, shown: false, holes: HOLE, 'on.light': null, 'on.brand': null, 'on.back': null, 'on.big.cover': null, 'on.big.bar': null, 'on.big.phone': null,
+  'big.title': null, 'big.sub': null, 'foot.title': null, 'card.title': null, sum: null };
+const bcRaw = (on) => car({ raw: [[I.light, 'IndicatorSteeringColumn', { operationColumnStalks: on ? 0x40 : 0, statusPushButtonMainBeamAssistant: 0 }]] });
+const bcClick = async () => { await bcRaw(true); await wait(140); await bcRaw(false); };
+const settings = async () => (await call('GET', '/state')).settings.values;
+test('content: switching the actual map window and large music page', async () => {
   await set({ content: 'auto' }); await still({}); await reads(DRIVE);
-  await set({ content: 'audio' }); await reads({ 'card.title': 'Paper Lanterns', 'card.sub': 'Mira Holt', 'on.card': true, map: true, dist: null, road: null });
-  await set({ content: 'nav' }); await reads({ 'card.title': null, 'on.card': null, 'foot.title': ['Paper Lanterns', 'ink'], map: true, dist: '400 ft', road: 'Harbor Ave' }, 6000);
-  await set({ content: 'trip' }); await reads({ sum: /^\d+\.\d mi, \d+ min(, [\d.]+ mpg)?$/, 'on.sum': true, map: false, 'card.title': null, 'big.title': null, trip: null, dist: null, 'foot.title': null }, 9000);
-  await set({ content: 'auto' }); await reads(DRIVE, 9000);
+  await set({ content: 'audio' }); await reads(Object.assign({ 'page.Phone map': 'Content: Audio', road: 'Harbor Ave' }, LARGE_MUSIC));
+  await set({ content: 'nav', turns: 'off' }); await reads({ 'big.title': null, 'foot.title': 'Paper Lanterns', map: true, hosted: true, window: WIDE, road: null }, 9000);
+  if ((await settings()).map !== 'on') throw new Error('switching pages changed the map preference');
+  await set({ content: 'auto', turns: 'on' }); await reads(DRIVE, 9000);
 });
-test('content: the BC button and the steering-wheel roller', async () => {
-  await set({ content: 'auto' }); await still({}); await reads(DRIVE);
-  const raw = (on) => car({ raw: [[I.light, 'IndicatorSteeringColumn', { operationColumnStalks: on ? 0x40 : 0, statusPushButtonMainBeamAssistant: 0 }]] });
-  const content = async () => (await call('GET', '/state')).settings.values.content;
-  const click = async () => { await raw(true); await wait(140); await raw(false); await wait(420); };
-  await raw(false); await wait(300);                         // the first value is only the button's rest state
-  await click(); if (await content() !== 'nav') throw new Error('BC click did not choose Navigation: ' + await content());
-  await click(); await reads({ 'card.title': 'Paper Lanterns' }, 5000); if (await content() !== 'audio') throw new Error('BC click did not choose Audio');
-  await click(); await reads({ sum: /^\d+\.\d mi, \d+ min/ }, 6000); if (await content() !== 'trip') throw new Error('BC click did not choose Trip');
-  await click(); await reads(DRIVE, 6000); if (await content() !== 'auto') throw new Error('BC click did not return to Auto');
-  await set({ content: 'audio' }); await reads({ 'card.title': 'Paper Lanterns' }, 5000);
-  await raw(true); await wait(1700); await raw(false); await wait(450);       // a long press goes back to Auto
-  if (await content() !== 'auto') throw new Error('BC long press did not return to Auto: ' + await content());
-  await reads(DRIVE, 6000); await still({});
+test('content: native fallback at idle boot, under BC toasts, after music and calls', async () => {
+  const idle = Object.assign({ kmh: 0, gear: 'P' }, NO_SOURCE);
+  await still(idle); await app({ saved: {}, restart: true });
+  const boot = await film((s) => !fits(s, Object.assign({ speed: '0', limit: '30' }, NATIVE)).length, 9000);
+  if (boot.some(([, s]) => s.on.brand || lit(s) || /^Welcome!/.test(s['big.title']))) throw new Error('ordinary boot replayed the grand entrance');
+  await bcRaw(false);
+  for (const mode of ['Navigation', 'Audio', 'Auto']) {
+    await bcClick();
+    await reads(Object.assign({}, NATIVE, { hint: 'Content: ' + mode, hintBaseline: 120, limit: '30', 'on.sign': true,
+      overNative: (names) => names && !['revs', 'sign', 'limit'].some((name) => names.includes(name)) }));
+  }
+  await still(Object.assign({}, idle, { song: { title: 'KEXP', artist: '90.3 FM', radio: true } })); await reads(Object.assign({ 'big.title': 'KEXP', 'on.big.cover': true, holes: HOLE }, CLOSED));
+  await still(idle); await reads(NATIVE);
+  await still(Object.assign({}, idle, { call: { t: -1, name: 'Mary' } })); await reads(Object.assign({ 'big.title': 'Mary', 'big.sub': 'Incoming call', 'on.big.phone': true, holes: HOLE }, CLOSED));
+  await still(idle); await reads(NATIVE);
+  await still({}); await reads(DRIVE, 9000); await still(idle); await reads(NATIVE, 9000);
+  await app({ saved: { welcome_name: 'Nina' }, restart: true }); await reads(NATIVE, 9000);
+  await still(Object.assign({}, idle, { message: true })); await reads(Object.assign({}, NATIVE, { holes: HOLE + ' + ' + BOX }));
+  await set({ modes: 'sport' }); await reads(Object.assign({ hosted: false }, NOTHING, CLOSED)); // hidden, with scene objects retained
+  await set({ modes: 'all' }); await still(idle); await reads(NATIVE, 9000);
+  await app({ click: 'BTN_TOGGLE' }); await reads(Object.assign({ hosted: false, veilBlend: null }, NOTHING)); // stopped: scene destroyed
+  await still({}); await app({ click: 'BTN_TOGGLE' }); await reads(DRIVE, 9000);
+  await app({ saved: {}, restart: true }); await reads(DRIVE, 9000);
+});
+test('content: cached phone-only metadata cannot keep a disconnected phone on screen', async () => {
+  await still({ map: false }); await app({ gone: [I.hmi], restart: true });
+  await reads({ 'big.title': 'Paper Lanterns' }, 9000);
+  await still({ map: false, phone: false, guided: false, turn: null }); await reads(NATIVE);
+  await app({ gone: [], restart: true }); await still({}); await reads(DRIVE, 9000);
+});
+test('content: BC cycles modes even when navigation has no picture', async () => {
+  const parked = { kmh: 0, gear: 'P', guided: false, turn: null };
+  await still(parked); await app({ saved: { map: 'nav' }, restart: true });
+  await reads({ speed: '0', hosted: false, 'big.title': 'Paper Lanterns' }, 9000);
+  await bcRaw(false); await bcClick(); await reads({ hosted: false, 'big.title': 'Paper Lanterns', hint: 'Content: Navigation' });
+  await still(Object.assign({}, parked, { call: { t: -1, name: 'Mary' } })); await reads({ 'big.title': 'Mary', 'on.big.phone': true });
+  await still(parked); await reads({ 'big.title': 'Paper Lanterns' });
+  await bcClick(); await reads({ hosted: false, 'big.title': 'Paper Lanterns', hint: 'Content: Audio' });
+  const s = await settings(); if (s.map !== 'nav' || s.content !== 'audio') throw new Error('unexpected map/content: ' + s.map + '/' + s.content);
+  await set({ map: 'on', turns: 'off' }); await bcClick(); await reads({ map: true, hosted: true, window: WIDE, 'big.title': null, road: null }, 9000);
+  if ((await settings()).content !== 'auto') throw new Error('BC did not wrap Audio to Auto');
+});
+test('content: retired Trip and Welcome settings become Auto and use native fallback', async () => {
+  for (const content of ['trip', 'welcome']) {
+    await still({}); await app({ saved: { content, welcome_name: 'Nina' }, restart: true });
+    await reads(DRIVE, 9000); const s = await settings();
+    if (s.content !== 'auto' || s.welcome_name !== 'Nina') throw new Error('incorrect migration from ' + content);
+    await still({ phone: false, map: false, guided: false, turn: null, song: null });
+    await reads(NATIVE, 9000);
+  }
+  await app({ saved: {}, restart: true }); await still({}); await reads(DRIVE, 9000);
+});
+test('content: a new toast replaces the old one, then the ordinary hint returns', async () => {
+  await still({ phone: false, map: false, guided: false, turn: null }); await app({ restart: true });
+  const ordinary = { hint: 'Waiting for your phone', hintBaseline: 520 };
+  await reads(ordinary, 9000);
+  await set({ content: 'nav' }); await reads({ hint: 'Content: Navigation', hintBaseline: 120 });
+  await set({ content: 'auto' }); await reads({ hint: 'Content: Auto', hintBaseline: 120 });
+  await reads(ordinary, 4000);
+});
+test('content: the BC button without a centre screen or wheel gate', async () => {
+  await set({ content: 'auto' }); await still({}); await app({ noScreens: true, restart: true }); await reads(DRIVE, 9000);
+  await bcRaw(false); await wait(300);                         // the first value is only the button's rest state
+  await bcClick(); await reads({ hint: 'Content: Navigation', hosted: true, map: true });
+  await bcClick(); await reads(Object.assign({ hint: 'Content: Audio', hintBaseline: 120 }, LARGE_MUSIC));
+  await reads(Object.assign({ hint: null }, LARGE_MUSIC));
+  await bcRaw(true); await stays('no action while holding BC', (s) => !s.hint && !s.hosted && s['big.title'] === 'Paper Lanterns', 1800);
+  await bcRaw(false); await wait(450); await reads(Object.assign({ hint: null }, LARGE_MUSIC));
+  if ((await settings()).content !== 'audio') throw new Error('BC long press changed the saved mode');
+  await bcClick(); await reads({ hint: 'Content: Auto', hosted: true });
+  if ((await settings()).content !== 'auto') throw new Error('BC short press did not wrap to Auto');
+  await reads(DRIVE, 9000); await app({ noScreens: false, restart: true }); await reads(DRIVE, 9000);
+});
+test('content: the steering-wheel roller, gate release and restart', async () => {
+  const raw = (field, key, v) => car({ raw: [[I.wheel, field, { [key]: v }]] });
+  const step = (d) => raw('statusRotarySteps', 'operationStepsKnurlSteeringWheel', 127 + d);
+  const press = (v) => raw('statusRotaryPress', 'operationPushButtonKnurlSteeringWheel', v);
+  const menu = (v) => raw('statusSpecialFunctionButton', 'operationPushButtonSpecialFunction', v);
+  const checkPage = async (want) => { const got = (await call('GET', '/state')).settings.values.content; if (got !== want) throw new Error('saved page: expected ' + want + ', got ' + got); };
+  const ignoredStep = async () => { await step(1); await wait(350); await checkPage('auto'); };
+
+  await app({ wheelGate: true }); await reads({ wheelHeld: true });
+  await step(1); await reads({ hint: 'Content: Navigation', map: true }); await checkPage('nav');
+  await press(1); await press(1); await press(0);
+  await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
+  await step(-1); await reads({ hint: 'Content: Navigation', hosted: true }); await checkPage('nav');
+  await menu(1); await menu(0); await reads({ hint: 'Content: Auto' }); await checkPage('auto');
+
+  await set({ wheel: 'native' }); await reads({ wheelHeld: false }); await ignoredStep();
+  await set({ wheel: 'content' }); await reads({ wheelHeld: true });
+  await app({ wheelGate: false }); await reads({ wheelHeld: false }); await ignoredStep();
+  await app({ wheelGate: true }); await reads({ wheelHeld: true });
+  await cr({ lock: 2200 }); await reads({ panel: 'waiting', wheelHeld: false }); await ignoredStep();
+  await reads({ panel: 'shown', wheelHeld: true });
+  await app({ click: 'BTN_TOGGLE' }); await reads({ theme: false, wheelHeld: false }); await ignoredStep();
+  await app({ click: 'BTN_TOGGLE' }); await reads({ map: true, wheelHeld: true }, 9000);
+  await step(-1); await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
+  await app({ wheelGate: false }); await set({ content: 'auto' }); await reads(DRIVE);
 });
 
 /* ---------- the phone's map ---------- */
@@ -179,6 +276,22 @@ test('map: small at first, in full size later', async () => {
   await still({ phone: false, map: false, guided: false, turn: null }); await reads({ map: false }); await cr({ map: { takes: 7000 } }); await still({}); const seen = [], end = Date.now() + 16000; let s;
   do { s = await look(); if (s.map) { const k = s.window + ' with ' + s.made; if (seen.indexOf(k) < 0) seen.push(k); } await wait(50); } while (Date.now() < end && s.window !== WIDE);
   if (seen[0] !== SMALL + ' with 1088,480' || seen[seen.length - 1] !== WIDE + ' with 1632,656' || seen.indexOf(WIDE + ' with 1088,480') >= 0) throw new Error('windows and pictures: ' + seen.join(' | '));
+});
+test('map: native fallback rehosts a new picture without any song', async () => {
+  await still(NO_SOURCE); await reads(NATIVE, 9000);
+  await stays('native instruments, no empty projection', (s) => !fits(s, NATIVE).length, 2200); // more than two provider polls
+  if (process.env.BENCH_CHROME) { const frame = await call('GET', '/scene'); eyes.checkNativePixels(process.env.BENCH_CHROME, frame.scene, frame.now); }
+  const picture = { map: true, phone: false, guided: false, turn: null, song: null };
+  // Only the provider changes: even without a phone signal or a settings change it must be noticed.
+  await cr({ map: { sizes: 'one' } }); await still(picture);
+  const projected = Object.assign({ map: true, hosted: true, shown: true, 'big.title': null, 'foot.title': null, holes: HOLE }, CLOSED);
+  await reads(Object.assign({ made: '1088,480', window: SMALL }, projected), 12000);
+  await cr({ map: TOOL }); await reads(Object.assign({ made: '1632,656', window: WIDE }, projected), 12000);
+  await still(NO_SOURCE); await reads(NATIVE, 9000); // the wide host must not stretch the native opening on its way out
+  await set({ content: 'audio' }); // audio preference without media must not pin the native background over a new map
+  await still({ map: false, phone: true, song: null });
+  await reads({ veilBlend: 'none', reveal: 1, nativeRect: OPEN, holes: HOLE, arrow: '<turnR>', road: 'Harbor Ave' }, 9000);
+  await still({ map: true, phone: true, song: null }); await reads(Object.assign({ window: WIDE, road: 'Harbor Ave' }, projected), 12000);
 });
 test('map: soft on every side, in both sizes', async () => {
   const FRAME = [[160, 103], [210, 78], [260, 54], [310, 36], [460, 16], [700, 6], [960, 2], [1210, 6], [1460, 16], [1610, 36], [1660, 49], [1710, 71], [1760, 94]];      // where the cluster's frame ends, measured in the car
@@ -513,6 +626,19 @@ test('summary: with the fuel, over the music, in kilometers', async () => {
 test('summary: getting out ends it', async () => {
   await still({ kmh: 240 }); await wait(6000); await over(); await reads({ sum: / mi, / }, 7000); await car({ go: { condition: 3 } }); await reads({ sum: null }, 1500); await reads(NOTHING, 6000); await still({}); await reads(DRIVE, 9000);
 });
+test('summary: native fallback closes for the goodbye and the trip, then returns', async () => {
+  await still(Object.assign({ kmh: 240 }, NO_SOURCE)); await reads(NATIVE, 9000);
+  await wait(12500); // accrue a reportable trip; the theme must have been visible for a full goodbye
+  await over();
+  const frames = await film((s) => !!s.sum && s.on.sum, 9000);
+  sight(frames, OUT_MS);
+  for (const [, s] of frames) {
+    if ((lit(s) || s.sum) && (fits(s, CLOSED).length || s.holes.includes(OPEN))) throw new Error('native background leaked into goodbye or trip: ' + show(s));
+  }
+  await stays('closed behind the trip summary', (s) => !!s.sum && !fits(s, CLOSED).length, 3000);
+  await reads(Object.assign({ ready: 'OFF' }, NATIVE), 10000);
+  await still({}); await reads(DRIVE, 9000);
+});
 
 /* ---------- somebody gets in ---------- */
 const AWAY = { kmh: 0, rpm: 0, condition: 3 }, SEATED = { kmh: 0, rpm: 0, condition: 5 }, leave = async () => { await still(AWAY); await reads(NOTHING, 5000); await wait(600); };
@@ -599,13 +725,80 @@ const sight = (all, ms) => {
 const welcomed = (s) => !lit(s) && s.panel === 'shown' && s.speed === '0' && s.dial.grow === 1 && s.holes.indexOf(HOLE) === 0, IN_MS = 4200, OUT_MS = 3460;
 /* switched off with the button, somebody still in it; and the theme when the goodbye is over */
 const OFF = { kmh: 0, rpm: 0, condition: 5, gear: 'P' }, back = (s) => !lit(s) && s.theme && s.speed === '0' && s.ready === 'OFF' && s.holes.indexOf(HOLE) === 0;
+const coldEntrance = async (scene, saved) => { // no previous drive's goodbye summary
+  await still(Object.assign({ gear: 'P' }, scene, AWAY)); await app({ saved: saved || {}, restart: true });
+  await reads({ theme: false, 'page.Theme': /the car is off/ }, 9000);
+  await still(Object.assign({ gear: 'P' }, scene, SEATED));
+};
+test('bench button: replay the personalized welcome, then show native instruments', async () => {
+  const post = (url, body) => call('POST', url, body);
+  try {
+    await replayWelcome(post, await settings());
+    await until('opening light on first click', lit, 9000); await reads(WELCOME, 7000); await reads(NATIVE, 2500);
+    await app({ saved: { welcome_name: 'Nina', content: 'audio', modes: 'sport', autostart: 'off' }, restart: true });
+    await reads({ 'page.Theme': 'stopped' }, 9000);
+    for (let i = 0; i < 2; i++) {
+      await replayWelcome(post, await settings());
+      await until('opening light on replay ' + i, lit, 9000);
+      const end = Object.assign({}, WELCOME, { 'big.title': 'Welcome! Nina', speed: '0' });
+      await reads(end, 7000); await stays('the personalized greeting hold', (s) => !fits(s, end).length, 950);
+      await reads(Object.assign({ speed: '0' }, NATIVE), 1500);
+      const v = await settings();
+      if (v.content !== 'audio' || v.modes !== 'sport' || v.autostart !== 'off') throw new Error('preview changed saved preferences');
+    }
+  } finally { await still({}); await app({ saved: {}, restart: true }); await reads(DRIVE, 9000); }
+});
+test('content: opening light to welcome for 1.5 seconds, then native instruments', async () => {
+  await coldEntrance(NO_SOURCE);
+  await until('opening light', lit, 9000);
+  const frames = await film((s) => !fits(s, NATIVE).length, 9000);
+  const brand = first(frames, 'personalized backdrop', (s) => s.on.brand);
+  const open = first(frames, 'native reveal starting', (s) => s.reveal > 0);
+  if (open - brand < 1400 || open - brand > 2050) throw new Error('native reveal started ' + (open - brand) + ' ms after the greeting began');
+  if (frames[frames.length - 1][0] - brand > 2500) throw new Error('native rectangle never fully opened on time');
+  const greeting = frames.filter(([, s]) => !fits(s, WELCOME).length);
+  if (!greeting.length) throw new Error('missing personalized greeting before the native instruments');
+  const end = greeting[0][1];
+  if (end.lamp.values.u_glow[1] !== 0 || end.lamp.values.u_cell[2] !== 0 || end.lamp.values.u_glow[2] <= 0 || end.lamp.values.u_beam[0]) throw new Error('the greeting still draws MERIDIAN or lost the floor glow');
+  if (end.titleStyle.spacing < 8 || end.titleStyle.baseline !== 322 || end.subStyle.baseline !== 375 || end.titleStyle.lost > 1 || Math.abs(end.titleStyle.center - 960) > 1 || Math.abs(end.subStyle.center - 960) > 1) throw new Error('welcome typography: ' + JSON.stringify([end.titleStyle, end.subStyle]));
+  for (const [t, s] of frames) {
+    if (t >= greeting[0][0] && t < brand + 1400 && (fits(s, WELCOME).length || s.speed !== '0' || !sameLight(s, end))) throw new Error('greeting interrupted before the native handoff: ' + show(s));
+  }
+  await stays('native instruments, no repeated greeting', (s) => !fits(s, NATIVE).length, 1500);
+  await still({}); await reads(DRIVE, 9000);
+});
+test('content: welcome pauses once and hands off to the latest audio choice', async () => {
+  await coldEntrance({}, { welcome_name: 'Nina' }); await until('opening light', lit, 9000);
+  const frames = await film((s) => s.on.brand && s['big.title'] === 'Welcome! Nina', 7000);
+  if (frames.some((e) => e[1].map || e[1]['big.title'] === 'Paper Lanterns' || e[1]['foot.title'])) throw new Error('a source flashed before the welcome');
+  const start = Date.now(); await set({ content: 'audio' });
+  await stays('welcome over ready music', (s) => s.on.brand && s['big.title'] === 'Welcome! Nina' && !s.map && !s.on['big.cover'], 1000);
+  const music = await reads(Object.assign({ 'big.title': 'Paper Lanterns', hosted: false, 'on.big.cover': true, 'on.brand': null }, CLOSED), 1200);
+  if (music.titleStyle.spacing !== 0 || music.subStyle.spacing !== 0 || music.titleStyle.align !== 'left') throw new Error('welcome typography leaked into the music page');
+  if (Date.now() - start > 2100) throw new Error('changing the selection restarted the hold');
+  await still({}); await app({ saved: {}, restart: true }); await reads(DRIVE, 9000); // don't leave the custom signature in later scenarios
+});
+test('content: a call arriving during the welcome does not wait behind it', async () => {
+  await coldEntrance({ map: false }); await until('opening light', lit, 9000);
+  await reads(WELCOME, 7000);
+  await car({ go: { call: { t: -1, name: 'Mary' } } }); await reads(Object.assign({ 'big.title': 'Mary', 'on.big.phone': true, 'on.brand': null }, CLOSED), 900);
+  await car({ go: { call: null } }); await reads(Object.assign({ 'big.title': 'Paper Lanterns', 'on.brand': null }, CLOSED));
+});
 test('light: it welcomes', async () => {
-  await away(); await still(SEATED); await stays('BMW’s own gauges, for a moment', (s) => !s.theme, 1500); const all = await film((s) => !lit(s) && s.map && !fits(s, PARKED).length, 9000), on = first(all, 'the light', lit), at = (what, f) => first(all, what, f) - on, during = all.filter((e) => lit(e[1]));
+  await away(); await still(SEATED); const all = await film((s) => !lit(s) && s.map && !fits(s, PARKED).length, 13000), on = first(all, 'the light', lit), at = (what, f) => first(all, what, f) - on, during = all.filter((e) => lit(e[1]));
+  if (all.some((e) => e[1].sum)) throw new Error('entering a parked car replayed an old drive summary instead of the welcome');
   if (during.some((e) => !hasLight(e[1]))) throw new Error('the light uniforms are not all there');
   if (during.length < 2 || sameLight(during[0][1], during[during.length - 1][1]) || !during.some((e) => !sameLight(e[1], during[0][1]))) throw new Error('the light did not move');
   const p0 = during[0][1].pixelAt; if (during.some((e) => e[1].pixelAt > p0 + 50)) throw new Error('pictures went to the cluster while it played');
   if (all.some((e) => e[0] < on && (e[1].speed || e[1].holes || e[1].dial.grow > 0))) throw new Error('something came before the light'); const dark = first(all, 'the black ground', (s) => s.on.ground); if (on - dark < 200) throw new Error('BMW’s gauges were still to be seen ' + (on - dark) + ' ms before the light');
-  const T = { 'the panels': at('the panels', (s) => s.dial.grow > 0.3), 'the speed': at('the speed', (s) => s.speed === '0'), 'the revs at 7': at('the revs at 7', (s) => s.dial['rpm'] > 6.6), 'the range': at('the range', (s) => !!s.range), 'BMW’s gear': at('BMW’s gear', (s) => s.holes === HOLE), 'the map': at('the map', (s) => s.map), OFF: at('OFF', (s) => !!s.ready) }, S = { 'the panels': 2540, 'the speed': 2830, 'the revs at 7': 3190, 'the range': 3050, 'BMW’s gear': 3600, 'the map': 4260, OFF: 3950 };
+  const brandAt = first(all, 'the final frame', (s) => s.on.brand), mapAt = first(all, 'the map', (s) => s.map);
+  if (brandAt - during[during.length - 1][0] > 220 || mapAt - brandAt < 1400 || mapAt - brandAt > 2100) throw new Error('handoff timing: final frame ' + brandAt + ', map ' + mapAt);
+  const lastGlow = during[during.length - 1][1].lamp.values.u_glow, stillGlow = all.filter((e) => e[0] === brandAt)[0][1].lamp.values.u_glow;
+  if (lastGlow[1] > 0.03 || stillGlow[1] !== 0 || Math.abs(lastGlow[2] - stillGlow[2]) > 0.02) throw new Error('logo did not finish fading before the greeting, or the floor glow jumped');
+  if (!during.some((e) => e[1].lamp.values.u_glow[1] > 0.85) || during.some((e) => e[1]['big.title'])) throw new Error('the entrance must show MERIDIAN first, without a second title');
+  console.log('      map visible ' + (mapAt - brandAt) + ' ms after the welcome backdrop arrived');
+  if (!all.some((e) => !fits(e[1], WELCOME).length && e[1].hosted && e[1].speed === '0')) throw new Error('no greeting with live gauges in front of the hosted map');
+  const T = { 'the panels': at('the panels', (s) => s.dial.grow > 0.3), 'the speed': at('the speed', (s) => s.speed === '0'), 'the revs at 7': at('the revs at 7', (s) => s.dial['rpm'] > 6.6), 'the range': at('the range', (s) => !!s.range), 'BMW’s gear': at('BMW’s gear', (s) => s.holes === HOLE), OFF: at('OFF', (s) => !!s.ready) }, S = { 'the panels': 2540, 'the speed': 2830, 'the revs at 7': 3190, 'the range': 3050, 'BMW’s gear': 3600, OFF: 3950 };
   Object.keys(S).forEach((k) => { if (Math.abs(T[k] - S[k]) > 450) throw new Error(k + ' after ' + T[k] + ' ms, not about ' + S[k] + ': ' + JSON.stringify(T)); });
   await reads({ 'on.light': undefined, holes: HOLE, 'dial.grow': 1 }); await still({}); await reads(DRIVE);
 });

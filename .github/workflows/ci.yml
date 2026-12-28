@@ -33,5 +33,7 @@ jobs:
       - run: node tools/check-kit-fonts.js
       - run: node tools/test-i18n.js
       - run: node tools/test-input.js
+      - run: node tools/test-welcome-name.js
+      - run: node tools/test-wordmark.js
       - run: node tools/test-release.js
       - run: node tools/test-install.js

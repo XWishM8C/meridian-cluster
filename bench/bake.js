@@ -87,6 +87,23 @@
   function word(code, s, wt, px, gap, coverage, up) { T.font = wt + ' ' + px + 'px ' + SAIRA; const w = T.measureText(s).width; glyph('N', code, gap + w, (c) => { c.font = wt + ' ' + px + 'px ' + SAIRA; c.fillStyle = '#fff'; c.fillText(s, gap, -(up || 0)); }, coverage); }
 
   const D = Array.from('0123456789').map((c) => c.charCodeAt(0)), ch = (s) => Array.from(s).map((c) => c.charCodeAt(0)), PUA = 0xf0000;
+  // Editable greeting and signature. Keep these out of the main packing pass so old atlas addresses stay stable.
+  async function markGlyphs() {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'-.…";
+    const face = await document.fonts.load('500 expanded 48px ' + WIDE, chars);
+    if (!face.some((f) => f.status === 'loaded' && f.family.replace(/"/g, '') === 'Saira Wide')) throw Error('Saira Wide did not load');
+    const start = jobs.length;
+    size('mark', 'T1', 0xf7000, ch(chars), 500, 48, true, { kern: true });
+    return jobs.splice(start);
+  }
+  function packMark(mark, left, height) {
+    let x = left, y = 0, row = 0;
+    for (const j of mark.sort((a, b) => b.h - a.h || b.w - a.w)) {
+      if (x + j.w + j.gap > W) { x = left; y += row; row = 0; }
+      if (x + j.w + j.gap > W || y + j.h + j.gap > height) throw Error('No room for mark in first atlas shelf');
+      j.draw(S, x, y); j.put(x, y); x += j.w + j.gap; row = Math.max(row, j.h + j.gap);
+    }
+  }
   font('N', 150, 112); font('T1', 66, 49); font('T2', 42, 31); font('T3', 46, 34); font('T4', 36, 26);
   size('speed', 'N', PUA, D, 500, 130, true, { cell: true });
   size('n44', 'N', PUA + 0x100, D.concat(ch('.,')), 500, 44, true, { kern: true, up: 44 });      // over the line of the arrow beside it
@@ -231,6 +248,7 @@
     if (!r) { r = { y, h, x: 0 }; rows.push(r); y += h; }
     j.draw(S, r.x, r.y); j.put(r.x, r.y); r.x += w;
   }
+  packMark(await markGlyphs(), rows[0].x, rows[0].h);
   const Hh = Math.ceil(y / 4) * 4; if (Hh > 2048) return say('too much for one atlas: ' + Hh);
   const d = S.getImageData(0, 0, W, Hh).data, px = new Uint8Array(W * Hh); for (let i = 0; i < px.length; i++) px[i] = d[i * 4 + 3];
   const zip = async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());

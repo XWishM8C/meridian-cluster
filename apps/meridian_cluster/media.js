@@ -26,7 +26,7 @@ const TUNED = /^\W*((FM|AM)\s*\d{2,4}([.,]\d{1,2})?|\d{2,4}([.,]\d{1,2})?\s*(MHz
 const EARLY = 700, ENGINE = /MediaEngine/i, patience = (s) => (s.radio ? 700 : 1600);
 
 /* what plays: { title, artist, album, radio, key, phone } or null. phone: the phone's player is the source */
-function songOf(menu, player, phone) {
+function songOf(menu, player, phone, phoneConnected) {
   const M = ['firstLineText', 'secondLineText', 'thirdLineText'].map((k) => clean(get(menu, k)));
   const type = (k) => { const t = get(player, k), n = num(t); return n !== null ? ['', 'ARTIST', 'ALBUM', 'TITLE'][n] || '' : String(t || '').toUpperCase(); };
   const L = [{ s: clean(get(player, 'firstLineText')), t: type('firstLineType') }, { s: clean(get(player, 'secondLineText')), t: type('secondLineType') }];
@@ -42,7 +42,7 @@ function songOf(menu, player, phone) {
   let title = line('TITLE'), artist = line('ARTIST'); const album = line('ALBUM');
   if (!title && !artist && !album && ui !== 'UNDEFINED') { title = L[0].s; artist = L[1].s; }
   if (!title && !artist) {                                   // the head unit names nothing: the phone's player may
-    if (!P.title || (ui === 'UNDEFINED' && P.playing !== true)) return null;
+    if (phoneConnected === false || !P.title || (ui === 'UNDEFINED' && P.playing !== true)) return null;
     return { title: P.title, artist: P.artist || '', album: P.album || '', radio: false, key: P.title + '|' + (P.artist || ''), phone: true };
   }
   if (!title) {
@@ -123,20 +123,26 @@ class Media {
   stop() { this.stopped = true; this.subs.forEach((s) => { try { if (s.res && s.res.shutdown) s.res.shutdown(); } catch (e) { /* gone */ } }); this.subs = []; }
   once(k, s) { this.told = this.told || {}; if (this.told[k]) return; this.told[k] = true; this.log.info('media: ' + s); }
 
-  /* about ten times a second */
-  tick() {
+  /* about ten times a second. Only an explicit disconnect invalidates phone-only metadata:
+   * the head unit can still be playing local music, and some cars don't report a phone connection. */
+  tick(phoneConnected) {
     const now = mono();
     this.subs.forEach((s) => { if (!s.res) return; const on = !!s.res.available; if (on !== s.was) { s.was = on; if (!on) s.clear(); } });
-    const s = songOf(this.menu, this.player, this.phone);
+    const s = songOf(this.menu, this.player, this.phone, phoneConnected);
     if ((s && s.key) !== (this.want && this.want.key)) {
       if (this.want && now - this.wantAt > 300) this.past = { wall: this.wantWall, radio: this.want.radio, cover: this.found !== undefined };      // shorter: a name still being put together
       this.want = s; this.wantAt = now; this.wantWall = Date.now(); this.found = undefined; this.early = false; this.lookedAt = -1e9;
     } else if (s) this.want = s;
     const age = now - this.wantAt, shown = this.song && this.want && this.song.key === this.want.key;
     if (!this.want) { if (this.song && age > 700) this.song = null; return; }                    // a gap between two songs is not the end of the music
-    // title, artist and cover change together: a new song waits a moment for them, but not for long
-    if ((this.found === undefined ? age < 15000 : this.early && age < 5000) && age > 250 && now - this.lookedAt > (age < 3000 ? 250 : 1000)) this.look();
-    if (!shown && age > 300 && (this.found !== undefined || age > patience(this.want)) && !this.busy) {
+    // title, artist and cover change together: a new song waits a moment for them, but not for long.
+    // A cover closer to this song than to the last one is held back by take() until age >= patience - 300;
+    // look again in that window, or the 250 ms throttle can skip it and tick() emits the title without the cover.
+    const waiting = this.found === undefined && age > patience(this.want) - 300 && age < patience(this.want);
+    if ((this.found === undefined ? age < 15000 : this.early && age < 5000) && age > 250 && (waiting || now - this.lookedAt > (age < 3000 ? 250 : 1000))) this.look();
+    // If the waiting look is still running at the deadline, wait for its answer instead of emitting the title bare.
+    const ready = this.found !== undefined || (age > patience(this.want) && !this.looking);
+    if (!shown && age > 300 && ready && !this.busy) {
       const first = this.song === null && this.count === 0 && !this.begun; this.begun = true;
       this.song = { key: this.want.key, title: this.want.title, artist: this.want.artist, radio: this.want.radio };
       if (!first) this.count++;

@@ -1,11 +1,10 @@
 'use strict';
 /* light.js - the light that welcomes the driver, and the one that says goodbye.
  *
- * Getting in: a spark, the horizon, and a line that rises from it: the meridian. It parts, and its halves become the edges
- * of the two panels. Leaving: the edges close like a curtain, become one line, and it sinks into a last spark.
+ * One style, as in the prototype: a spark, the horizon, a line that rises and parts into the panel edges.
  *
- * Where everything is at a moment is a sum over time and nothing else. The theme sends the four uniforms every 25 ms while
- * the light is visible; the app, not the display's animation clock, moves it. (0.2.1: the cluster's own layer animations
+ * Where everything is at a moment is a sum over time and nothing else. The theme sends the uniforms every 25 ms while
+ * the light moves, then keeps the entrance's final values for the still welcome page. (0.2.1: the cluster's own layer animations
  * are unreliable on iDrive 7, and a light sent as one could be missed or only step.) The keys remain for the bench and
  * the shader LIGHT (shaders.js) draws it.
  *
@@ -28,7 +27,9 @@ function getIn(t) {
     u_line: [TOP * part, LOW * part, mix(mix(FLOOR - 2, 168, rise), WING, part), 0],
     u_beam: [all, all > 0 ? (beam * white + dock * 0.6) / all : 1, mix(5 + 3 * pulse(t, 1.25, 0.12), EDGE, part), lamp * (1 - soft(at(t, 1.4, 1.75)))],
     u_ray: [860 * far(at(t, 0.22, 1.2)) * mix(1, 0.52, part), 0.95 * lamp * (1 - soft(at(t, 2.2, 2.7))), 340 * part, part > 0 ? 0.7 * (1 - part) : 0],
-    u_glow: [1 + 0.5 * rise, 0.95 * soft(at(t, 1.46, 1.6)) * (1 - soft(at(t, 3.3, 4))), 0.2 * soft(at(t, 1.5, 2)) * (1 - soft(at(t, 3.1, 4))), 0.35 + 0.65 * part]
+    // The logo dissolves completely before the personalized lettering appears at the same baseline.
+    // Only the pool of copper light is continuous through both titles.
+    u_glow: [1 + 0.5 * rise, 0.95 * soft(at(t, 1.46, 1.6)) * (1 - soft(at(t, 3.36, 4))), soft(at(t, 1.5, 2)) * mix(0.2, 0.12, soft(at(t, 3.1, 4))), 0.35 + 0.65 * part]
   };
 }
 
@@ -50,7 +51,8 @@ const STEP = 10;
 /* { u_line: [[ms, a, b, c, d], ...], ... } of a movement that lasts "ms" */
 function keys(f, ms) {
   const all = [], K = {}; for (let t = 0; t <= ms; t += STEP) all.push(f(t / 1000));
-  Object.keys(NEAR).forEach((n) => {
+  Object.keys(all[0]).forEach((n) => {
+    if (!NEAR[n]) return;
     const v = all.map((s) => s[n]), near = NEAR[n], keep = [0], todo = [[0, v.length - 1]];
     while (todo.length) {                                    // where a straight line is off by most comes another key
       const r = todo.pop(), a = r[0], b = r[1]; let worst = 1, k = -1;
@@ -62,8 +64,13 @@ function keys(f, ms) {
   return K;
 }
 
-/* ms: how long it takes, box: the part of the cluster it needs */
-const IN = { f: getIn, ms: 4000, box: [100, 130, 1720, 590] }, OUT = { f: leave, ms: 3400, box: [100, 0, 1720, 720] };
-[IN, OUT].forEach((m) => { m.keys = keys(m.f, m.ms); });
+const pack = (f, ms, box) => { const m = { f, ms, box }; m.keys = keys(f, ms); return m; };
+const BOX_IN = [100, 130, 1720, 590], BOX_OUT = [100, 0, 1720, 720];
 
-module.exports = { IN, OUT };
+const STYLES = {
+  light: { IN: pack(getIn, 4000, BOX_IN), OUT: pack(leave, 3400, BOX_OUT) }
+};
+const of = () => STYLES.light;
+const IN = STYLES.light.IN, OUT = STYLES.light.OUT;
+
+module.exports = { IN, OUT, STYLES, of };

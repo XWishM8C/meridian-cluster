@@ -13,7 +13,6 @@ const CONTENT = {
   auto: ['Auto', '自动', '自動'],
   nav: ['Navigation', '导航', 'ナビ'],
   audio: ['Audio', '音频', 'オーディオ'],
-  trip: ['Trip', '行程', 'トリップ'],
 };
 
 /* settings: labels by setting key, option texts by option value, units by setting key. [English, 中文, 日本語] */

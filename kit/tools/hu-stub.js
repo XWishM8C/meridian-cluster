@@ -287,8 +287,14 @@ function liveSignals(hu) {
     });
     return {
         watch: async (iface, inst, handlers) => {
-            const res = { iface, available: false, proxy: null, error: null, shutdown: () => Promise.resolve() };
-            (subs[iface] = subs[iface] || []).push({ h: handlers || {}, res });
+            const list = subs[iface] = subs[iface] || [];
+            const res = { iface, available: false, proxy: null, error: null, shutdown: () => {
+                const i = list.indexOf(sub);
+                if (i !== -1) list.splice(i, 1);
+                return Promise.resolve();
+            } };
+            const sub = { h: handlers || {}, res };
+            list.push(sub);
             return res;
         },
         proxy: no, call: no, set: no, on: no, onAvailable: () => Promise.resolve(), hasNative: () => false,
