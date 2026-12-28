@@ -276,12 +276,8 @@ const BACKDROP = make('cover behind', GRAIN + 'uniform sampler2D u_one, u_two;\n
   '  gl_FragColor = vec4(mix(texture2D(u_one, v_uv).rgb, texture2D(u_two, v_uv).rgb, u_mix) * k + grain(p), 1.0) * u_a;\n}\n');
 
 /* black all over, except where BMW shows gear and drive mode. u_open: how much of them is to be seen */
-const BACK = make('backdrop', 'uniform vec4 u_hole, u_native;\nuniform float u_open, u_reveal;\nvoid main() { vec2 p = v_uv * u_r.zw; float h = step(u_hole.x, p.x) * step(p.x, u_hole.x + u_hole.z) * step(u_hole.y, p.y) * step(p.y, u_hole.y + u_hole.w); vec2 n = step(u_native.xy, p) - step(u_native.xy + u_native.zw, p); float nh = n.x * n.y; gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - h * u_open) * (1.0 - u_reveal * nh) * u_a); }\n');
-// In native mode this layer replaces the framebuffer below the gauges. Zero alpha inside
-// the cropped center opening exposes the car; a panel-wide cutout here would erase the gauges too.
-const VEIL = make('veil', 'uniform vec4 u_native;\nuniform float u_reveal;\n' +
-  'void main() { vec2 p = u_r.xy + v_uv * u_r.zw; vec2 inside = step(u_native.xy, p) - step(u_native.xy + u_native.zw, p);\n' +
-  '  gl_FragColor = vec4(0.0, 0.0, 0.0, u_a * (1.0 - u_reveal * inside.x * inside.y)); }\n');
+const BACK = make('backdrop', 'uniform vec4 u_hole;\nuniform float u_open;\nvoid main() { vec2 p = v_uv * u_r.zw; float h = step(u_hole.x, p.x) * step(p.x, u_hole.x + u_hole.z) * step(u_hole.y, p.y) * step(p.y, u_hole.y + u_hole.w); gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - h * u_open) * u_a); }\n');
+const VEIL = make('veil', 'void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, u_a * step(0.0, u_r.z)); }\n');
 
 /* the light that comes when the driver gets in, and goes when they leave. light.js says what the values mean; positions are
  * the cluster's own here. Both halves are the same picture, mirrored in the middle. It adds light to what is under it, and

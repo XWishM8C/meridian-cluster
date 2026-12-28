@@ -26,16 +26,14 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **许可：** 分页字形来自 Noto Sans SC（SIL OFL 1.1），署名与许可文本见 [NOTICE](apps/meridian_cluster/NOTICE) 与 `kit/runtime/fonts/OFL-NotoSansSC.txt`。
 - **仍然不是“歌词源”：** 本版只解决文字显示。若手机播放器把歌词行写进 CarPlay 标题或别的文本字段，仪表会尽量显示；它不会自己联网取歌词，也没有歌词时间轴。
 
-## 仪表主画面、方向盘与 BC 键（0.2.5）
+## 仪表主画面、方向盘与 BC 键（0.2.6）
 
 BC 键切换的是两侧仪表之间显示**导航投屏或大音乐页的同一块区域**。车速、转速等仪表继续显示；右侧转向卡和 BMW 消息不参与轮播。
 
-- **自动（默认）：** 有可显示的投屏就显示地图；没有投屏时，有曲目、电台或来电就显示音乐/通话页；都没有时，中央背景透明，透出原车仪表。若只希望导航期间投屏，把“手机地图”设为“导航时显示”。
-  - 原车窗口按原车车模范围略放大后居中：1920 × 720 仪表上的 `(660, 210)`，大小 `600 × 300`。窗口不启动 BMW 地图或车模，仅透出原车当时正在绘制的内容。
-  - **0.2.5 修复：** 底部的 `ground` 黑色层也开出同一个原车窗口；此前只有 `veil` 开洞，`ground` 的不透明黑色会盖住窗口，中央仍是一片黑。
-- **手动选择：** 只有「导航」和「音频」。导航使用手机投屏；音频退出地图窗口，显示大封面、曲名和可用的进度。来源暂不可用时显示其他可用内容，不改写所选模式或“手机地图”设置。行程结束后自动显示结算，不是可选页。
-- **开场动画：** 固定为一线光；欢迎页仍在完整开场后停留 1.5 秒。0.2.4 新增的红线、夜路及其重型 `LIGHT` shader 已在 0.2.5 移除，避免 KOMBI layer 过重触发 loss guard（仪表/HUD 掉线、故障音）。
-- **欢迎页：** 开场收尾时，`MERIDIAN` 先淡出，整句 `Welcome! Alizero` 再从同一个位置淡入，第二行是 `Enjoy a great journey`。欢迎页只在完整开场后停留 **1.5 秒**，随后进入可用内容或透出原车区域。途中断开投屏且没有媒体时，直接回到原车区域，不重播欢迎语。起步、来电或原车提示不必等待；欢迎页和原车区域都不占 BC 档位。
+- **自动（默认）：** 依次按「导航中的地图 > 音频 > 无导航地图 > 欢迎页」选择。正在导航且地图可用时显示地图；否则有曲目、电台或来电时显示音频/通话页；否则在“手机地图”为开时显示未导航地图；都没有时持续显示欢迎页。若只希望导航期间投屏，把“手机地图”设为“导航时显示”。
+- **手动选择：** 只有「导航」和「音频」。**导航页**在地图可用时总是显示地图，即使尚未开始导航；“导航时显示”的限制在这个页面不再生效，但“手机地图=关”仍然生效。**音频页**退出地图窗口，显示大封面、曲名和可用的进度。来源暂不可用时回落到自动逻辑，不改写所选模式或“手机地图”设置。行程结束后自动显示结算，不是可选页。
+- **开场动画：** 固定为一线光；欢迎页在完整开场后停留 1.5 秒。0.2.4 新增的红线、夜路及其重型 `LIGHT` shader 已在 0.2.5 移除，避免 KOMBI layer 过重触发 loss guard（仪表/HUD 掉线、故障音）。
+- **欢迎页：** 开场收尾时，`MERIDIAN` 先淡出，整句 `Welcome! Alizero` 再从同一个位置淡入，第二行是 `Enjoy the Great Journey`。欢迎页在完整开场后停留 **1.5 秒**，随后进入可用内容；**没有任何可用内容时，欢迎页持续显示**，不再退回原车仪表窗口。途中断开投屏且没有媒体时也回到欢迎页，不重播欢迎语。起步、来电或原车提示不必等待；欢迎页不占 BC 档位。
   - **修改署名：** 在 Meridian 中控图形设置 → **启动页文字**（英文界面：**Welcome name**）用触屏或旋钮输入署名，支持英文字母、数字、空格、短横线和撇号，最多 24 个字符。按“保存”生效；“恢复默认 → 保存”回到 `Alizero`。
   - 如需中文或日文署名，可在应用数据目录的 `settings.json` 中设置 `welcome_name`（例如 `"welcome_name": "小林"`），重启应用后读取。仪表使用已有的动态字库，超宽文字以省略号收尾。
 - **BC 键：** 每次短按松手（≤1.2 秒）按「自动 → 导航 → 音频 → 自动」循环，不因有无投屏或音乐而跳档。如果自动模式已显示地图，第一次短按只把模式设为导航，第二次才是音频。顶部提示所选模式约 2 秒，重启后保留。BC 不依赖滚轮 gate；长按完全留给原车，Meridian 在按住和松手时都不执行操作。
@@ -43,7 +41,7 @@ BC 键切换的是两侧仪表之间显示**导航投屏或大音乐页的同一
   - 需要 GPU 渲染器 `mgu-renderd 2.1.20` 与 `mgu-inputgate 1.3.0`（目标车已装 2.1.20，inputgate 版本需实车确认）。没有 gate 或中央页面连接时，`hold()` 安全地不生效，BC 键仍然可用；应用日志会写 `wheel: gate available / not available`。
   - 想让原车媒体/电话列表在“原车列表”模式下完整显示，可把 cluster-render 的 `panel_yield_slots = 0x202` 写进 `/var/opt/cluster-render/cluster-render.local.conf`；这是 cluster-render 0.11.0 的配置，应用无法自己设置。
 - **车门与原生接管：** 开门/警告时是 KOMBI 对 slot 的 lock，不是 HMI 内容竞争；应用侧没有任何选项能阻止它，原厂仪表仍会在锁定期显示。本版给仪表场景加上了 `preload`：主题暂时隐藏时（开门或熄火）场景保留已取回的画面，解锁后不再重新拉取而直接恢复，设计上减少恢复时的黑屏/重新加载时间（需实车确认）。开关门仍会出现原厂仪表，这是平台限制，不是应用可覆盖的。
-- **版本与许可：** App id 仍是 `meridian_cluster`，版本 **0.2.5**，Store 包继续以中文构建；BC 状态机和 wheel gate 移植自 `robertnisipeanu/idrive7-apps`（PR #365 / kit/runtime/wheel.js，GPL-3.0-or-later），署名见 [NOTICE](apps/meridian_cluster/NOTICE)。
+- **版本与许可：** App id 仍是 `meridian_cluster`，版本 **0.2.6**，Store 包继续以中文构建；BC 状态机和 wheel gate 移植自 `robertnisipeanu/idrive7-apps`（PR #365 / kit/runtime/wheel.js，GPL-3.0-or-later），署名见 [NOTICE](apps/meridian_cluster/NOTICE)。
 
 ## G22 420i calibration
 
@@ -75,7 +73,7 @@ Screenshots from the target car (2026-12-26) show:
 | Maps on cluster engine (`waze-on-cluster`) | `waze-on-cluster >= 0.18.0` | The installed Maps on cluster app is **0.11.3**, whose own `release.json` requires `waze-on-cluster >= 0.19.0`; the provider is therefore at least 0.19.0 | Compatible. The screenshots do not show the provider's own version number, only the app that depends on it; the map working on the cluster confirms it is present. |
 | GPU renderer (`GPU 渲染器`, mgu-render, cauliflowermossgrape) | Not a Meridian dependency | **2.1.20** installed | Extra third-party component. Meridian's instrument theme talks to cluster-render, not to this GPU renderer. It draws the centre-screen app page; removing it is not expected to change the instrument animation. Keep it for apps that use it. |
 
-No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.5**.
+No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.6**.
 
 ### Animation path on the target car (0.2.1)
 
@@ -101,7 +99,7 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
 6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; after installing, check the four units, the clock and the fuel tank (the G22 default is 59 l).
 
-The target car already runs metric settings (km/h, km, °C, l/100 km) and a 24-hour clock. This build keeps upstream's US defaults so the existing test suite and other cars behave as before; set those four units and the clock once in the app if a fresh install starts in US units. The `Phone map` setting includes the G22-requested **"On while navigating"** choice (music until a route starts); the default remains "On".
+The target car already runs metric settings (km/h, km, °C, l/100 km) and a 24-hour clock. This build keeps upstream's US defaults so the existing test suite and other cars behave as before; set those four units and the clock once in the app if a fresh install starts in US units. The `Phone map` setting includes the G22-requested **"On while navigating"** choice (music until a route starts); the default remains "On". With **Cluster content = Navigation**, the map is shown even before a route starts; `Phone map = Off` still wins. With Auto, a live route beats audio, and audio beats a map without a route.
 
 To take it off again: **Stop theme** on its page gives you BMW's gauges back at once, and the Store removes the app.
 
@@ -141,7 +139,7 @@ The branch `main` works as a source too. The car then builds the app itself, whi
 
 The way to a turn is in the unit you chose for distances, whatever the phone counts in. A speed limit stays the number on the sign. The date has the day before the month once all four units are metric.
 
-When the phone map is set to "on while navigating", the song or call takes the middle of the cluster while no route runs; the map window comes up as soon as the car or the phone reports navigation. The map picture itself still comes from Maps on cluster, and a phone that sends no picture leaves the music where it is.
+With Auto and no route, audio (or a call) takes the middle of the cluster while the phone map is set to "on while navigating"; the map comes up as soon as the car or phone reports navigation. Choosing Navigation shows the map even without a route (map=off still wins). The map picture itself still comes from Maps on cluster, and a phone that sends no picture leaves the music/welcome page where it is.
 
 ## Another car
 
@@ -163,7 +161,7 @@ node bench/server.js
 
 Then open http://localhost:8078. The buttons choose drives, events, modes and settings.
 
-在仪表画面下方点击 **播放开场 → 欢迎页**，可以观看上车动画、个性化欢迎语和最后的透明原车窗口。Bench 在仪表画布下方放置标有“Bench 示意”的底图用于观察透明范围，不是真车画面。可以重复播放，不会重置署名或内容设置；点 **Drive → city** 可返回驾驶场景。
+在仪表画面下方点击 **播放开场 → 欢迎页**，可以观看上车动画、个性化欢迎语和开场后的欢迎页。没有可用内容时欢迎页会一直显示。可以重复播放，不会重置署名或内容设置；点 **Drive → city** 可返回驾驶场景。
 
 ```bash
 node bench/test.js
@@ -232,7 +230,7 @@ node tools/publish.js --dry-run
 | `vehicle.js` | the G22 420i calibration: redline, tank, cold-oil curve, temperature bands |
 | `model.js` | decides what to show, in plain values |
 | `theme.js`, `shaders.js`, `letters.js`, `motion.js` | draw it on the cluster |
-| `light.js` | the light that welcomes and says goodbye. Three styles share one layer; the app sends the uniforms every 25 ms while it is visible |
+| `light.js` | the light that welcomes and says goodbye. The one-light style is shared; the app sends the uniforms every 25 ms while it is visible |
 | `backdrop.js` | the blurred cover behind the music |
 | `art/` | lettering and icons, made by `bench/bake.js` |
 | `app.json` | the signals it listens to, its settings |

@@ -153,7 +153,8 @@ class Model {
     V.message = on('messages') && F.messages.on(since); V.stands = F.standing();
 
     // the phone's map
-    const map = this.o.map(), mode = this.o.set('map'), routing = !!(this.o.nav.routing && this.o.nav.routing()), showMap = mode !== 'off' && (mode !== 'nav' || routing);
+    const page = this.page || 'auto', map = this.o.map(), mode = this.o.set('map'), routing = !!(this.o.nav.routing && this.o.nav.routing());
+    const showMap = mode !== 'off' && (mode === 'on' || routing || page === 'nav');      // navigation page shows the map even without a route
     V.window = showMap; V.map = showMap && map.showing; V.size = V.map ? map.size : null;
     if (this.phone !== this.o.nav.phone()) { this.phone = this.o.nav.phone(); this.phoneAt = now; }
 
@@ -172,14 +173,33 @@ class Model {
     // what to say while the map is not there
     V.hint = !showMap || rest || V.sum || V.map || !map.there ? '' : this.phone !== true ? (now - this.began < 60000 ? tr('Waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中') : '') : mode !== 'nav' && now - this.phoneAt > 20000 && !map.bmw && !V.turn ? tr('Start a route on your phone', '请在手机上开始导航', 'スマートフォンでナビを開始してください') : '';
 
-    /* Audio releases the map window only while there is media. Auto and Navigation keep asking
-     * for the configured map even when it isn't hosted yet. Settlement and the greeting are automatic. */
-    if (this.page === 'audio' && (V.song || V.call)) {
-      V.window = false; V.map = false; V.size = null; V.card = false; V.hint = '';
+    /* Auto: a live route first, then audio, then a phone map without a route. Audio: audio while it
+     * lasts. Navigation: the map whether or not a route is running (the map=off setting still wins).
+     * Calls count as audio. Anything else stays on the persistent welcome page. */
+    const audio = !!(V.song || V.call), audioPage = page === 'audio' && audio;
+    // Audio normally releases the map window, but keep it when a route or the Navigation page
+    // has priority and the picture is only on its way; otherwise a map that is not showing yet
+    // would never get a window to appear in.
+    const keepMap = showMap && (page === 'nav' || (!audioPage && (routing || !audio)));
+    if (V.sum) {
+      V.body = 'trip';
+    } else if (page === 'nav') {
+      V.body = V.map ? 'nav' : audio ? 'audio' : 'welcome';
+    } else if (page === 'audio' && audio) {
+      V.body = 'audio';
+    } else if (routing && V.map) {
+      V.body = 'nav';
+    } else if (audio) {
+      V.body = 'audio';
+    } else if (V.map) {
+      V.body = 'nav';
+    } else {
+      V.body = 'welcome';
     }
-    V.body = V.sum ? 'trip' : V.map ? 'nav' : V.song || V.call ? 'audio' : 'native';
-    if (V.body === 'native') {
-      V.window = showMap && map.offering; // release an empty projection; keep reading provider status for the next picture
+    if (V.body === 'audio') {
+      V.window = keepMap && (page === 'nav' || routing || map.offering); V.map = false; V.size = null; V.card = false; if (page === 'audio') V.hint = '';
+    } else if (V.body === 'welcome') {
+      V.window = keepMap && (page === 'nav' || routing || map.offering); // keep asking for a higher-priority map while the welcome page waits
       V.hint = '';
     }
     // The opening animation needs the signature even when the map or music is already ready.

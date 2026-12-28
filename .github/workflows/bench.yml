@@ -1,5 +1,6 @@
 name: Bench
-# The full bench is deliberately not on every push: it takes about 35 minutes.
+# The full bench is deliberately not on every push. In one piece it takes about 35 minutes; four shards
+# run in parallel, each a quarter of the checks, so it finishes in about 10 minutes.
 # It runs on pull requests and when started by hand. Run it before a release when full bench coverage is wanted.
 on:
   pull_request:
@@ -21,7 +22,11 @@ concurrency:
 jobs:
   bench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       # the car's own version, for the app; the bench around it needs a newer one
@@ -33,3 +38,5 @@ jobs:
         with:
           node-version: 22
       - run: node bench/test.js
+        env:
+          BENCH_PART: ${{ matrix.shard }}/4

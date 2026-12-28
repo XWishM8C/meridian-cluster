@@ -28,7 +28,6 @@ const S = require('./shaders');
 
 const LEAN = Math.tan(20 * Math.PI / 180);
 const MAP = [144, 0].concat(FULL);                           // the map's window, as large as the phone's picture in its full size
-const NATIVE = [660, 210, 600, 300];                         // idle opening: a little larger than the native car model, still clear of the gauges
 /* where a picture of that size goes: into the window, in its middle, and never pulled up */
 const spot = (size) => { const k = Math.min(1, MAP[2] / size[0], MAP[3] / size[1]), w = Math.round(size[0] * k), h = Math.round(size[1] * k); return [MAP[0] + Math.round((MAP[2] - w) / 2), MAP[1] + Math.round((MAP[3] - h) / 2), w, h]; };
 /* the map's soft sides: [place, the way in]. At the top the large window follows the cluster's frame, which hangs 112 px into
@@ -96,7 +95,6 @@ class Theme {
     this.cardSong = false; this.cardDrive = false;              // service-driven card motion: the song card owns the glass, and its 25 ms driver is running
     this.lightDrive = null; this.pump = null;                   // service-driven light motion, and the one interval that moves card and light
     this.branding = false; this.welcomeUntil = 0;
-    this.nativeOpen = false;
     const cr = this.cr = new ClusterRender(o.app, o.socket);
     cr.on('ready', () => {
       this.ready = true; this.dark = false; this.readyAt = mono(); this.rival = null; this.askedAt = -1e9; this.missing = ['texts', 'values', 'cuts', 'curves', 'hostLayers', 'hostLayout'].filter((k) => !cr[k]).join(', ');
@@ -261,7 +259,6 @@ class Theme {
     this.back = { picture: null, made: null, on: false }; this.cover(null, false);
 
     D('grow', [0]); D('growL', [0]); D('live', [1]); D('over', [0]); D('fire', [0]); D('rpm', [0]); D('lim', [13]); D('engine', of(COLORS.SILVER)); D('road', C.copper); D('pause', [0]); D('song', [-1]); D('near', [0]); D('mix', [0]); D('next', [0]);
-    D('native', [0]);
     const g = (n, after, o) => this.group(n, after, o);
     g('back', 0); g('veil', 1375, { rest: 1 }); g('glass', 0); g('main', 1500); g('sign', 1500); g('range', 1500); g('fuel', 1500); g('cruise', 1500); g('oil', 1500); g('water', 1500); g('outside', 1500); g('mileage', 1500); g('flake', 1500); g('ready', 1500);
     g('foot', 1500); g('card', 1500); g('trip', 1500); g('scene', 1500); g('quiet', 1500); g('hint', 1500); g('turn', 1800, { slide: -14 }); g('lanes', 1800, { slide: -12 }); g('note', 1500); g('notice', 1500, { slide: 24 }); g('sum', 0); g('light', 0);
@@ -270,8 +267,8 @@ class Theme {
     // black behind everything, and the map's window with soft sides
     /* preload: when the theme is hidden (a door, the car off), its scene stays fetched, so the cluster puts it back at once
      * instead of loading it again. It is not shown while no layer wants the panel. */
-    this.ground = E(G.back, S.BACK, [0, 0, 1920, 720], { klass: 'ambient', exclusive: true, preload: true, u: { u_hole: [GEAR.x, GEAR.y, GEAR.w, GEAR.h], u_open: [1], u_native: NATIVE }, links: { u_reveal: 'native' } });
-    this.veil = E(G.veil, S.VEIL, MAP, { z: 1, u: { u_native: NATIVE }, links: { u_reveal: 'native' } });
+    this.ground = E(G.back, S.BACK, [0, 0, 1920, 720], { klass: 'ambient', exclusive: true, preload: true, u: { u_hole: [GEAR.x, GEAR.y, GEAR.w, GEAR.h], u_open: [1] } });
+    this.veil = E(G.veil, S.VEIL, MAP, { z: 1 });
     this.shade = sides(MAP).map((s) => E(null, S.SHADE, s[0], { z: 2, plain: true, on: false, u: { u_ax: s[1] } }));
 
     // no map: what plays, large in the middle, and its cover behind it
@@ -362,7 +359,7 @@ class Theme {
   /* ---------- the whole theme ---------- */
   show(on, seated) {
     if (on === this.shown) return;
-    const now = mono(); this.shown = on; this.welcomeUntil = 0; this.nativeCenter(false);
+    const now = mono(); this.shown = on; this.welcomeUntil = 0;
     if (on) {
       const short = this.hiddenAt !== null && now - this.hiddenAt < 20000 && !(seated && this.left), grand = !!seated && !short;      // back after a moment: no start-up show
       this.onAt = now; this.left = this.cut = false; this.play = grand ? { name: 'in', at: 0 } : null;
@@ -408,7 +405,7 @@ class Theme {
   motion(name) { return name === 'in' ? light.IN : light.OUT; }
   shine(now, name, lead) {
     const M = this.motion(name), l = this.lamp, g = this.G.light; this.play = { name, at: now + lead, end: now + lead + M.ms };
-    this.welcomeUntil = 0; this.nativeCenter(false); this.brand(false);
+    this.welcomeUntil = 0; this.brand(false);
     this.place(l, M.box[0], M.box[1], M.box[2], M.box[3]); this.uniform(l, 'u_c', name === 'in' ? this.D.engine.b : C.copper);
     g.fade.jump(1); g.goal = 1; g.vis = true; this.settle(g); g.layers.forEach((x) => this.see(x));
     this.lightDrive = { m: M, at: now + lead }; this.setLight(M, 0); this.startPump();
@@ -531,7 +528,6 @@ class Theme {
     if (V.map !== this.map) { if (this.map !== null) this.mapAt = now; this.map = V.map; }
     const moving = now - this.mapAt < 1100, late = moving && !V.map ? 550 : 0;                   // what was there leaves first, then the map comes; and the other way round
     this.fade(G.back, 1, 200); this.fade(G.glass, 1, 0); this.fade(G.main, 1, 500);
-    this.nativeCenter(V.body === 'native' && !this.play);
     const to = V.size ? spot(V.size) : this.spot, fits = same(to, this.spot);                     // another size: the window changes behind the veil
     this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy; this.shade.forEach((l) => this.flag(l, !veiled));
     if (!fits && veiled) { this.spot = to; sides(to).forEach((s, i) => { this.place(this.shade[i], s[0][0], s[0][1], s[0][2], s[0][3]); this.uniform(this.shade[i], 'u_ax', s[1]); }); }
@@ -571,7 +567,7 @@ class Theme {
     if (V.message !== this.message) { this.message = V.message; this.messageAt = now; if (!V.message) { this.cr.cutout('panel', null, 1); this.hole = false; } }
     if (V.message && !this.hole && now - this.messageAt > 280) { this.hole = true; this.cr.cutout('panel', MESSAGE, 1); }
     const who = V.call || V.song, foot = !!(V.map && who && !V.message && !V.notice), music = !!(!V.map && who), quiet = music && !V.sum, card = foot && V.card;
-    const welcome = holding && V.body === 'welcome' && !this.play;
+    const welcome = V.body === 'welcome' && !this.play;
     if (welcome) { this.brand(true); this.greeting(V.welcomeName); }
     if (!this.play) this.fade(G.light, welcome ? 1 : 0, 300);
     // The greeting and the large song use the same text layers. Bring in the new layout softly.
@@ -621,21 +617,6 @@ class Theme {
     this.fade(this.G.flake, !cold || this.last.over || V.off ? 0 : 1, this.last.over ? 180 : 600);
   }
 
-  /* Replace only the background, never punch through the final composited panel. The opening
-   * is a little larger than the native car model. Clearing at z=1 also masks any pending hosted frame. */
-  nativeCenter(on) {
-    if (on === this.nativeOpen) return;
-    this.nativeOpen = on;
-    if (on) {
-      const g = this.G.veil; g.fade.jump(1); g.goal = 1; this.settle(g); this.reveal(g);
-      this.cr.set(this.veil.ref, { blend: 'none' });
-      this.turn('native', [1], 320);
-    } else {
-      this.turn('native', [0], 0);
-      this.cr.set(this.veil.ref, { blend: 'premultiplied' });
-    }
-  }
-
   /* the phone's map under our own layers. It is always asked for in the full size, the layout of cluster-map-layouts.json;
    * what comes is phonemap.js's business */
   window(on) {
@@ -654,7 +635,7 @@ class Theme {
       const pixels = this.wordmark.soft(title, this.cr.pixelView(this.atlas));
       if (this.cr.pixels(this.signatureHalo, null, pixels)) this.haloName = name;
     }
-    const sub = this.L.fit('a27', 'Enjoy a great journey', 560), spacing = 1.5, width = sub.w + (Array.from(sub.s).length - 1) * spacing;
+    const sub = this.L.fit('a27', 'Enjoy the Great Journey', 560), spacing = 1.5, width = sub.w + (Array.from(sub.s).length - 1) * spacing;
     this.track(Q.sub, spacing); this.place(Q.sub, Math.round(960 - width / 2), 375 - Q.sub.base, Math.ceil(width) + 4);
     this.write(Q.sub, sub.s); this.tint(Q.sub, CAPTION);
   }
@@ -876,4 +857,4 @@ class Theme {
   }
 }
 
-module.exports = { Theme, rivalOf, spot, MAP, NATIVE };
+module.exports = { Theme, rivalOf, spot, MAP };

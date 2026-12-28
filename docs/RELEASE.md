@@ -1,10 +1,18 @@
+**新版本 0.2.6 — 默认持续显示欢迎页；自动内容优先级与导航页地图**
+
+- **去掉原车透出窗口：** 删除 `nativeCenter`、原车窗口和 `u_native`/`u_reveal` 的透明开洞。没有投屏、音乐或来电时，仪表不再露出 BMW 原生区域，而是持续显示 Meridian 欢迎页；从内容页退出也回到欢迎页。欢迎页文案第二行改为 `Enjoy the Great Journey`。
+- **自动（Auto）优先级：** 正在导航且地图可用 → 地图；否则有音频/来电 → 音频；否则“手机地图=开”的未导航地图 → 地图；都没有 → 欢迎页。
+- **导航（Navigation）页：** 地图可用时显示地图，无论是否已开始导航；“手机地图=导航时显示”的限制在导航页被覆盖，“手机地图=关”仍然优先。音频（Audio）页仍只显示音频。
+- **本版不包含车型图片和 M 标：** 先保持纯欢迎页，后续再评估。
+- **版本：** App id 仍是 `meridian_cluster`，版本 **0.2.6**；Store 包继续中文构建，原有设置保留。
+
 **Meridian G22** — a gauge cluster theme calibrated for the **BMW G22 420i Coupé (iDrive 7)**, forked from [Drake1804's Meridian](https://github.com/Drake1804/meridian-cluster) for the X5 (G05). The phone's map gets most of the screen, speed and revs sit on two glass panels, with range and fuel use under the speed, and oil and water temperature under the revs. Outside temperature and mileage stand on the line at the bottom. The song, the next turn and calls come and go around them.
 
 ![Meridian with a route](https://raw.githubusercontent.com/qq542697044/meridian-cluster/main/docs/meridian.jpg)
 
 This fork is calibrated for one car, a G22 420i with the B48 2.0 litre four (184 PS / 135 kW) and iDrive 7. Every version also goes through the upstream test bench, on the Node version the car has.
 
-**新版本 0.2.5 — v0.2.4 的安全重发：去掉过重开场 shader，修复原车窗口**
+**0.2.5 — v0.2.4 的安全重发：去掉过重开场 shader，修复原车窗口**
 
 - **背景：** 0.2.4 因新增的 `LIGHT` 开场 shader 对 KOMBI 过重，触发 cluster-render 的 loss guard：仪表/HUD 掉线、故障音，严重时需要重启车辆。0.2.4 已撤回。
 - **保留 0.2.4 的其它修改：** 欢迎页/署名、导航/音频/自动内容模式、BC 键、方向盘滚轮设置、原车窗口、封面归属修复、字库修复等。

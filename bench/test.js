@@ -6,7 +6,7 @@
  *
  * BENCH_PORT=<number> in front: a second bench beside the first, from a copy of this folder, because both build into dist/
  * BENCH_PART=2/4 in front: only every fourth check, from the second on. Four copies with four ports do it all in a quarter of the time
- * BENCH_CHROME=<Chrome or Edge executable>: also read back the exact native rectangle's RGBA pixels in the 'map: native' test */
+ */
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -55,8 +55,7 @@ async function reads(w, ms) {
   let bad = []; try { return await until('', (s) => { bad = fits(s, w); return !bad.length; }, ms); } catch (e) { throw new Error('should be ' + bad.map((k) => k + ' = ' + (w[k] instanceof RegExp || typeof w[k] === 'function' ? String(w[k]) : JSON.stringify(w[k]))).join(', ') + e.message.slice(e.message.indexOf('\n'))); }
 }
 const HOLE = '1190,660,260,60', BOX = '640,606,540,114', WIDE = '144,0,1632,656', SMALL = '416,88,1088,480';
-const OPEN = require('../apps/meridian_cluster/theme').NATIVE.join();
-const CLOSED = { veilBlend: 'premultiplied', nativeRect: OPEN, reveal: 0 };
+const CLOSED = { veilBlend: 'premultiplied' };
 const DRIVE = Object.assign({}, CLOSED, { theme: true, speed: '30', unit: 'mph', limit: '30', range: '312 mi', cruise: null, oil: ['214°F', 'ink'], water: ['203°F', 'ink'], flake: null, ready: null, outside: ['43°F', 'ink'], mileage: ['<road>24,318 mi', 'ink'], date: /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+$/, time: /^1?\d:\d\d$/, hint: null, trip: null, average: ['24.8 mpg', 'ink'], driving: null,
   'big.title': null, 'big.sub': null, 'foot.title': ['Paper Lanterns', 'ink'], 'foot.sub': ['Mira Holt', 'dim'], arrow: '<turnR>', dist: '400 ft', exit: null, road: 'Harbor Ave', arrive: /^1?\d:\d\d$/, left: /^12 min · 8\.\d mi$/, flag: '<flag>', map: true, shown: true, window: WIDE, made: '1632,656', holes: HOLE, 'dial.lim': 12, 'dial.live': 1, 'dial.grow': 1 });
 const SETTLED = Object.assign({ quiet: (ms) => ms > 1500 }, DRIVE);                       // and the app, which looks about once a second, knows the map's last word
@@ -119,7 +118,7 @@ test('settings: no map', async () => {
 });
 test('settings: map only while navigating', async () => {
   const off = { map: false, hosted: false, 'big.title': 'Paper Lanterns', 'foot.title': null, hint: null, 'page.Phone map': 'music until a route starts' };
-  await set({ map: 'nav' });
+  await set({ content: 'auto' }); await wait(500); await set({ map: 'nav' });
   await still({ guided: false, turn: null }); await reads(off, 9000);              // phone and map are there, but no route runs
   await still({ guided: true, turn: { type: 'right', road: 'Harbor Ave', exit: '', big: false, d: 128 } });
   await reads({ map: true, 'big.title': null, 'foot.title': 'Paper Lanterns', hint: null, 'page.Phone map': 'on the cluster, in full size' }, 9000);
@@ -142,11 +141,8 @@ test('settings: only in Sport, only outside Sport', async () => {
 });
 
 const LARGE_MUSIC = Object.assign({}, CLOSED, { map: false, hosted: false, 'big.title': 'Paper Lanterns', 'big.sub': 'Mira Holt', 'on.big.cover': true, 'on.big.bar': true, 'card.title': null, speed: '30', 'dial.live': 1 });
-const WELCOME = Object.assign({}, CLOSED, { map: false, 'on.brand': true, 'big.title': 'Welcome! Alizero', 'big.sub': 'Enjoy a great journey', 'on.big.cover': null, 'on.big.bar': null, 'on.big.phone': null, 'on.back': null, 'big.at': null, 'card.title': null });
+const WELCOME = Object.assign({}, CLOSED, { map: false, 'on.brand': true, 'big.title': 'Welcome! Alizero', 'big.sub': 'Enjoy the Great Journey', 'on.big.cover': null, 'on.big.bar': null, 'on.big.phone': null, 'on.back': null, 'big.at': null, 'card.title': null });
 const NO_SOURCE = { map: false, phone: false, guided: false, turn: null, song: null };
-const NATIVE = { theme: true, 'on.ground': true, 'on.veil': true, veilZ: 1, veilBlend: 'none', veilAlpha: 1, nativeRect: OPEN, nativeWindow: OPEN, reveal: 1,
-  map: false, hosted: false, shown: false, holes: HOLE, 'on.light': null, 'on.brand': null, 'on.back': null, 'on.big.cover': null, 'on.big.bar': null, 'on.big.phone': null,
-  'big.title': null, 'big.sub': null, 'foot.title': null, 'card.title': null, sum: null };
 const bcRaw = (on) => car({ raw: [[I.light, 'IndicatorSteeringColumn', { operationColumnStalks: on ? 0x40 : 0, statusPushButtonMainBeamAssistant: 0 }]] });
 const bcClick = async () => { await bcRaw(true); await wait(140); await bcRaw(false); };
 const settings = async () => (await call('GET', '/state')).settings.values;
@@ -157,60 +153,80 @@ test('content: switching the actual map window and large music page', async () =
   if ((await settings()).map !== 'on') throw new Error('switching pages changed the map preference');
   await set({ content: 'auto', turns: 'on' }); await reads(DRIVE, 9000);
 });
-test('content: native fallback at idle boot, under BC toasts, after music and calls', async () => {
+test('content: welcome fallback at idle boot, under BC toasts, after music and calls', async () => {
   const idle = Object.assign({ kmh: 0, gear: 'P' }, NO_SOURCE);
   await still(idle); await app({ saved: {}, restart: true });
-  const boot = await film((s) => !fits(s, Object.assign({ speed: '0', limit: '30' }, NATIVE)).length, 9000);
-  if (boot.some(([, s]) => s.on.brand || lit(s) || /^Welcome!/.test(s['big.title']))) throw new Error('ordinary boot replayed the grand entrance');
+  const boot = await film((s) => !fits(s, Object.assign({ speed: '0', limit: '30' }, WELCOME)).length, 9000);
+  if (boot.some(([, s]) => lit(s))) throw new Error('ordinary boot replayed the opening light');
   await bcRaw(false);
   for (const mode of ['Navigation', 'Audio', 'Auto']) {
     await bcClick();
-    await reads(Object.assign({}, NATIVE, { hint: 'Content: ' + mode, hintBaseline: 120, limit: '30', 'on.sign': true,
-      overNative: (names) => names && !['revs', 'sign', 'limit'].some((name) => names.includes(name)) }));
+    await reads(Object.assign({}, WELCOME, { hint: 'Content: ' + mode, hintBaseline: 120, limit: '30', 'on.sign': true }));
   }
   await still(Object.assign({}, idle, { song: { title: 'KEXP', artist: '90.3 FM', radio: true } })); await reads(Object.assign({ 'big.title': 'KEXP', 'on.big.cover': true, holes: HOLE }, CLOSED));
-  await still(idle); await reads(NATIVE);
+  await still(idle); await reads(WELCOME);
   await still(Object.assign({}, idle, { call: { t: -1, name: 'Mary' } })); await reads(Object.assign({ 'big.title': 'Mary', 'big.sub': 'Incoming call', 'on.big.phone': true, holes: HOLE }, CLOSED));
-  await still(idle); await reads(NATIVE);
-  await still({}); await reads(DRIVE, 9000); await still(idle); await reads(NATIVE, 9000);
-  await app({ saved: { welcome_name: 'Nina' }, restart: true }); await reads(NATIVE, 9000);
-  await still(Object.assign({}, idle, { message: true })); await reads(Object.assign({}, NATIVE, { holes: HOLE + ' + ' + BOX }));
+  await still(idle); await reads(WELCOME);
+  await still({}); await reads(DRIVE, 9000); await still(idle); await reads(WELCOME, 9000);
+  await app({ saved: { welcome_name: 'Nina' }, restart: true }); await reads(Object.assign({}, WELCOME, { 'big.title': 'Welcome! Nina' }), 9000);
+  const nina = Object.assign({}, WELCOME, { 'big.title': 'Welcome! Nina' });
+  await still(Object.assign({}, idle, { message: true })); await reads(Object.assign({}, nina, { holes: HOLE + ' + ' + BOX }));
   await set({ modes: 'sport' }); await reads(Object.assign({ hosted: false }, NOTHING, CLOSED)); // hidden, with scene objects retained
-  await set({ modes: 'all' }); await still(idle); await reads(NATIVE, 9000);
+  await set({ modes: 'all' }); await still(idle); await reads(nina, 9000);
   await app({ click: 'BTN_TOGGLE' }); await reads(Object.assign({ hosted: false, veilBlend: null }, NOTHING)); // stopped: scene destroyed
-  await still({}); await app({ click: 'BTN_TOGGLE' }); await reads(DRIVE, 9000);
-  await app({ saved: {}, restart: true }); await reads(DRIVE, 9000);
+  await set({ content: 'nav' }); await still({}); await app({ click: 'BTN_TOGGLE' }); await reads(DRIVE, 9000);
+  await app({ saved: {}, restart: true }); await set({ content: 'nav' }); await still({}); await reads(DRIVE, 9000);
 });
 test('content: cached phone-only metadata cannot keep a disconnected phone on screen', async () => {
   await still({ map: false }); await app({ gone: [I.hmi], restart: true });
   await reads({ 'big.title': 'Paper Lanterns' }, 9000);
-  await still({ map: false, phone: false, guided: false, turn: null }); await reads(NATIVE);
+  await still({ map: false, phone: false, guided: false, turn: null }); await reads(WELCOME);
   await app({ gone: [], restart: true }); await still({}); await reads(DRIVE, 9000);
 });
 test('content: BC cycles modes even when navigation has no picture', async () => {
   const parked = { kmh: 0, gear: 'P', guided: false, turn: null };
   await still(parked); await app({ saved: { map: 'nav' }, restart: true });
   await reads({ speed: '0', hosted: false, 'big.title': 'Paper Lanterns' }, 9000);
-  await bcRaw(false); await bcClick(); await reads({ hosted: false, 'big.title': 'Paper Lanterns', hint: 'Content: Navigation' });
-  await still(Object.assign({}, parked, { call: { t: -1, name: 'Mary' } })); await reads({ 'big.title': 'Mary', 'on.big.phone': true });
-  await still(parked); await reads({ 'big.title': 'Paper Lanterns' });
+  await bcRaw(false); await bcClick(); await reads({ hint: 'Content: Navigation' }); await reads({ hosted: true, map: true, window: WIDE, 'big.title': null }, 9000);
+  await still(Object.assign({}, parked, { call: { t: -1, name: 'Mary' } })); await reads({ 'card.title': 'Mary' });
+  await still(parked); await reads({ 'big.title': null, map: true });
   await bcClick(); await reads({ hosted: false, 'big.title': 'Paper Lanterns', hint: 'Content: Audio' });
   const s = await settings(); if (s.map !== 'nav' || s.content !== 'audio') throw new Error('unexpected map/content: ' + s.map + '/' + s.content);
-  await set({ map: 'on', turns: 'off' }); await bcClick(); await reads({ map: true, hosted: true, window: WIDE, 'big.title': null, road: null }, 9000);
+  await set({ map: 'on', turns: 'off' }); await bcClick(); await reads({ 'big.title': 'Paper Lanterns', hosted: false, hint: 'Content: Auto' }, 9000);
   if ((await settings()).content !== 'auto') throw new Error('BC did not wrap Audio to Auto');
 });
-test('content: retired Trip and Welcome settings become Auto and use native fallback', async () => {
+const SONG_FIX = { song: { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 0, at: 71, radio: false } }, TURN_FIX = { type: 'right', road: 'Harbor Ave', exit: '', big: false, d: 128 };
+test('content: Auto puts a live route above audio, and audio above a map without a route', async () => {
+  await app({ restart: true }); await set({ content: 'auto' }); await wait(500);
+  await still(Object.assign({}, SONG_FIX, { map: true, phone: true, guided: false, turn: null, song: null }));
+  await reads({ map: true, hosted: true, 'big.title': null, 'foot.title': null }, 9000);
+  await still(Object.assign({}, SONG_FIX, { map: true, phone: true, guided: false, turn: null }));
+  await reads({ map: false, hosted: false, 'big.title': 'Paper Lanterns' }, 9000);
+  await still(Object.assign({}, SONG_FIX, { map: true, phone: true, guided: true, turn: TURN_FIX }));
+  await reads({ map: true, hosted: true, 'big.title': null }, 9000);
+});
+test('content: Navigation shows the map without a route; Audio and map=off still win where they should', async () => {
+  await set({ content: 'nav', map: 'nav' }); await wait(500);
+  await still(Object.assign({}, SONG_FIX, { map: true, phone: true, guided: false, turn: null }));
+  await reads({ map: true, hosted: true, window: WIDE, 'big.title': null }, 9000);
+  await set({ content: 'audio' });
+  await reads({ map: false, hosted: false, 'big.title': 'Paper Lanterns' }, 9000);
+  await set({ content: 'nav', map: 'off' }); await wait(500);
+  await still(Object.assign({}, SONG_FIX, { map: false, phone: false, guided: false, turn: null, song: null }));
+  await reads({ map: false, 'big.title': 'Welcome! Alizero' }, 9000);
+});
+test('content: retired Trip and Welcome settings become Auto and use the welcome fallback', async () => {
   for (const content of ['trip', 'welcome']) {
     await still({}); await app({ saved: { content, welcome_name: 'Nina' }, restart: true });
     await reads(DRIVE, 9000); const s = await settings();
     if (s.content !== 'auto' || s.welcome_name !== 'Nina') throw new Error('incorrect migration from ' + content);
     await still({ phone: false, map: false, guided: false, turn: null, song: null });
-    await reads(NATIVE, 9000);
+    await reads(Object.assign({}, WELCOME, { 'big.title': 'Welcome! Nina' }), 9000);
   }
   await app({ saved: {}, restart: true }); await still({}); await reads(DRIVE, 9000);
 });
 test('content: a new toast replaces the old one, then the ordinary hint returns', async () => {
-  await still({ phone: false, map: false, guided: false, turn: null }); await app({ restart: true });
+  await app({ restart: true }); await set({ content: 'auto' }); await wait(500); await still({ phone: false, map: false, guided: false, turn: null });
   const ordinary = { hint: 'Waiting for your phone', hintBaseline: 520 };
   await reads(ordinary, 9000);
   await set({ content: 'nav' }); await reads({ hint: 'Content: Navigation', hintBaseline: 120 });
@@ -218,17 +234,17 @@ test('content: a new toast replaces the old one, then the ordinary hint returns'
   await reads(ordinary, 4000);
 });
 test('content: the BC button without a centre screen or wheel gate', async () => {
-  await set({ content: 'auto' }); await still({}); await app({ noScreens: true, restart: true }); await reads(DRIVE, 9000);
+  await set({ content: 'auto' }); await wait(300); await still({}); await app({ noScreens: true, restart: true }); await reads(DRIVE, 9000);
   await bcRaw(false); await wait(300);                         // the first value is only the button's rest state
-  await bcClick(); await reads({ hint: 'Content: Navigation', hosted: true, map: true });
+  await bcClick(); await reads({ hint: 'Content: Navigation' }); await reads({ hosted: true, map: true }, 9000);
   await bcClick(); await reads(Object.assign({ hint: 'Content: Audio', hintBaseline: 120 }, LARGE_MUSIC));
   await reads(Object.assign({ hint: null }, LARGE_MUSIC));
   await bcRaw(true); await stays('no action while holding BC', (s) => !s.hint && !s.hosted && s['big.title'] === 'Paper Lanterns', 1800);
   await bcRaw(false); await wait(450); await reads(Object.assign({ hint: null }, LARGE_MUSIC));
   if ((await settings()).content !== 'audio') throw new Error('BC long press changed the saved mode');
-  await bcClick(); await reads({ hint: 'Content: Auto', hosted: true });
+  await bcClick(); await reads({ hint: 'Content: Auto' }); await reads({ hosted: true, map: true }, 9000);
   if ((await settings()).content !== 'auto') throw new Error('BC short press did not wrap to Auto');
-  await reads(DRIVE, 9000); await app({ noScreens: false, restart: true }); await reads(DRIVE, 9000);
+  await set({ content: 'nav' }); await reads(DRIVE, 9000); await app({ noScreens: false, restart: true }); await reads(DRIVE, 9000);
 });
 test('content: the steering-wheel roller, gate release and restart', async () => {
   const raw = (field, key, v) => car({ raw: [[I.wheel, field, { [key]: v }]] });
@@ -238,8 +254,8 @@ test('content: the steering-wheel roller, gate release and restart', async () =>
   const checkPage = async (want) => { const got = (await call('GET', '/state')).settings.values.content; if (got !== want) throw new Error('saved page: expected ' + want + ', got ' + got); };
   const ignoredStep = async () => { await step(1); await wait(350); await checkPage('auto'); };
 
-  await app({ wheelGate: true }); await reads({ wheelHeld: true });
-  await step(1); await reads({ hint: 'Content: Navigation', map: true }); await checkPage('nav');
+  await app({ wheelGate: true }); await set({ content: 'auto' }); await wait(500); await reads({ wheelHeld: true });
+  await step(1); await reads({ hint: 'Content: Navigation' }); await reads({ map: true }, 9000); await checkPage('nav');
   await press(1); await press(1); await press(0);
   await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
   await step(-1); await reads({ hint: 'Content: Navigation', hosted: true }); await checkPage('nav');
@@ -277,20 +293,19 @@ test('map: small at first, in full size later', async () => {
   do { s = await look(); if (s.map) { const k = s.window + ' with ' + s.made; if (seen.indexOf(k) < 0) seen.push(k); } await wait(50); } while (Date.now() < end && s.window !== WIDE);
   if (seen[0] !== SMALL + ' with 1088,480' || seen[seen.length - 1] !== WIDE + ' with 1632,656' || seen.indexOf(WIDE + ' with 1088,480') >= 0) throw new Error('windows and pictures: ' + seen.join(' | '));
 });
-test('map: native fallback rehosts a new picture without any song', async () => {
-  await still(NO_SOURCE); await reads(NATIVE, 9000);
-  await stays('native instruments, no empty projection', (s) => !fits(s, NATIVE).length, 2200); // more than two provider polls
-  if (process.env.BENCH_CHROME) { const frame = await call('GET', '/scene'); eyes.checkNativePixels(process.env.BENCH_CHROME, frame.scene, frame.now); }
+test('map: welcome fallback rehosts a new picture without any song', async () => {
+  await still(NO_SOURCE); await reads(WELCOME, 9000);
+  await stays('welcome page, no empty projection', (s) => !fits(s, WELCOME).length, 2200); // more than two provider polls
   const picture = { map: true, phone: false, guided: false, turn: null, song: null };
   // Only the provider changes: even without a phone signal or a settings change it must be noticed.
   await cr({ map: { sizes: 'one' } }); await still(picture);
   const projected = Object.assign({ map: true, hosted: true, shown: true, 'big.title': null, 'foot.title': null, holes: HOLE }, CLOSED);
   await reads(Object.assign({ made: '1088,480', window: SMALL }, projected), 12000);
   await cr({ map: TOOL }); await reads(Object.assign({ made: '1632,656', window: WIDE }, projected), 12000);
-  await still(NO_SOURCE); await reads(NATIVE, 9000); // the wide host must not stretch the native opening on its way out
-  await set({ content: 'audio' }); // audio preference without media must not pin the native background over a new map
-  await still({ map: false, phone: true, song: null });
-  await reads({ veilBlend: 'none', reveal: 1, nativeRect: OPEN, holes: HOLE, arrow: '<turnR>', road: 'Harbor Ave' }, 9000);
+  await still(NO_SOURCE); await reads(WELCOME, 9000); // the wide host must not stretch the welcome page on its way out
+  await set({ content: 'audio' }); // audio preference without media falls back to auto and shows the new map
+  await still({ map: true, phone: true, song: null });
+  await reads(Object.assign({ window: WIDE, holes: HOLE, road: 'Harbor Ave', 'big.title': null }, projected), 9000);
   await still({ map: true, phone: true, song: null }); await reads(Object.assign({ window: WIDE, road: 'Harbor Ave' }, projected), 12000);
 });
 test('map: soft on every side, in both sizes', async () => {
@@ -626,17 +641,17 @@ test('summary: with the fuel, over the music, in kilometers', async () => {
 test('summary: getting out ends it', async () => {
   await still({ kmh: 240 }); await wait(6000); await over(); await reads({ sum: / mi, / }, 7000); await car({ go: { condition: 3 } }); await reads({ sum: null }, 1500); await reads(NOTHING, 6000); await still({}); await reads(DRIVE, 9000);
 });
-test('summary: native fallback closes for the goodbye and the trip, then returns', async () => {
-  await still(Object.assign({ kmh: 240 }, NO_SOURCE)); await reads(NATIVE, 9000);
+test('summary: the welcome page closes for the goodbye and the trip, then returns', async () => {
+  await still(Object.assign({ kmh: 240 }, NO_SOURCE)); await reads(WELCOME, 9000);
   await wait(12500); // accrue a reportable trip; the theme must have been visible for a full goodbye
   await over();
   const frames = await film((s) => !!s.sum && s.on.sum, 9000);
   sight(frames, OUT_MS);
   for (const [, s] of frames) {
-    if ((lit(s) || s.sum) && (fits(s, CLOSED).length || s.holes.includes(OPEN))) throw new Error('native background leaked into goodbye or trip: ' + show(s));
+    if ((lit(s) || s.sum) && fits(s, CLOSED).length) throw new Error('welcome page leaked into goodbye or trip: ' + show(s));
   }
   await stays('closed behind the trip summary', (s) => !!s.sum && !fits(s, CLOSED).length, 3000);
-  await reads(Object.assign({ ready: 'OFF' }, NATIVE), 10000);
+  await reads(Object.assign({ ready: 'OFF' }, WELCOME), 10000);
   await still({}); await reads(DRIVE, 9000);
 });
 
@@ -730,11 +745,11 @@ const coldEntrance = async (scene, saved) => { // no previous drive's goodbye su
   await reads({ theme: false, 'page.Theme': /the car is off/ }, 9000);
   await still(Object.assign({ gear: 'P' }, scene, SEATED));
 };
-test('bench button: replay the personalized welcome, then show native instruments', async () => {
+test('bench button: replay the personalized welcome, then keep the welcome page', async () => {
   const post = (url, body) => call('POST', url, body);
   try {
     await replayWelcome(post, await settings());
-    await until('opening light on first click', lit, 9000); await reads(WELCOME, 7000); await reads(NATIVE, 2500);
+    await until('opening light on first click', lit, 9000); const first = { theme: true, 'on.brand': true, map: false, 'big.title': /^Welcome! /, 'big.sub': 'Enjoy the Great Journey' }; await reads(first, 7000); await reads(first, 2500);
     await app({ saved: { welcome_name: 'Nina', content: 'audio', modes: 'sport', autostart: 'off' }, restart: true });
     await reads({ 'page.Theme': 'stopped' }, 9000);
     for (let i = 0; i < 2; i++) {
@@ -742,29 +757,22 @@ test('bench button: replay the personalized welcome, then show native instrument
       await until('opening light on replay ' + i, lit, 9000);
       const end = Object.assign({}, WELCOME, { 'big.title': 'Welcome! Nina', speed: '0' });
       await reads(end, 7000); await stays('the personalized greeting hold', (s) => !fits(s, end).length, 950);
-      await reads(Object.assign({ speed: '0' }, NATIVE), 1500);
+      await reads(Object.assign({ speed: '0' }, end), 1500);
       const v = await settings();
       if (v.content !== 'audio' || v.modes !== 'sport' || v.autostart !== 'off') throw new Error('preview changed saved preferences');
     }
   } finally { await still({}); await app({ saved: {}, restart: true }); await reads(DRIVE, 9000); }
 });
-test('content: opening light to welcome for 1.5 seconds, then native instruments', async () => {
+test('content: opening light to welcome, which then stays on screen', async () => {
   await coldEntrance(NO_SOURCE);
   await until('opening light', lit, 9000);
-  const frames = await film((s) => !fits(s, NATIVE).length, 9000);
-  const brand = first(frames, 'personalized backdrop', (s) => s.on.brand);
-  const open = first(frames, 'native reveal starting', (s) => s.reveal > 0);
-  if (open - brand < 1400 || open - brand > 2050) throw new Error('native reveal started ' + (open - brand) + ' ms after the greeting began');
-  if (frames[frames.length - 1][0] - brand > 2500) throw new Error('native rectangle never fully opened on time');
+  const frames = await film((s) => s.on.brand && /^Welcome!/.test(s['big.title'] || ''), 9000);
   const greeting = frames.filter(([, s]) => !fits(s, WELCOME).length);
-  if (!greeting.length) throw new Error('missing personalized greeting before the native instruments');
+  if (!greeting.length) throw new Error('missing personalized greeting after the opening light');
   const end = greeting[0][1];
   if (end.lamp.values.u_glow[1] !== 0 || end.lamp.values.u_cell[2] !== 0 || end.lamp.values.u_glow[2] <= 0 || end.lamp.values.u_beam[0]) throw new Error('the greeting still draws MERIDIAN or lost the floor glow');
   if (end.titleStyle.spacing < 8 || end.titleStyle.baseline !== 322 || end.subStyle.baseline !== 375 || end.titleStyle.lost > 1 || Math.abs(end.titleStyle.center - 960) > 1 || Math.abs(end.subStyle.center - 960) > 1) throw new Error('welcome typography: ' + JSON.stringify([end.titleStyle, end.subStyle]));
-  for (const [t, s] of frames) {
-    if (t >= greeting[0][0] && t < brand + 1400 && (fits(s, WELCOME).length || s.speed !== '0' || !sameLight(s, end))) throw new Error('greeting interrupted before the native handoff: ' + show(s));
-  }
-  await stays('native instruments, no repeated greeting', (s) => !fits(s, NATIVE).length, 1500);
+  await stays('welcome stays, no native handoff', (s) => s.on.brand && /^Welcome!/.test(s['big.title'] || ''), 3500);
   await still({}); await reads(DRIVE, 9000);
 });
 test('content: welcome pauses once and hands off to the latest audio choice', async () => {
@@ -917,7 +925,7 @@ test('nonsense from the car, in every signal', async () => {
   const server = fork(path.join(__dirname, 'server.js'), [], { env: Object.assign({}, process.env, { PORT: String(PORT) }), stdio: ['ignore', 'pipe', 'inherit', 'ipc'] }); let done = 0, bad = 0;
   server.stdout.on('data', () => {}); const over = (c) => { server.kill('SIGTERM'); setTimeout(() => process.exit(c), 1500); }; process.on('SIGINT', () => over(1));
   for (let i = 0; ; i++) { try { const s = await call('GET', '/scene'); if (s.app === 'running') break; } catch (e) { /* not up yet */ } if (i > 150) { console.log('the bench does not start'); return over(1); } await wait(200); }
-  let failed = false; const base = {}; spec.settings.forEach((s) => { base[s.key] = s.default; });
+  let failed = false; const base = {}; spec.settings.forEach((s) => { base[s.key] = s.default; }); base.content = 'nav';      // the map-centred suite; Auto's priority has its own tests below
   const part = (process.env.BENCH_PART || '1/1').split('/').map(Number);
   for (const t of tests.filter((x) => !want.length || want.some((w) => x.name.toLowerCase().indexOf(w.toLowerCase()) >= 0)).filter((x, i) => i % part[1] === part[0] - 1)) {
     const from = Date.now(); let why = '';

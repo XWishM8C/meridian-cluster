@@ -50,23 +50,6 @@
   theme.bmw = theme.hood = function () {};                      // compared without what is not ours
   const shadeOnly = theme.shade;
 
-  // Stand-in for the KOMBI surface, on the canvas UNDER the app. No native map or vehicle
-  // pixels are available to the bench (or copied into Meridian's on-car scene).
-  const nativeSample = document.createElement('canvas'); nativeSample.width = 1088; nativeSample.height = 480;
-  {
-    const c = nativeSample.getContext('2d');
-    c.fillStyle = '#182129'; c.fillRect(0, 0, 1088, 480);
-    c.lineWidth = 3; c.strokeStyle = '#35414c';
-    const road = (points) => { c.beginPath(); points.forEach(([x, y], i) => { if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); };
-    road([[0, 96], [172, 96], [337, 211], [408, 211], [680, 58], [900, 58], [1088, 0]]);
-    road([[160, 480], [337, 211], [201, 0]]); road([[0, 352], [450, 352], [786, 160], [1088, 160]]);
-    road([[680, 480], [755, 294], [1088, 294]]); c.strokeStyle = '#667786';
-    road([[360, 480], [544, 248], [544, 170], [700, 0]]);
-    c.save(); c.translate(544, 234); c.beginPath(); c.moveTo(0, -22); c.lineTo(15, 17); c.lineTo(0, 11); c.lineTo(-15, 17); c.closePath();
-    c.fillStyle = '#c9d6df'; c.fill(); c.restore();
-    c.font = '22px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#c4cbd0'; c.fillText('原车仪表区域 · Bench 示意', 544, 402);
-  }
-
   /* ---------- drawing ---------- */
   let last = 0, mapOn = false;
   B.frame = function (dt) {
@@ -84,10 +67,6 @@
     const n = B.view === 'proto' ? 0 : panel.draw(B.scene, B.clock(), shown && B.showMap && mapOn);
     if (B.extras) {
       if (!n && B.view === 'app') { under.fillStyle = '#6b7480'; under.font = '34px "Helvetica Neue", Arial'; under.textAlign = 'center'; under.fillText('BMW’s own gauges', 960, 380); }
-      if (n) for (const layer of B.scene.items.values()) {
-        if (!layer.visible || layer.blend !== 'none' || !layer.uniforms || !layer.uniforms.u_native) continue;
-        const r = layer.uniforms.u_native.v; under.drawImage(nativeSample, r[0] - 416, r[1] - 88, r[2], r[3], r[0], r[1], r[2], r[3]); break;
-      }
       looks.k.msg = t.message ? Math.min(1, looks.k.msg + dt / 0.35) : Math.max(0, looks.k.msg - dt / 0.35);
       looks.bmw(B.view === 'proto' ? top : under, m); looks.hood(top);
     }
@@ -149,7 +128,7 @@
       B.hold = false; B.replay = false; B.clock = () => Date.now(); B.set('app');
       const settings = B.settings || (await (await fetch('/state')).json()).settings;
       await window.replayWelcome(post, settings && settings.values || {});
-      replayStatus.textContent = '欢迎语停留 1.5 秒后透出原车区域（Bench 示意）。点 Drive 可切回驾驶场景。';
+      replayStatus.textContent = '欢迎语停留 1.5 秒后进入内容；没有内容时持续显示欢迎页。点 Drive 可切回驾驶场景。';
     } catch (e) {
       replayStatus.textContent = '未能播放，请重试。'; line('error', 'Welcome preview: ' + e.message);
     } finally { replay.disabled = false; }
