@@ -96,7 +96,7 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 1. **Stop the theme you have now.** Open its app, stop it, and turn off its start with the car. Meridian stays off the screen as long as another theme is on it.
 2. **In the car's settings, set Instrument cluster > Central display area to Map view.**
 3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `qq542697044/meridian-cluster`, pick **Releases**.
-4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The Store brings Maps on cluster and the cluster renderer along if they are missing.
+4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). To try the experimental animation, also install **Meridian G22 Beta**; it is a separate app and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
 6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; after installing, check the four units, the clock and the fuel tank (the G22 default is 59 l).
 
@@ -200,25 +200,36 @@ GitHub runs the static checks and unit tests on every push and pull request, wit
 
 ## Making a release
 
-The Store reads the release named [catalog](https://github.com/qq542697044/meridian-cluster/releases/tag/catalog). It holds the app's package, its icon, and `catalog.json`, which names the newest version.
+The Store reads the release named [catalog](https://github.com/qq542697044/meridian-cluster/releases/tag/catalog). It holds the apps' packages, their icons, and one `catalog.json` that names the newest version of each component.
 
-1. Raise `version` in [app.json](apps/meridian_cluster/app.json). The Store offers an update only when it goes up.
-2. Change [docs/RELEASE.md](docs/RELEASE.md) if it no longer fits. It is the text on the release's page.
+Every folder under `apps/` with an `app.json` is a component. `tools/release.js` builds all of them by default, and `catalog.json` lists each under its own app id. A publish can replace just one component: the other entries and their packages stay in the catalog.
+
+1. Raise `version` in the relevant app's `app.json` ([official](apps/meridian_cluster/app.json), [beta](apps/meridian_cluster_beta/app.json)). The Store offers an update only when it goes up.
+2. Change [docs/RELEASE.md](docs/RELEASE.md) for the shared page, or `docs/RELEASE-<id>.md` for a single component such as [docs/RELEASE-meridian_cluster_beta.md](docs/RELEASE-meridian_cluster_beta.md) if it no longer fits.
 3. Push to `main`; the fast CI runs for the commit.
 4. If full bench coverage is wanted, open **Actions > Bench** and press **Run workflow** for that commit. The Bench run is separate from the release gate, so schedule it before the release if you need it.
-5. On GitHub, open **Actions > Release** and press **Run workflow**. This does the same:
+5. On GitHub, open **Actions > Release** and press **Run workflow**. Leave the optional component id empty to publish every app, or enter one id to publish only that component. This does the same:
 
 ```bash
 gh workflow run Release -R qq542697044/meridian-cluster
+# only the beta
+gh workflow run Release -R qq542697044/meridian-cluster -f id=meridian_cluster_beta
 ```
 
 It waits for the fast CI run of this commit and uploads only if that run passed. The full bench is not part of this gate. The Store in the car then shows the update.
 
-A published version never changes, because a car may have it already. If the app differs from what is published under its number, the run stops and asks for a higher one. To see what a run would do, without uploading anything:
+A published version never changes, because a car may have it already. If a component differs from what is published under its number, the run stops and asks for a higher one. Publishing only one component keeps the other catalog entries and leaves their packages in place. To see what a run would do, without uploading anything:
 
 ```bash
 node tools/publish.js --dry-run
+node tools/publish.js --dry-run --id meridian_cluster_beta
 ```
+
+## Beta app
+
+`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.6 and adds the Night road opening animation. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
+
+Its package is built and published like the official app. The component id is `meridian_cluster_beta`; see [docs/RELEASE-meridian_cluster_beta.md](docs/RELEASE-meridian_cluster_beta.md) for its release text.
 
 ## What is where
 

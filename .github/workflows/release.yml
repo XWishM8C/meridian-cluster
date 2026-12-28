@@ -1,9 +1,14 @@
 name: Release
 # Started by hand: waits for the fast CI of this commit, then puts the app on the release "catalog", which the Store in the car reads.
 # The full bench is a separate Bench workflow, not part of this gate: run it first when full coverage is wanted.
-# tools/publish.js does the uploads and their order. Raise "version" in apps/meridian_cluster/app.json first.
+# tools/publish.js does the uploads and their order. Raise "version" in the selected app's app.json first. The optional id input publishes only that component.
 on:
   workflow_dispatch:
+    inputs:
+      id:
+        description: 'Component id to publish (blank = all apps; e.g. meridian_cluster_beta)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -41,3 +46,4 @@ jobs:
       - run: node tools/publish.js
         env:
           GH_TOKEN: ${{ github.token }}
+          COMPONENT_ID: ${{ inputs.id }}
