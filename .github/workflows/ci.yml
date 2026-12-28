@@ -1,10 +1,9 @@
 name: CI
-# Every check, on each push. The release workflow runs the same ones before it publishes.
+# Every check, on each push to main and on each pull request. Release waits for the run of this commit.
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_call:
 
 permissions:
   contents: read
@@ -29,6 +28,8 @@ jobs:
       - run: node tools/check-kit-fonts.js
       - run: node tools/test-i18n.js
       - run: node tools/test-input.js
+      - run: node tools/test-welcome-name.js
+      - run: node tools/test-wordmark.js
       - run: node tools/test-release.js
       - run: node tools/test-install.js
       - run: node bench/test.js

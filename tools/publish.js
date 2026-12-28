@@ -4,7 +4,7 @@
  *
  *   node tools/publish.js [--dry-run] [--repo OWNER/NAME] [--work FOLDER] [--allow-dirty]
  *
- * The Release workflow runs it after the tests. The package goes up first and catalog.json after it, so the catalog never
+ * The Release workflow runs it after the CI of this commit has passed. The package goes up first and catalog.json after it, so the catalog never
  * names a package that is not there yet. Older packages stay on the release.
  *
  * A published version never changes, because a car may have it already. When this build differs from what is published

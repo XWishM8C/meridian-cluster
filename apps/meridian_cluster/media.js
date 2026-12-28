@@ -26,7 +26,7 @@ const TUNED = /^\W*((FM|AM)\s*\d{2,4}([.,]\d{1,2})?|\d{2,4}([.,]\d{1,2})?\s*(MHz
 const EARLY = 700, ENGINE = /MediaEngine/i, patience = (s) => (s.radio ? 700 : 1600);
 
 /* what plays: { title, artist, album, radio, key, phone } or null. phone: the phone's player is the source */
-function songOf(menu, player, phone) {
+function songOf(menu, player, phone, phoneConnected) {
   const M = ['firstLineText', 'secondLineText', 'thirdLineText'].map((k) => clean(get(menu, k)));
   const type = (k) => { const t = get(player, k), n = num(t); return n !== null ? ['', 'ARTIST', 'ALBUM', 'TITLE'][n] || '' : String(t || '').toUpperCase(); };
   const L = [{ s: clean(get(player, 'firstLineText')), t: type('firstLineType') }, { s: clean(get(player, 'secondLineText')), t: type('secondLineType') }];
@@ -42,7 +42,7 @@ function songOf(menu, player, phone) {
   let title = line('TITLE'), artist = line('ARTIST'); const album = line('ALBUM');
   if (!title && !artist && !album && ui !== 'UNDEFINED') { title = L[0].s; artist = L[1].s; }
   if (!title && !artist) {                                   // the head unit names nothing: the phone's player may
-    if (!P.title || (ui === 'UNDEFINED' && P.playing !== true)) return null;
+    if (phoneConnected === false || !P.title || (ui === 'UNDEFINED' && P.playing !== true)) return null;
     return { title: P.title, artist: P.artist || '', album: P.album || '', radio: false, key: P.title + '|' + (P.artist || ''), phone: true };
   }
   if (!title) {
@@ -123,11 +123,12 @@ class Media {
   stop() { this.stopped = true; this.subs.forEach((s) => { try { if (s.res && s.res.shutdown) s.res.shutdown(); } catch (e) { /* gone */ } }); this.subs = []; }
   once(k, s) { this.told = this.told || {}; if (this.told[k]) return; this.told[k] = true; this.log.info('media: ' + s); }
 
-  /* about ten times a second */
-  tick() {
+  /* about ten times a second. Only an explicit disconnect invalidates phone-only metadata:
+   * the head unit can still be playing local music, and some cars don't report a phone connection. */
+  tick(phoneConnected) {
     const now = mono();
     this.subs.forEach((s) => { if (!s.res) return; const on = !!s.res.available; if (on !== s.was) { s.was = on; if (!on) s.clear(); } });
-    const s = songOf(this.menu, this.player, this.phone);
+    const s = songOf(this.menu, this.player, this.phone, phoneConnected);
     if ((s && s.key) !== (this.want && this.want.key)) {
       if (this.want && now - this.wantAt > 300) this.past = { wall: this.wantWall, radio: this.want.radio, cover: this.found !== undefined };      // shorter: a name still being put together
       this.want = s; this.wantAt = now; this.wantWall = Date.now(); this.found = undefined; this.early = false; this.lookedAt = -1e9;

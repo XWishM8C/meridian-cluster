@@ -23,8 +23,8 @@ function ok(is, what, but) { if (!is) throw new Error('FAIL ' + what + (but === 
 /* only these paths of a repository, in one version */
 function fetch(name, [url, commit], paths) {
   const at = path.join(TMP, name); fs.mkdirSync(at);
-  [['init', '-q'], ['remote', 'add', 'origin', url], ['config', 'remote.origin.promisor', 'true'], ['config', 'remote.origin.partialclonefilter', 'blob:none'],
-    ['fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', commit], ['checkout', '-q', commit, '--'].concat(paths)].forEach((a) => {
+  [['init', '-q'], ['remote', 'add', 'origin', url],
+    ['fetch', '-q', '--depth', '1', 'origin', commit], ['checkout', '-q', commit, '--'].concat(paths)].forEach((a) => {
     const r = cp.spawnSync('git', a, { cwd: at, encoding: 'utf8' }); if (r.error || r.status !== 0) throw new Error(url + ' could not be fetched: ' + (r.error ? r.error.message : r.stderr));
   });
   return at;

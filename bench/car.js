@@ -106,7 +106,7 @@ class Car {
     put('dest', 2000, I.guide, 'finalDestinationInfo', { travelTime: route ? r(t.leftS) : 0xffffffff }, 'Main_Instance');
     if (this.o.picture) this.o.picture(!!t.map);
     // the song: the head unit's own two lines, and CarPlay's player with title, artist, cover, state and place
-    const s = t.song, id = s.title + '|' + s.artist;
+    const s = t.song || { title: '', artist: '', at: 0, len: 0 }, id = s.title + '|' + s.artist;
     if (this.sent.songId !== id) {
       this.sent.songId = id; this.songId++;
       if (this.o.coverDir && s.art !== undefined && !this.missing.cover) {
@@ -114,12 +114,12 @@ class Car {
         try { fs.writeFileSync(to, fs.readFileSync(from)); } catch (e) { /* made by the bake page */ }
       }
     }
-    put('hmi', 100, I.hmi, 'playerMetadata', s.radio ? { sink: 'FRONT', trackId: this.songId, uiType: 'THREE_ROWS_TEXT', firstLineText: s.title, firstLineType: 'TITLE', secondLineText: s.artist, secondLineType: 'ARTIST', threeRowText: '' }
+    put('hmi', 100, I.hmi, 'playerMetadata', !t.song ? { sink: 'FRONT', uiType: 'UNDEFINED' } : s.radio ? { sink: 'FRONT', trackId: this.songId, uiType: 'THREE_ROWS_TEXT', firstLineText: s.title, firstLineType: 'TITLE', secondLineText: s.artist, secondLineType: 'ARTIST', threeRowText: '' }
       : { sink: 'FRONT', trackId: this.songId, uiType: 'TWO_LINES', firstLineText: s.artist, firstLineType: 'ARTIST', secondLineText: 'An album', secondLineType: 'ALBUM', threeRowText: '' }, 'HMI_CID');
     put('progress', 1000, I.hmi, 'trackProgress', { sink: 'FRONT', trackId: this.songId, elapsed: s.len ? r(s.at) : 0, total: s.len || 0, hasProgress: !!s.len }, 'HMI_CID');
     if (!s.radio) {
-      put('title', 100, I.player, 'currentItemMetadata', [{ key: 'TITLE', value: { stringValue: s.title } }, { key: 'ARTIST', value: { stringValue: s.artist } }, { key: 'ALBUM', value: { stringValue: 'An album' } }], 'CarPlayMedia');
-      put('state', 100, I.player, 'playerState', t.playing ? 'PLAYER_STATE_PLAY' : 'PLAYER_STATE_PAUSE', 'CarPlayMedia');
+      put('title', 100, I.player, 'currentItemMetadata', !t.song ? [] : [{ key: 'TITLE', value: { stringValue: s.title } }, { key: 'ARTIST', value: { stringValue: s.artist } }, { key: 'ALBUM', value: { stringValue: 'An album' } }], 'CarPlayMedia');
+      put('state', 100, I.player, 'playerState', t.song && t.playing ? 'PLAYER_STATE_PLAY' : 'PLAYER_STATE_PAUSE', 'CarPlayMedia');
       put('time', 1000, I.player, 'currentItemTime', { elapsed: r(s.at * 1000), total: s.len * 1000 }, 'CarPlayMedia');
     }
     // calls

@@ -9,6 +9,7 @@ const { turnOf } = require('./turns');
 const { mono, clamp } = require('./motion');
 const { VEHICLE } = require('./vehicle');
 const { tr } = require('./words');
+const { nameOf } = require('./welcome-name');
 
 const MILE = 1.609344;
 const UNITS = ['unit_speed', 'unit_distance', 'unit_temp', 'unit_fuel'];      // the settings, each 'us' or 'metric'
@@ -61,7 +62,7 @@ class Model {
     this.o = o; this.num = null; this.calm = {}; this.blocks = null; this.count = null; this.openTill = 0;
     this.began = mono(); this.phone = null; this.phoneAt = 0; this.turn = null; this.goalAt = null; this.goalOf = null;
     this.low = null; this.told = {}; this.notice = { what: '', till: 0 }; this.offOf = null; this.sumAt = 0; this.sumKm = 0; this.warm = { from: null, tau: null, min: null, at: 0 };
-    this.page = 'auto';                                         // cluster content: auto, nav, audio or trip (main reads the setting)
+    this.page = 'auto';                                         // persisted preference; V.body is the page actually on screen
   }
 
   /* the driver's unit for speed, distance, temp or fuel: true mph, miles, °F, mpg; false km/h, km, °C, l/100 km */
@@ -152,7 +153,7 @@ class Model {
     V.message = on('messages') && F.messages.on(since); V.stands = F.standing();
 
     // the phone's map
-    const map = this.o.map(), mode = this.o.set('map'), wanted = mode !== 'off', route = mode !== 'nav' || !!(this.o.nav.routing && this.o.nav.routing()), showMap = wanted && route;
+    const map = this.o.map(), mode = this.o.set('map'), routing = !!(this.o.nav.routing && this.o.nav.routing()), showMap = mode !== 'off' && (mode !== 'nav' || routing);
     V.window = showMap; V.map = showMap && map.showing; V.size = V.map ? map.size : null;
     if (this.phone !== this.o.nav.phone()) { this.phone = this.o.nav.phone(); this.phoneAt = now; }
 
@@ -171,17 +172,20 @@ class Model {
     // what to say while the map is not there
     V.hint = !showMap || rest || V.sum || V.map || !map.there ? '' : this.phone !== true ? (now - this.began < 60000 ? tr('Waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中') : '') : mode !== 'nav' && now - this.phoneAt > 20000 && !map.bmw && !V.turn ? tr('Start a route on your phone', '请在手机上开始导航', 'スマートフォンでナビを開始してください') : '';
 
-    /* The manually chosen content page. It only picks the card the driver wants to see first: warning cards, BMW's
-     * messages and calls still come first. A page whose content is not there falls back to Auto. */
-    const page = this.page || 'auto', callBusy = !!V.call || !!V.message || !!V.notice;
-    if (page === 'nav' && V.turn) {
-      if (!(V.call && V.call.ring)) V.card = false;
-    } else if (page === 'audio' && (V.song || V.call)) {
-      V.turn = null; V.hint = ''; V.card = !!V.map && !V.message && !V.notice;
-    } else if (page === 'trip' && !V.sum && !callBusy) {
-      const t = this.tripNow(us, far);
-      if (t) { V.sum = t; V.window = false; V.map = false; V.card = false; V.turn = null; V.hint = ''; V.song = null; V.call = null; }
+    /* Audio releases the map window only while there is media. Auto and Navigation keep asking
+     * for the configured map even when it isn't hosted yet. Settlement and the greeting are automatic. */
+    if (this.page === 'audio' && (V.song || V.call)) {
+      V.window = false; V.map = false; V.size = null; V.card = false; V.hint = '';
     }
+    V.body = V.sum ? 'trip' : V.map ? 'nav' : V.song || V.call ? 'audio' : 'native';
+    if (V.body === 'native') {
+      V.window = showMap && map.offering; // release an empty projection; keep reading provider status for the next picture
+      V.hint = '';
+    }
+    // The opening animation needs the signature even when the map or music is already ready.
+    const rawName = this.o.set('welcome_name');
+    if (!this.welcomeName || rawName !== this.rawName) { this.rawName = rawName; this.welcomeName = nameOf(rawName); }
+    V.welcomeName = this.welcomeName;
     return V;
   }
 
@@ -208,18 +212,15 @@ class Model {
     if (W.min === null || (min !== W.min && now - W.at > 15000 && (min < W.min || min > W.min + 1))) { W.min = min; W.at = now; } return W.min > 99 ? null : W.min;
   }
 
-  /* the current drive in the three numbers of the goodbye summary, for the Trip content page. Nothing until the car has
-   * moved a little, so the page falls back to Auto at a standstill. */
-  tripNow(us, far) {
-    const F = this.o.feed, t = F.trip; if (!(t.km >= 0) || !(t.ms >= 0)) return null;
-    const m = Math.max(1, Math.floor(t.ms / 60000)), use = F.used(), mpg = use && us.fuel ? Math.min(235.215 / use.l, 199) : 0;
-    return { far: far(t.km), time: m < 60 ? String(m) : Math.floor(m / 60) + ':' + two(m % 60), hours: m >= 60, use: !use ? '' : us.fuel ? (use.sure ? mpg.toFixed(1) : String(Math.round(mpg))) : burn(use.l, false) };
-  }
-
   /* just switched off after a drive: how far, how long and what it took, for ten seconds, at once when the light has said goodbye before. Not again before the car has moved */
   sum(now, us, far) {
     const F = this.o.feed, t = F.trip; if (t.km < this.sumKm) this.sumKm = 0;
-    if (F.off !== this.offOf) { const ago = F.off ? now - F.off.at : 0; this.offOf = F.off; this.sumAt = F.off && t.km - this.sumKm > 0.2 && ago < 6000 ? (ago < 1000 ? now : now - SHOW.sum[0]) : 0; if (F.off) this.sumKm = t.km; }
+    if (F.off !== this.offOf) {
+      const ago = F.off ? now - F.off.at : 0; this.offOf = F.off;
+      // Sitting down in an already parked car is another "off" event, not the end of yesterday's drive.
+      this.sumAt = F.off && F.off.fromDrive && t.km - this.sumKm > 0.2 && ago < 6000 ? (ago < 1000 ? now : now - SHOW.sum[0]) : 0;
+      if (F.off) this.sumKm = t.km;
+    }
     if (!this.sumAt || now - this.sumAt < SHOW.sum[0] || now - this.sumAt > SHOW.sum[1] || !F.resting()) return null;
     const m = Math.max(1, Math.floor(t.ms / 60000)), use = F.used(), mpg = use && us.fuel ? Math.min(235.215 / use.l, 199) : 0;
     return { far: far(t.km), time: m < 60 ? String(m) : Math.floor(m / 60) + ':' + two(m % 60), hours: m >= 60, use: !use ? '' : us.fuel ? (use.sure ? mpg.toFixed(1) : String(Math.round(mpg))) : burn(use.l, false) };

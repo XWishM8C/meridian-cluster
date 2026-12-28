@@ -1,5 +1,5 @@
 name: Release
-# Started by hand: runs every check, then puts the app on the release "catalog", which the Store in the car reads.
+# Started by hand: waits for the CI of this commit, then puts the app on the release "catalog", which the Store in the car reads.
 # tools/publish.js does the uploads and their order. Raise "version" in apps/meridian_cluster/app.json first.
 on:
   workflow_dispatch:
@@ -10,11 +10,24 @@ permissions:
 concurrency: release
 
 jobs:
-  test:
-    uses: ./.github/workflows/ci.yml
+  ci:
+    name: wait for CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node tools/wait-ci.js
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   publish:
-    needs: test
+    needs: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
