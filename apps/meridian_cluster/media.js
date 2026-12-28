@@ -135,9 +135,14 @@ class Media {
     } else if (s) this.want = s;
     const age = now - this.wantAt, shown = this.song && this.want && this.song.key === this.want.key;
     if (!this.want) { if (this.song && age > 700) this.song = null; return; }                    // a gap between two songs is not the end of the music
-    // title, artist and cover change together: a new song waits a moment for them, but not for long
-    if ((this.found === undefined ? age < 15000 : this.early && age < 5000) && age > 250 && now - this.lookedAt > (age < 3000 ? 250 : 1000)) this.look();
-    if (!shown && age > 300 && (this.found !== undefined || age > patience(this.want)) && !this.busy) {
+    // title, artist and cover change together: a new song waits a moment for them, but not for long.
+    // A cover closer to this song than to the last one is held back by take() until age >= patience - 300;
+    // look again in that window, or the 250 ms throttle can skip it and tick() emits the title without the cover.
+    const waiting = this.found === undefined && age > patience(this.want) - 300 && age < patience(this.want);
+    if ((this.found === undefined ? age < 15000 : this.early && age < 5000) && age > 250 && (waiting || now - this.lookedAt > (age < 3000 ? 250 : 1000))) this.look();
+    // If the waiting look is still running at the deadline, wait for its answer instead of emitting the title bare.
+    const ready = this.found !== undefined || (age > patience(this.want) && !this.looking);
+    if (!shown && age > 300 && ready && !this.busy) {
       const first = this.song === null && this.count === 0 && !this.begun; this.begun = true;
       this.song = { key: this.want.key, title: this.want.title, artist: this.want.artist, radio: this.want.radio };
       if (!first) this.count++;
