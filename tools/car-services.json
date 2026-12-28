@@ -44,6 +44,14 @@
     "_seen": "G05 G30", "_instances": ["1"],
     "CentralLockingSystemAndPanelStatus": "s"
   },
+  "de.bmw.body.Light": {
+    "_seen": "G05 (BC button, idrive7-apps PR #365)", "_instances": ["1"],
+    "IndicatorSteeringColumn": "s", "IndicatorSteeringColumnComplete": "s"
+  },
+  "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+    "_seen": "G-series reference apps (idrive7-apps, amn_iptv, mgu_video_hub)", "_instances": ["1"],
+    "statusSpecialFunctionButton": "rs", "statusRotarySteps": "rs", "statusRotaryPress": "rs"
+  },
   "org.genivi.am.commandinterface.CommandControl": {
     "_seen": "G05 G30", "_instances": ["1"],
     "_broadcasts": ["volumeChanged"]

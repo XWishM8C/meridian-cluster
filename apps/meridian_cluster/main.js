@@ -22,7 +22,8 @@ const { Start } = require('./start');
 const { Theme } = require('./theme');
 const { mono } = require('./motion');
 const { tr, setLanguage } = require('./words');
-const { localizeSettings, kindWord, waitWord } = require('./page-words');
+const { localizeSettings, kindWord, waitWord, contentWord } = require('./page-words');
+const Input = require('./input');
 const kitSheet = require('./kit/sheet');
 
 const APP = 'meridian_cluster';
@@ -67,6 +68,31 @@ function engine(c) {
   picked();
   let theme = null, timer = null, why = 'stopped', turns = null, phone = null, fails = 0, last = { rpm: null, over: false };
 
+  /* The content page: the BC button on the stalk, and the steering wheel's menu button/roller when the kit's wheel gate
+   * is there. The page is a setting (auto, nav, audio, trip), so the background and the centre page agree and it is
+   * kept across starts. A page whose content is absent falls back to Auto in model.js. */
+  let input = null, attachedWheel = null, inSetContent = false, toastText = '', toastAt = -1e9, availLast;
+  const PAGES = ['auto', 'nav', 'audio', 'trip'];
+  const pageNow = () => { const p = set('content'); return PAGES.indexOf(p) >= 0 ? p : 'auto'; };
+  const pageVisible = () => !!(theme && theme.shown && theme.there > 0);
+  function announce(p) { toastText = tr('Content: ', '内容：', '表示内容：') + contentWord(p); toastAt = mono(); }
+  function setPage(p) {
+    if (PAGES.indexOf(p) < 0) p = 'auto';
+    if (set('content') !== p) { inSetContent = true; try { c.settings.set('content', p); } finally { inSetContent = false; } }
+    announce(p);
+  }
+  function stepPage(d) { setPage(PAGES[(PAGES.indexOf(pageNow()) + (d < 0 ? -1 : 1) + PAGES.length) % PAGES.length]); }
+  function onBC(kind) { if (!pageVisible()) return; if (kind === 'click') stepPage(1); else if (kind === 'long') setPage('auto'); }
+  let menuWas = false, pressWas = false;
+  function onWheel(ev) {
+    if (!input || !pageVisible() || !input.held || input.available() !== true) return;
+    if (ev.menu && !menuWas) setPage('auto');
+    menuWas = !!ev.menu;
+    if (ev.press && !pressWas) stepPage(1);
+    pressWas = !!ev.press;
+    if (ev.steps) stepPage(ev.steps < 0 ? -1 : 1);
+  }
+
   /* ---------- the car and the phone ---------- */
   const safe = (name, f) => { try { f(); } catch (e) { fails++; if (fails < 20) log.error(name + ': ' + (e && e.stack || e)); } };
   const cruise = { known: () => (set('_cruise') === undefined ? null : set('_cruise') === 'us'), learned: (us) => { if (cruise.known() !== us) c.settings.set('_cruise', us ? 'us' : 'metric'); } };
@@ -104,11 +130,21 @@ function engine(c) {
       if (feed.bye && feed.resting()) { feed.bye = false; if (!no && !feed.ajar() && !feed.messages.on()) theme.leave(now); }
       if (theme.leaving && !no && feed.isOff() && !feed.messages.on(theme.play.at)) { theme.tick(now); if (theme.leaving) return; } else if (theme.leaving) theme.stay();
       if (theme.shown && feed.fresh && feed.isOff() && (theme.cut || feed.ajar())) { theme.again(); feed.came = true; return; }
-      const first = !no && !theme.shown; theme.show(!no, feed.fresh && feed.standing() && !feed.ajar()); if (no) { if (theme.trouble) feed.fresh = false; return; }
+      const first = !no && !theme.shown; theme.show(!no, feed.fresh && feed.standing() && !feed.ajar());
+      if (input) {
+        const av = input.available();
+        if (av !== availLast) { availLast = av; log.info('wheel: gate ' + (av === true ? 'available' : av === false ? 'not available (needs mgu-renderd 2.1.20 and mgu-inputgate 1.3.0)' : 'not known yet')); }
+        /* hold the HMI's own menu/roller only while Meridian is actually on the cluster and the driver chose content pages */
+        input.hold(set('wheel') === 'content' && theme.shown && theme.there > 0 && !no);
+      }
+      if (no) { if (theme.trouble) feed.fresh = false; return; }
       feed.came = false;                                     // one try each time somebody gets in
       theme.speed(model.speed());
       const r = model.revs(); if (first || r.rpm !== last.rpm || r.over !== last.over) { last = r; theme.revs(r); }       // the revs stopped coming, or the oil got warmer
-      theme.apply(model.view(theme.greets ? theme.play.at || Infinity : undefined));      // what BMW said before the light began can wait until it is over
+      model.page = pageNow();
+      const V = model.view(theme.greets ? theme.play.at || Infinity : undefined);
+      if (mono() < toastAt) V.toast = toastText;
+      theme.apply(V);                                        // what BMW said before the light began can wait until it is over
       if (!theme.play && feed.door.used) feed.fresh = false;      // and one light. It does not count when no door has been open yet: nobody was there to see it
     });
     if (fails === was) fails = 0; else if (fails > 30) { log.error('theme: stopped after too many errors'); stop(); }
@@ -119,11 +155,13 @@ function engine(c) {
   function begin() {
     if (theme) return;
     fails = 0; why = '-'; theme = new Theme({ app: APP, socket: SOCKET, atlas, log }); media.again(); theme.connect();
+    if (input) { input.start(); if (attachedWheel) input.attachWheel(attachedWheel); }
     timer = setInterval(tick, TICK); log.info('theme: started');
   }
   function end() {
     if (!theme) return;
     clearInterval(timer); timer = null; const t = theme; theme = null; why = 'stopped';
+    if (input) input.stop();
     try { t.show(false); } catch (e) { /* the connection is gone */ }
     try { t.close(); } catch (e) { /* closed already */ }
     log.info('theme: stopped');
@@ -142,8 +180,9 @@ function engine(c) {
     draw().catch(() => {});
   }
   /* the language setting changed (in the sheet, the HMI screen, Settings history or Stop all's rollback): words, kit
-   * chrome and settings labels follow; the button text, the page and the cluster theme's next tick read it anew */
-  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } });
+   * chrome and settings labels follow; the button text, the page and the cluster theme's next tick read it anew. A content
+   * change from the settings sheet (or another writer) also shows the toast; changes made by the input already did. */
+  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } else if (k === 'content' && !inSetContent) announce(pageNow()); });
   if (c.onPanic) c.onPanic((on) => { held = !!on; if (on) end(); else if (wanted) begin(); label(); });
   function rows() {
     const m = map.now(), us = model.us('speed'), v = feed.speed(), k = us ? 1.609344 : 1, unit = us ? ' mph' : ' km/h', r = feed.report(), rpm = feed.rpm(), next = turns ? turns.view('route').show : null, mapMode = set('map'), routeOn = !!(turns && turns.routing());
@@ -185,10 +224,16 @@ function engine(c) {
   function attach(ctx) {
     if (screen) return;
     screen = ctx;
+    attachedWheel = ctx.wheel || null;
+    if (input && attachedWheel) input.attachWheel(attachedWheel);
     ctx.ui.onClick('BTN_TOGGLE', () => { if (wanted) stop(); else start(); });
     ctx.ui.onVisible((name, on) => { if (name === 'MAIN' && on) draw().catch(() => {}); });
     ctx.loop('MAIN', 1, draw); label();
   }
+  /* BC and steering-wheel input: in the background the wheel gate cannot be held (it needs the centre page's renderer
+   * connection); the BC button still works. attach(ctx) attaches ctx.wheel when the page is open. */
+  input = new Input({ signals: c.signals, log });
+  input.onBC(onBC).onWheel(onWheel);
   return { start, stop, attach };
 }
 

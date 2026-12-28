@@ -61,6 +61,7 @@ class Model {
     this.o = o; this.num = null; this.calm = {}; this.blocks = null; this.count = null; this.openTill = 0;
     this.began = mono(); this.phone = null; this.phoneAt = 0; this.turn = null; this.goalAt = null; this.goalOf = null;
     this.low = null; this.told = {}; this.notice = { what: '', till: 0 }; this.offOf = null; this.sumAt = 0; this.sumKm = 0; this.warm = { from: null, tau: null, min: null, at: 0 };
+    this.page = 'auto';                                         // cluster content: auto, nav, audio or trip (main reads the setting)
   }
 
   /* the driver's unit for speed, distance, temp or fuel: true mph, miles, °F, mpg; false km/h, km, °C, l/100 km */
@@ -169,6 +170,18 @@ class Model {
     V.turn = on('turns') && !V.sum ? this.next(this.o.nav.next(), now, wall, far) : null;
     // what to say while the map is not there
     V.hint = !showMap || rest || V.sum || V.map || !map.there ? '' : this.phone !== true ? (now - this.began < 60000 ? tr('Waiting for your phone', '等待手机连接', 'スマートフォンの接続を待機中') : '') : mode !== 'nav' && now - this.phoneAt > 20000 && !map.bmw && !V.turn ? tr('Start a route on your phone', '请在手机上开始导航', 'スマートフォンでナビを開始してください') : '';
+
+    /* The manually chosen content page. It only picks the card the driver wants to see first: warning cards, BMW's
+     * messages and calls still come first. A page whose content is not there falls back to Auto. */
+    const page = this.page || 'auto', callBusy = !!V.call || !!V.message || !!V.notice;
+    if (page === 'nav' && V.turn) {
+      if (!(V.call && V.call.ring)) V.card = false;
+    } else if (page === 'audio' && (V.song || V.call)) {
+      V.turn = null; V.hint = ''; V.card = !!V.map && !V.message && !V.notice;
+    } else if (page === 'trip' && !V.sum && !callBusy) {
+      const t = this.tripNow(us, far);
+      if (t) { V.sum = t; V.window = false; V.map = false; V.card = false; V.turn = null; V.hint = ''; V.song = null; V.call = null; }
+    }
     return V;
   }
 
@@ -193,6 +206,14 @@ class Model {
     if (oil !== f.seen) { f.seen = oil; f.turned = now; if (oil - f.oil >= 4 && now - f.at >= 120000) { const tau = (now - f.at) / Math.log((HOT - f.oil) / (HOT - oil)); W.tau = W.tau === null ? tau : mix(W.tau, tau, 0.4); } }      // measured when it steps to a new degree
     if (W.tau === null) return null; const left = W.tau * Math.log((HOT - oil) / (HOT - 80)) - (now - f.turned), min = Math.max(1, Math.round(left / 60000));
     if (W.min === null || (min !== W.min && now - W.at > 15000 && (min < W.min || min > W.min + 1))) { W.min = min; W.at = now; } return W.min > 99 ? null : W.min;
+  }
+
+  /* the current drive in the three numbers of the goodbye summary, for the Trip content page. Nothing until the car has
+   * moved a little, so the page falls back to Auto at a standstill. */
+  tripNow(us, far) {
+    const F = this.o.feed, t = F.trip; if (!(t.km >= 0) || !(t.ms >= 0)) return null;
+    const m = Math.max(1, Math.floor(t.ms / 60000)), use = F.used(), mpg = use && us.fuel ? Math.min(235.215 / use.l, 199) : 0;
+    return { far: far(t.km), time: m < 60 ? String(m) : Math.floor(m / 60) + ':' + two(m % 60), hours: m >= 60, use: !use ? '' : us.fuel ? (use.sure ? mpg.toFixed(1) : String(Math.round(mpg))) : burn(use.l, false) };
   }
 
   /* just switched off after a drive: how far, how long and what it took, for ten seconds, at once when the light has said goodbye before. Not again before the car has moved */

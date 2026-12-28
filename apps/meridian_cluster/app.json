@@ -2,7 +2,7 @@
   "id": "meridian_cluster",
   "title": "Meridian G22",
   "description": "A map-first gauge cluster theme calibrated for the BMW G22 420i (B48, 184 PS / 135 kW, 6,000 rpm redline, 59 L tank). The phone's map across the screen, speed and revs on two glass panels, oil and water temperature, the song and the next turn. Needs the cluster renderer and Maps on cluster.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "vendor": "custom",
   "license": "GPL-3.0-or-later",
   "loggingId": "OAMR",
@@ -49,6 +49,17 @@
     "de.bmw.body.DoorsWindowsRoofMirrors": {
       "_optional": "a sign for an open door, tailgate or hood",
       "CentralLockingSystemAndPanelStatus": "s"
+    },
+    "de.bmw.body.Light": {
+      "_optional": "BC button on the turn-signal stalk: switch the cluster content",
+      "IndicatorSteeringColumn": "s",
+      "IndicatorSteeringColumnComplete": "s"
+    },
+    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+      "_optional": "steering-wheel menu button and right roller: switch content or the car's own lists",
+      "statusSpecialFunctionButton": "rs",
+      "statusRotarySteps": "rs",
+      "statusRotaryPress": "rs"
     },
     "org.genivi.am.commandinterface.CommandControl": {
       "_optional": "the volume, while somebody turns it",
@@ -185,6 +196,48 @@
         [
           "en",
           "English"
+        ]
+      ]
+    },
+    {
+      "key": "content",
+      "label": "Cluster content",
+      "type": "choice",
+      "default": "auto",
+      "markDefault": true,
+      "options": [
+        [
+          "auto",
+          "Auto"
+        ],
+        [
+          "nav",
+          "Navigation"
+        ],
+        [
+          "audio",
+          "Audio"
+        ],
+        [
+          "trip",
+          "Trip"
+        ]
+      ]
+    },
+    {
+      "key": "wheel",
+      "label": "Steering-wheel roller",
+      "type": "choice",
+      "default": "content",
+      "markDefault": true,
+      "options": [
+        [
+          "content",
+          "Switch content"
+        ],
+        [
+          "native",
+          "BMW's own lists"
         ]
       ]
     },

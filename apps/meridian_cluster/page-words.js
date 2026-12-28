@@ -7,6 +7,15 @@
  * setting's KEY and option VALUE, never from the English text it may be replacing. */
 const { tr } = require('./words');
 
+/* the cluster's content modes (the "content" setting): contentWord() names one for the cluster's toast, so the
+ * mode words live here once and the setting's options are the same table. [English, 中文, 日本語] */
+const CONTENT = {
+  auto: ['Auto', '自动', '自動'],
+  nav: ['Navigation', '导航', 'ナビ'],
+  audio: ['Audio', '音频', 'オーディオ'],
+  trip: ['Trip', '行程', 'トリップ'],
+};
+
 /* settings: labels by setting key, option texts by option value, units by setting key. [English, 中文, 日本語] */
 const SETTINGS = {
   language: { label: ['Cluster language', '仪表盘语言', 'メーターの言語'], options: {
@@ -56,7 +65,15 @@ const SETTINGS = {
     off: ['Off', '关闭', 'オフ'],
   } },
   tank_l: { label: ['Fuel tank', '油箱容量', '燃料タンク容量'], unit: ['liters', '升', 'リットル'] },
+  content: { label: ['Cluster content', '仪表盘内容', 'メーターの表示内容'], options: CONTENT },
+  wheel: { label: ['Steering-wheel roller', '方向盘滚轮', 'ハンドルのローラー'], options: {
+    content: ['Switch content', '切换内容', '内容を切り替え'],
+    native: ['BMW\'s own lists', '原车列表', '車両のリスト'],
+  } },
 };
+
+/** A content mode's name in the language chosen now (for the cluster's toast: tr('Content: ', '内容：', '表示内容：') + contentWord(mode)). */
+function contentWord(value) { const w = CONTENT[value]; return w ? tr(w[0], w[1], w[2]) : String(value); }
 
 /** Put the language chosen now into a settings schema (in place): labels, option texts and units. */
 function localizeSettings(schema) {
@@ -118,4 +135,4 @@ function waitWord(text) {
   return s;
 }
 
-module.exports = { localizeSettings, kindWord, waitCanon, waitWord };
+module.exports = { localizeSettings, contentWord, kindWord, waitCanon, waitWord };

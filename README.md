@@ -26,6 +26,23 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **许可：** 分页字形来自 Noto Sans SC（SIL OFL 1.1），署名与许可文本见 [NOTICE](apps/meridian_cluster/NOTICE) 与 `kit/runtime/fonts/OFL-NotoSansSC.txt`。
 - **仍然不是“歌词源”：** 本版只解决文字显示。若手机播放器把歌词行写进 CarPlay 标题或别的文本字段，仪表会尽量显示；它不会自己联网取歌词，也没有歌词时间轴。
 
+## 内容切换、方向盘与 BC 键（0.2.3）
+
+0.2.3 增加 **Cluster content / 仪表盘内容** 和 **Steering-wheel roller / 方向盘滚轮** 两个设置，并开始使用原车 BC 键与方向盘右侧滚轮来切换内容。
+
+- **Content 页面：** `自动 / 导航 / 音频 / 行程`，默认自动，保存在设置里，重启后保留。
+  - **导航：** 显示右上角的转向卡与车道条（有路线时）；压掉自动弹出的大音频卡，地图和底部音频小条保留。
+  - **音频：** 有歌曲或来电时让音频卡保持打开（有地图时是大卡；无地图时是原有的大音乐页），并压掉转向卡与车道条。
+  - **行程：** 用现有的熄火总结画面显示本程“距离、驾驶时间、平均油耗”三项；暂时隐藏地图、音乐和转向卡。没有数据或正有来电/BMW 消息/警告时回落到自动或让安全/通信内容优先。
+  - 内容不存在时（例如无路线却选了导航）回落到自动，不强行开关 `Phone map` 设置。
+- **BC 键：** 短按（≤1.2 s）切到下一个内容页，长按（≥1.5 s）回到自动；切换时在仪表顶部短暂显示 `Content: <模式>`。BC 键不会触发原生接管。注意原厂 BC 长按本身有复位显示平均油耗的作用，KOMBI 可能仍会消费该长按。
+- **方向盘滚轮：** `方向盘滚轮` 设为“切换内容”时，Meridian 真正显示在仪表盘期间会通过 kit 的 wheel gate 接管方向盘右侧的菜单键和滚轮：滚轮上下切上一/下一内容，按下切下一内容，菜单键回自动。此时原车自己的媒体/电话列表（右侧滚轮打开的那个列表）不会弹出；切歌键、音量、语音、电话键不受影响。设为“原车列表”则滚轮完全交还原车，内容只由 BC 键和设置切换。
+  - 需要 GPU 渲染器 `mgu-renderd 2.1.20` 与 `mgu-inputgate 1.3.0`（目标车已装 2.1.20，inputgate 版本需实车确认）。没有 gate 或中央页面连接时，`hold()` 安全地不生效，BC 键仍然可用；应用日志会写 `wheel: gate available / not available`。
+  - 想让原车媒体/电话列表在“原车列表”模式下完整显示，可把 cluster-render 的 `panel_yield_slots = 0x202` 写进 `/var/opt/cluster-render/cluster-render.local.conf`；这是 cluster-render 0.11.0 的配置，应用无法自己设置。
+- **车门与原生接管：** 开门/警告时是 KOMBI 对 slot 的 lock，不是 HMI 内容竞争；应用侧没有任何选项能阻止它，原厂仪表仍会在锁定期显示。本版给仪表场景加上了 `preload`：主题暂时隐藏时（开门或熄火）场景保留已取回的画面，解锁后不再重新拉取而直接恢复，设计上减少恢复时的黑屏/重新加载时间（需实车确认）。开关门仍会出现原厂仪表，这是平台限制，不是应用可覆盖的。
+- **下一步可用的内容：** 本次已实现“行程”页；胎压页（数据已有，但需与低胎压/车门警报共用 notice 卡并严格让位）、续航/油耗摘要、保养信息（需新信号）、导航 ETA/无转向摘要都可行，但当前 64 层已满，任何常驻新文字/新卡片都要先删/合并层。温度、限速、巡航已常显，BMW 消息/来电是覆盖层，不建议做成手动页。
+- **版本与许可：** App id 仍是 `meridian_cluster`，版本 **0.2.3**，Store 包继续以中文构建；BC 状态机和 wheel gate 移植自 `robertnisipeanu/idrive7-apps`（PR #365 / kit/runtime/wheel.js，GPL-3.0-or-later），署名见 [NOTICE](apps/meridian_cluster/NOTICE)。
+
 ## G22 420i calibration
 
 The G22 numbers live in [apps/meridian_cluster/vehicle.js](apps/meridian_cluster/vehicle.js), so a later owner can change them in one place.
@@ -56,7 +73,7 @@ Screenshots from the target car (2026-12-26) show:
 | Maps on cluster engine (`waze-on-cluster`) | `waze-on-cluster >= 0.18.0` | The installed Maps on cluster app is **0.11.3**, whose own `release.json` requires `waze-on-cluster >= 0.19.0`; the provider is therefore at least 0.19.0 | Compatible. The screenshots do not show the provider's own version number, only the app that depends on it; the map working on the cluster confirms it is present. |
 | GPU renderer (`GPU 渲染器`, mgu-render, cauliflowermossgrape) | Not a Meridian dependency | **2.1.20** installed | Extra third-party component. Meridian's instrument theme talks to cluster-render, not to this GPU renderer. It draws the centre-screen app page; removing it is not expected to change the instrument animation. Keep it for apps that use it. |
 
-No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.2**.
+No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.3**.
 
 ### Animation path on the target car (0.2.1)
 
@@ -67,7 +84,7 @@ On the real car, the big song card was measured appearing only in the last ~0.7�
 - the welcome/goodbye light is sent as uniforms every 25 ms, after the light group is visible;
 - rpm, grow, dials and every other value animation stay as they were; the door takeover is still BMW's own and cannot be drawn over.
 
-The bench checks the service-driven values, light timing, cards and notices across the full 137-check suite. It still cannot reproduce the real cluster renderer's upload/animation timing; a real-car confirmation of 0.2.1 is the next step. The 0.2.0 diagnostic log lines remain (`theme: show welcome|boot`, `theme: card open/close requested`, `theme: card morph ...`, `theme: welcome/goodbye light ...`).
+The bench checks the service-driven values, light timing, cards and notices across the full suite. It still cannot reproduce the real cluster renderer's upload/animation timing; a real-car confirmation of 0.2.1 is the next step. The 0.2.0 diagnostic log lines remain (`theme: show welcome|boot`, `theme: card open/close requested`, `theme: card morph ...`, `theme: welcome/goodbye light ...`).
 
 If the card or light still fails on the car, the remaining candidates are the display's animation clock and the upload pacing; removing the GPU renderer or downgrading cluster-render is not the first thing to try.
 

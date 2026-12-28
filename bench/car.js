@@ -17,7 +17,8 @@ const I = {
   tsr: 'de.bmw.dass.TrafficSignRecognition', cc: 'de.bmw.infotainment.checkcontrol.CheckControlMaster', cc2: 'de.bmw.infotainment.KombiInterface_2',
   guide: 'de.bmw.infotainment.navigation.guiding.Guidance', carplay: 'de.bmw.infotainment.a4a.carplay.CarPlayManager', hmi: 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState',
   player: 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer', call: 'de.bmw.infotainment.connectivity.telephony.ConnectivityAggregator', voice: 'de.bmw.infotainment.connectivity.telephony.VoiceCall',
-  tpms: 'de.bmw.infotainment.vehicle.TPMS', doors: 'de.bmw.body.DoorsWindowsRoofMirrors', loud: 'org.genivi.am.commandinterface.CommandControl', lanes: 'de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedModeGuiding'
+  tpms: 'de.bmw.infotainment.vehicle.TPMS', doors: 'de.bmw.body.DoorsWindowsRoofMirrors', loud: 'org.genivi.am.commandinterface.CommandControl', lanes: 'de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedModeGuiding',
+  light: 'de.bmw.body.Light', wheel: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton'
 };
 const MPH = 0.44704, MILE = 1609.344;
 const TIRE = ['FLH', 'FRH', 'RLH', 'RRH'], WANT = [2.4, 2.4, 2.7, 2.7], WAYS = { left: 'LEFT', right: 'RIGHT', straight: 'STRAIGHT_ON', slightLeft: 'SLIGHT_LEFT', slightRight: 'SLIGHT_RIGHT', uturn: 'UTURN_LEFT' };

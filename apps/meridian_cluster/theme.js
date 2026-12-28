@@ -87,6 +87,7 @@ class Theme {
     this.hosted = ''; this.spot = MAP; this.mapper = { at: 0, there: true }; this.map = null; this.mapAt = -1e9; this.message = false; this.messageAt = 0; this.hole = false;
     this.last = { n: null, fast: false, three: false, over: false, rpm: 0, near: 0, fill: -1, dx: 0 }; this.V = null; this.e = new Fade(0); this.open = false; this.up = new Fade(0); this.loud = false; this.beat = false;
     this.play = null; this.warm = null; this.states = new Map(); this.there = 0; this.onAt = 0; this.left = false; this.gearAt = 0; this.kept = null; this.cut = false;      // cut: BMW has taken the screen back in the middle of the welcome. play: the light, { name: 'in' or 'out', at: when it began, 0 while it waits }
+    this.hintTop = false;                                       // the hint line is currently the top content toast
     this.cardSeen = false;                                      // for the diagnostic log: the last V.card seen (this.card is the layer object below)
     this.cardSong = false; this.cardDrive = false;              // service-driven card motion: the song card owns the glass, and its 25 ms driver is running
     this.lightDrive = null; this.pump = null;                   // service-driven light motion, and the one interval that moves card and light
@@ -133,7 +134,7 @@ class Theme {
 
   effect(group, fs, r, o) {
     const l = { kind: 'effect', group, plain: !!o.plain, on: o.on !== false, vis: false, r: null, u: {}, moves: {} }, P = { target: 'panel', klass: o.klass || 'content', z: o.z || 0, x: r[0], y: r[1], w: r[2], h: r[3], visible: false, blend: 'premultiplied', fs };
-    if (o.exclusive) P.exclusive = true; if (o.time) P.time = true; if (o.others) P.others_fps = o.others;
+    if (o.exclusive) P.exclusive = true; if (o.preload) P.preload = true; if (o.time) P.time = true; if (o.others) P.others_fps = o.others;
     ['px', 'py', 'sx', 'sy'].forEach((k) => { if (o[k] !== undefined) P[k] = r4(o[k]); });
     l.ref = this.cr.effect(P); l.r = r.slice();
     if (!o.plain) this.uniform(l, 'u_r', r);
@@ -252,7 +253,9 @@ class Theme {
     const G = this.G, Y = 595, F = 698, UP = 9;              // baselines of the values: in the panels, on the foot line. UP: beside an icon, with no word over it
 
     // black behind everything, and the map's window with soft sides
-    this.ground = E(G.back, S.BACK, [0, 0, 1920, 720], { klass: 'ambient', exclusive: true, u: { u_hole: [GEAR.x, GEAR.y, GEAR.w, GEAR.h], u_open: [1] } });
+    /* preload: when the theme is hidden (a door, the car off), its scene stays fetched, so the cluster puts it back at once
+     * instead of loading it again. It is not shown while no layer wants the panel. */
+    this.ground = E(G.back, S.BACK, [0, 0, 1920, 720], { klass: 'ambient', exclusive: true, preload: true, u: { u_hole: [GEAR.x, GEAR.y, GEAR.w, GEAR.h], u_open: [1] } });
     E(G.veil, S.VEIL, MAP, { z: 1 });
     this.shade = sides(MAP).map((s) => E(null, S.SHADE, s[0], { z: 2, plain: true, on: false, u: { u_ax: s[1] } }));
 
@@ -519,7 +522,11 @@ class Theme {
     this.fade(G.foot, foot ? 1 : 0, moving ? 825 : 350, moving && V.map ? 275 : 0); this.fade(G.quiet, quiet ? 1 : 0, moving ? 550 : 350, late);
     this.backdrop(music && !V.call, moving ? 550 : 700, late);
     this.fade(G.trip, !V.map && !V.message && !V.notice && !V.sum ? 1 : 0, moving ? 550 : 350, late);
-    if (V.hint) { this.write(this.hint, this.needs('a27', V.hint) ? this.fit('a27', V.hint, 600, false).s : L.put('a27', V.hint)); this.tint(this.hint, this.back.on ? C.soft : C.dim); } this.fade(G.hint, V.hint ? 1 : 0, 550, late);
+    /* a short content toast uses the hint line at the top, over the cards; ordinary hints stay at the bottom */
+    if (V.toast && !this.hintTop) { this.place(this.hint, 660, 120 - this.hint.base, 600); this.cr.set(this.hint.ref, { z: 18 }); this.hintTop = true; }
+    else if (!V.toast && this.hintTop) { this.place(this.hint, 660, 520 - this.hint.base, 600); this.cr.set(this.hint.ref, { z: 5 }); this.hintTop = false; }
+    const hintText = V.toast || V.hint;
+    if (hintText) { this.write(this.hint, this.needs('a27', hintText) ? this.fit('a27', hintText, 600, false).s : L.put('a27', hintText)); this.tint(this.hint, V.toast ? C.ink : this.back.on ? C.soft : C.dim); } this.fade(G.hint, hintText ? 1 : 0, 550, late);
     if (G.trip.goal) { const units = [u('distance', 'n33', 'mi', 'km'), getLanguage() === 'en' ? L.unit('n33', 'min') : this.part('n33', tr('min', '分钟', '分'))]; const p = []; V.trip.forEach((s, i) => p.push([180 * i, 'n33', L.icon(i ? 'timeword' : 'tripword') + L.icon('ruletrip')], [1 + 180 * i, 'n33', L.put('n33', s) + units[i]])); this.write(this.trip, L.line(p)); }
     if (V.card !== this.cardSeen) { this.cardSeen = V.card; this.log.info('theme: card ' + (V.card ? 'open' : 'close') + ' requested'); }
     // the song card owns and moves the glass itself. A BMW notice takes the glass over (lift/fade are left to that path)

@@ -137,6 +137,29 @@ test('settings: only in Sport, only outside Sport', async () => {
   await still({ mode: 'SPORT_DYNAMIC' }); await reads(NOTHING); await set({ modes: 'all' }); await reads(DRIVE);
 });
 
+test('content: auto, navigation, audio and trip', async () => {
+  await set({ content: 'auto' }); await still({}); await reads(DRIVE);
+  await set({ content: 'audio' }); await reads({ 'card.title': 'Paper Lanterns', 'card.sub': 'Mira Holt', 'on.card': true, map: true, dist: null, road: null });
+  await set({ content: 'nav' }); await reads({ 'card.title': null, 'on.card': null, 'foot.title': ['Paper Lanterns', 'ink'], map: true, dist: '400 ft', road: 'Harbor Ave' }, 6000);
+  await set({ content: 'trip' }); await reads({ sum: /^\d+\.\d mi, \d+ min(, [\d.]+ mpg)?$/, 'on.sum': true, map: false, 'card.title': null, 'big.title': null, trip: null, dist: null, 'foot.title': null }, 9000);
+  await set({ content: 'auto' }); await reads(DRIVE, 9000);
+});
+test('content: the BC button and the steering-wheel roller', async () => {
+  await set({ content: 'auto' }); await still({}); await reads(DRIVE);
+  const raw = (on) => car({ raw: [[I.light, 'IndicatorSteeringColumn', { operationColumnStalks: on ? 0x40 : 0, statusPushButtonMainBeamAssistant: 0 }]] });
+  const content = async () => (await call('GET', '/state')).settings.values.content;
+  const click = async () => { await raw(true); await wait(140); await raw(false); await wait(420); };
+  await raw(false); await wait(300);                         // the first value is only the button's rest state
+  await click(); if (await content() !== 'nav') throw new Error('BC click did not choose Navigation: ' + await content());
+  await click(); await reads({ 'card.title': 'Paper Lanterns' }, 5000); if (await content() !== 'audio') throw new Error('BC click did not choose Audio');
+  await click(); await reads({ sum: /^\d+\.\d mi, \d+ min/ }, 6000); if (await content() !== 'trip') throw new Error('BC click did not choose Trip');
+  await click(); await reads(DRIVE, 6000); if (await content() !== 'auto') throw new Error('BC click did not return to Auto');
+  await set({ content: 'audio' }); await reads({ 'card.title': 'Paper Lanterns' }, 5000);
+  await raw(true); await wait(1700); await raw(false); await wait(450);       // a long press goes back to Auto
+  if (await content() !== 'auto') throw new Error('BC long press did not return to Auto: ' + await content());
+  await reads(DRIVE, 6000); await still({});
+});
+
 /* ---------- the phone's map ---------- */
 const IN_FULL = 'on the cluster, in full size', IN_SMALL = 'on the cluster, but small. For the full size: ';
 const small = (why) => Object.assign({}, DRIVE, { window: SMALL, made: '1088,480', 'page.Phone map': (t) => String(t).indexOf(IN_SMALL) === 0 && why.test(t.slice(IN_SMALL.length)) });
@@ -678,7 +701,7 @@ test('trouble: the app crashes', async () => { await app({ crash: true }); await
 const CARD = { dist: null, road: null, arrow: null, arrive: null, left: null, flag: null };
 const LACKS = {
   'vehicle.CDS': { oil: null, water: null, 'dial.live': 0.4, 'dial.lim': 12 }, 'vehicle.Vehicle2': NOTHING, EnvironmentalInformation: { outside: null }, VehicleCondition: {}, VehicleInformation: {}, KombiIF: { range: null, mileage: null, average: null }, 'drivingexcitement.FES': {}, ResetLogic: {}, FASuS: {}, 'dass.TrafficSignRecognition': {},
-  SignRecognitionFrontCamera: { limit: null, 'on.sign': null }, CheckControlMaster: {}, KombiInterface_2: {}, 'guiding.Guidance': CARD, GuidanceEventList: CARD, ProjectedModeGuiding: {}, CarPlayManager: (s) => true, HmiMediaState: (s) => true, MediaPlayer: (s) => true, ConnectivityAggregator: {}, VoiceCall: {}, TPMS: {}, DoorsWindowsRoofMirrors: {}, CommandControl: {} };
+  SignRecognitionFrontCamera: { limit: null, 'on.sign': null }, CheckControlMaster: {}, KombiInterface_2: {}, 'guiding.Guidance': CARD, GuidanceEventList: CARD, ProjectedModeGuiding: {}, CarPlayManager: (s) => true, HmiMediaState: (s) => true, MediaPlayer: (s) => true, ConnectivityAggregator: {}, VoiceCall: {}, TPMS: {}, DoorsWindowsRoofMirrors: {}, CommandControl: {}, Light: {}, SteeringWheelPushButton: {} };
 Object.keys(spec.interfaces || spec.signals).forEach((iface) => {
   const key = Object.keys(LACKS).filter((k) => iface.endsWith(k))[0];
   test('missing: a car without ' + iface.split('.').pop(), async () => {

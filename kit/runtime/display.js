@@ -118,6 +118,7 @@ class Display {
         this.sheet = null;                           // sheet.js page drawn over the app's (openSheet)
         this.ccuLast = null;                         // last controller state (knob counter, press, push), the renderer's
         this.ccuCarLast = null;                      // the same from the car's own messages (FrontCCU)
+        this.wheeling = false;                       // steering wheel menu button/roller held from the HMI (wheel.js)
         this.ownHidden = new Set();                  // more bar buttons left out where the kit runs the screen (hideButton)
         G.onConfirm(() => { this.lastWords = null; this.tickHandlers.forEach((fn) => fn()); });   // a reset asks / runs out
         const canvasScreens = (spec.screens || []).filter((s) => s.kind === 'canvas');
@@ -216,6 +217,7 @@ class Display {
         G.onLayerDrop((id) => { if (this.gpu) this.gpu.dropLayer(id); });
         gpu.connect();
         if (this.grabbing) gpu.grab(true);
+        if (this.wheeling) gpu.wheel(true);
     }
 
     /**
@@ -257,6 +259,14 @@ class Display {
         }, this.log).then((s) => this.log.info('display: the car\'s controller messages ' + (s && s.error ? 'unavailable: ' + s.error : 'in use (no controller gate)')),
             (e) => this.log.warn('display: the car\'s controller messages: ' + (e && e.message)));
     }
+
+    /** The steering wheel's menu button and roller held from the HMI while on (kit/runtime/wheel.js), shown or not. */
+    wheel(on) {
+        this.wheeling = !!on;
+        if (this.gpu) this.gpu.wheel(this.wheeling);
+    }
+    /** the renderer can hold the wheel (its gate has the wheel part): true / false, null while not known yet */
+    wheelAvailable() { const g = this.gpu; return g && g.native && g.info ? !!g.info.wheel : null; }
 
     /** the iDrive controller to this app alone while on (GPU renderer + mgu-inputgate.so needed) */
     grab(on) {
