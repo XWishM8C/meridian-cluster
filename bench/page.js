@@ -119,6 +119,173 @@
   B.wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   B.report = () => ({ errors: panel.errors, refused: B.refused, layers: B.scene.count('layer'), shown: B.scene.stack('panel').length, assets: B.scene.count('asset'), fonts: B.scene.count('font'), values: B.scene.count('value'), memory: +(B.scene.memory() / 1e6).toFixed(2), draws: panel.draws, stats: B.stats });
 
+  /* ---------- manual scenario panel: frozen combinations for centre content ---------- */
+  const M = {
+    light: 'de.bmw.body.Light', wheel: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton',
+    song: { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 0, at: 71, radio: false },
+    songs: [
+      { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 0, at: 71, radio: false },
+      { title: 'Frosted Glass', artist: 'Nina Vale', len: 188, art: 1, at: 12, radio: false },
+      { title: 'Harbor Lights', artist: 'The Drift', len: 203, art: 2, at: 45, radio: false }
+    ],
+    tiresLow: [2.42, 2.14, 2.7, 2.72], tiresOk: [2.42, 2.42, 2.7, 2.72],
+    keys: ['tires', 'want', 'open', 'volume', 'next', 'wayKm', 's', 'v', 'kmh', 'rpm', 'oil', 'water', 'out', 'fuel', 'rangeKm', 'odoKm', 'eco', 'limit', 'cruise', 'cruiseOn', 'phone', 'map', 'guided', 'app', 'gear', 'condition', 'mode', 'blink', 'belt', 'turn', 'leftM', 'leftS', 'song', 'songNew', 'playing', 'call', 'message', 'free', 'near', 'big', 'doorSays'],
+    gate: false, busy: false, unsub: null
+  };
+  const clone = (v) => (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
+  const tNow = () => B.truth || {};
+  function baseStill() {
+    const t = tNow(), o = {};
+    M.keys.forEach((k) => { if (t[k] !== undefined) o[k] = clone(t[k]); });
+    return o;
+  }
+  async function applyStill(patch) {
+    const base = baseStill(); Object.assign(base, patch);
+    await B.car({ still: base });
+    await B.wait(90);
+  }
+  async function act(label, fn) {
+    if (M.busy) return;
+    M.busy = true; const el = document.getElementById('m-vehicle-busy'); if (el) el.textContent = label || '';
+    try { await fn(); } catch (e) { line('error', 'manual: ' + (e && e.message || e)); }
+    finally { M.busy = false; if (el) el.textContent = ''; updateManual(); }
+  }
+  function setContent(v) { return B.app({ set: { content: v } }); }
+  function defaultTurn() { return { type: 'right', road: 'Harbor Ave', exit: '', big: false, d: 128 }; }
+  function rawCar(iface, field, v) { return B.car({ raw: [[iface, field, v]] }); }
+  const bcRaw = (on) => rawCar(M.light, 'IndicatorSteeringColumn', { operationColumnStalks: on ? 0x40 : 0, statusPushButtonMainBeamAssistant: 0 });
+  const wheelRaw = (field, key, v) => rawCar(M.wheel, field, { [key]: v });
+  const wStep = (d) => wheelRaw('statusRotarySteps', 'operationStepsKnurlSteeringWheel', 127 + d);
+  const wPress = (v) => wheelRaw('statusRotaryPress', 'operationPushButtonKnurlSteeringWheel', v);
+  const wMenu = (v) => wheelRaw('statusSpecialFunctionButton', 'operationPushButtonSpecialFunction', v);
+
+  function openDoors() { const t = tNow(); return Array.isArray(t.open) ? t.open.slice() : []; }
+  function updateManual() {
+    const t = tNow(), sv = (B.settings && B.settings.values) || {}, q = (sel) => Array.from(document.querySelectorAll(sel));
+    const content = sv.content || 'auto';
+    q('#m-content [data-content]').forEach((b) => b.classList.toggle('on', b.dataset.content === content));
+    const setOn = (id, on, text) => { const b = document.getElementById(id); if (!b) return; b.classList.toggle('on', !!on); if (text !== undefined) b.textContent = text; };
+    setOn('m-phone', t.phone === true); setOn('m-map', t.map === true); setOn('m-route', t.guided === true);
+    setOn('m-msg', t.message === true);
+    const low = !!(t.tires && t.tires[1] !== undefined && t.tires[1] < 2.3); setOn('m-tire', low);
+    q('[data-mode]').forEach((b) => b.classList.toggle('on', (t.mode || '') === b.dataset.mode));
+    q('[data-media]').forEach((b) => {
+      const on = b.dataset.media === 'none' ? !t.song : b.dataset.media === 'play' ? !!(t.song && t.playing) : b.dataset.media === 'pause' ? !!(t.song && !t.playing) : false;
+      b.classList.toggle('on', on);
+    });
+    const cs = t.call ? (t.call.t < 0 ? 'ringing' : 'active') : 'none';
+    q('[data-call]').forEach((b) => b.classList.toggle('on', b.dataset.call === cs));
+    const open = openDoors();
+    q('[data-door]').forEach((b) => b.classList.toggle('on', open.indexOf(b.dataset.door) >= 0));
+    const gateBtn = document.getElementById('m-gate'); if (gateBtn) { gateBtn.classList.toggle('on', M.gate); gateBtn.textContent = '模拟滚轮 gate：' + (M.gate ? '开' : '关'); }
+    const st = document.getElementById('manual-status');
+    if (st) {
+      const song = t.song ? ((t.song.title || '—') + (t.playing ? ' ▶' : ' ⏸')) : '无';
+      const call = t.call ? (t.call.name + (t.call.t < 0 ? '（响铃）' : '（通话中）')) : '无';
+      const cond = t.condition === null ? '—' : t.condition === 10 ? 'ON' : t.condition === 8 ? 'READY' : t.condition === 5 ? 'OFF(车内)' : t.condition === 3 ? 'OFF(无人)' : String(t.condition);
+      const parts = [
+        '内容页 ' + content, '手机 ' + (t.phone ? '开' : '关'), '地图 ' + (t.map ? '开' : '关'), '路线 ' + (t.guided ? '开' : '关'),
+        '媒体 ' + song, '来电 ' + call, '模式 ' + (t.mode || '—'), '车辆 ' + cond + ' / ' + (t.gear || '—') + ' / ' + (t.kmh != null ? Math.round(t.kmh) + 'km/h' : '—'),
+        '车门 ' + (open.length ? open.join(',') : '无'), 'BMW消息 ' + (t.message ? '有' : '无'), '低胎压 ' + (low ? '是' : '否'), '滚轮gate ' + (M.gate ? '开' : '关')
+      ];
+      st.textContent = parts.join(' ｜ ');
+    }
+  }
+
+  async function applyScene(name) {
+    const base = { condition: 10, gear: 'D5', kmh: 45, v: 12.5, rpm: 1650, open: [], doorSays: false, mode: 'COMFORT' };
+    let content = 'auto', patch = {};
+    if (name === 'auto-route') patch = { phone: true, map: true, guided: true, turn: defaultTurn(), song: M.song, playing: true, call: null, message: false, tires: M.tiresOk };
+    else if (name === 'auto-audio') patch = { phone: true, map: true, guided: false, turn: null, song: M.song, playing: true, call: null, message: false, tires: M.tiresOk };
+    else if (name === 'auto-map') patch = { phone: true, map: true, guided: false, turn: null, song: null, playing: true, call: null, message: false, tires: M.tiresOk };
+    else if (name === 'auto-welcome') patch = { phone: false, map: false, guided: false, turn: null, song: null, playing: true, call: null, message: false, tires: M.tiresOk };
+    else if (name === 'nav-no-route') { content = 'nav'; patch = { phone: true, map: true, guided: false, turn: null, song: null, playing: true, call: null, message: false, tires: M.tiresOk }; }
+    else if (name === 'nav-unlinked') { content = 'nav'; patch = { phone: false, map: false, guided: false, turn: null, song: null, playing: true, call: null, message: false, tires: M.tiresOk }; }
+    else if (name === 'audio-native') { content = 'audio'; patch = { phone: false, map: false, guided: false, turn: null, song: M.song, playing: true, call: null, message: false, tires: M.tiresOk }; }
+    else if (name === 'audio-empty') { content = 'audio'; patch = { phone: true, map: true, guided: false, turn: null, song: null, playing: true, call: null, message: false, tires: M.tiresOk }; }
+    await setContent(content);
+    await applyStill(Object.assign(base, patch));
+  }
+
+  function bindManual() {
+    const q = (sel) => Array.from(document.querySelectorAll(sel));
+    q('#m-content [data-content]').forEach((b) => b.onclick = () => act('', () => setContent(b.dataset.content)));
+    document.getElementById('m-bc-short').onclick = () => act('', async () => { await bcRaw(true); await B.wait(140); await bcRaw(false); });
+    document.getElementById('m-bc-long').onclick = () => act('BC 长按中…', async () => { await bcRaw(true); await B.wait(1550); await bcRaw(false); });
+    document.getElementById('m-wheel-up').onclick = () => act('', () => wStep(-1));
+    document.getElementById('m-wheel-down').onclick = () => act('', () => wStep(1));
+    document.getElementById('m-wheel-press').onclick = () => act('', async () => { await wPress(1); await B.wait(40); await wPress(1); await B.wait(70); await wPress(0); });
+    document.getElementById('m-wheel-menu').onclick = () => act('', async () => { await wMenu(1); await B.wait(70); await wMenu(0); });
+    document.getElementById('m-gate').onclick = () => act('', async () => { M.gate = !M.gate; await B.app({ wheelGate: M.gate }); });
+
+    document.getElementById('m-arrive').onclick = () => act('上车就坐…', async () => {
+      await applyStill({ condition: 3, gear: 'P', kmh: 0, v: 0, rpm: 0, open: [], doorSays: false });
+      await B.wait(250);
+      await applyStill({ condition: 5, gear: 'P', kmh: 0, v: 0, rpm: 0, open: [], doorSays: false });
+    });
+    document.getElementById('m-start').onclick = () => act('原地启动…', () => applyStill({ condition: 10, gear: 'P', kmh: 0, v: 0, rpm: 700 }));
+    document.getElementById('m-drive').onclick = () => act('行驶…', () => applyStill({ condition: 10, gear: 'D5', kmh: 45, v: 12.5, rpm: 1650 }));
+    document.getElementById('m-off').onclick = () => act('熄火…', () => applyStill({ condition: 5, gear: 'P', kmh: 0, v: 0, rpm: 0 }));
+    document.getElementById('m-park-off').onclick = () => act('原地启动后熄火…', async () => {
+      // pass through LEFT then OFF so this is not a "drive off": no summary even if earlier trip had distance
+      await applyStill({ condition: 3, gear: 'P', kmh: 0, v: 0, rpm: 0, open: [], doorSays: false }); await B.wait(250);
+      await applyStill({ condition: 5, gear: 'P', kmh: 0, v: 0, rpm: 0, open: [], doorSays: false }); await B.wait(300);
+      await applyStill({ condition: 10, gear: 'P', kmh: 0, v: 0, rpm: 700 }); await B.wait(900);
+      await applyStill({ condition: 5, gear: 'P', kmh: 0, v: 0, rpm: 0 });
+    });
+    document.getElementById('m-drive-off').onclick = () => act('模拟行驶 6.5 秒后熄火…', async () => {
+      await applyStill({ condition: 10, gear: 'D5', kmh: 240, v: 66.67, rpm: 4500, open: [], doorSays: false });
+      await B.wait(6500);
+      await applyStill({ condition: 10, gear: 'P', kmh: 0, v: 0, rpm: 700 });
+      await B.wait(400);
+      await applyStill({ condition: 5, gear: 'P', kmh: 0, v: 0, rpm: 0 });
+    });
+    document.getElementById('m-leave').onclick = () => act('离开车辆…', () => applyStill({ condition: 3, gear: 'P', kmh: 0, v: 0, rpm: 0, open: [], doorSays: false }));
+
+    const setDoors = async (open) => {
+      const lock = document.getElementById('m-kombi').checked;
+      await applyStill({ open, doorSays: lock && open.length > 0 });
+      if (lock && open.length > 0) await B.cr({ lock: 8200 });
+    };
+    q('[data-door]').forEach((b) => b.onclick = () => act('', async () => {
+      const open = openDoors(), d = b.dataset.door, i = open.indexOf(d);
+      if (i >= 0) open.splice(i, 1); else open.push(d);
+      await setDoors(open);
+    }));
+    document.getElementById('m-doors-close').onclick = () => act('', () => setDoors([]));
+    document.getElementById('m-unlock').onclick = () => act('', () => B.cr({ lock: 30 }));
+
+    document.getElementById('m-phone').onclick = () => act('', () => applyStill({ phone: !(tNow().phone === true) }));
+    document.getElementById('m-map').onclick = () => act('', () => applyStill({ map: !(tNow().map === true) }));
+    document.getElementById('m-route').onclick = () => act('', () => {
+      const t = tNow(), on = !(t.guided === true);
+      return applyStill({ guided: on, turn: on ? (t.turn || defaultTurn()) : null });
+    });
+    q('[data-media]').forEach((b) => b.onclick = () => act('', async () => {
+      const t = tNow(), cur = t.song, m = b.dataset.media;
+      if (m === 'none') await applyStill({ song: null });
+      else if (m === 'play') await applyStill({ song: cur || clone(M.song), playing: true });
+      else if (m === 'pause') await applyStill({ song: cur || clone(M.song), playing: false });
+      else if (m === 'next') {
+        const i = cur ? M.songs.findIndex((s) => s.title === cur.title) : -1, next = clone(M.songs[(i + 1) % M.songs.length]);
+        await applyStill({ song: next, playing: true, songNew: 0 });
+      }
+    }));
+    q('[data-call]').forEach((b) => b.onclick = () => act('', () => {
+      const c = b.dataset.call;
+      return applyStill({ call: c === 'none' ? null : { name: 'Mary', t: c === 'ringing' ? -1 : 12 } });
+    }));
+    document.getElementById('m-msg').onclick = () => act('', () => applyStill({ message: !(tNow().message === true) }));
+    document.getElementById('m-tire').onclick = () => act('', () => {
+      const low = !!(tNow().tires && tNow().tires[1] < 2.3);
+      return applyStill({ tires: clone(low ? M.tiresOk : M.tiresLow) });
+    });
+    q('[data-mode]').forEach((b) => b.onclick = () => act('', () => applyStill({ mode: b.dataset.mode })));
+    q('[data-scene]').forEach((b) => b.onclick = () => act('组合场景…', () => applyScene(b.dataset.scene)));
+    updateManual();
+    setInterval(updateManual, 250);
+  }
+
   /* ---------- buttons ---------- */
   const replay = $('replay-welcome'), replayStatus = $('welcome-status');
   replay.onclick = async () => {
@@ -148,6 +315,7 @@
     group('App', [['Restart', () => B.app({ restart: true })], ['Build and restart', () => B.app({ build: true })], ['Service restarts', () => B.cr({ restart: 3000 })]]);
   }
   setInterval(() => { $('stats').textContent = JSON.stringify(B.report(), null, 1); }, 1000);
+  bindManual();
   controls();
   // The app draws with its packaged atlas. Don't hold up its entrance while the reference prototype's web fonts load.
   requestAnimationFrame(loop);

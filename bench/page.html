@@ -25,11 +25,128 @@
   pre { margin: 0; white-space: pre-wrap; font: 12px/1.45 ui-monospace, Menlo, monospace; max-height: 340px; overflow: auto; background: #111317; padding: 10px; border-radius: 6px; }
   pre .error { color: #ff8d82; } pre .warn { color: #ffc861; }
   #soft { width: 100%; background: #000; border-radius: 6px; }
+  /* manual scenario controls */
+  #manual { padding: 12px 16px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .mcard { background: #111317; border: 1px solid #2a2f36; border-radius: 8px; padding: 10px 12px; min-width: 0; }
+  .mcard h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: #9aa3ae; }
+  .mrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+  .mrow > .lbl { min-width: 72px; color: #9aa3ae; font-size: 12px; }
+  .mrow button { padding: 4px 9px; font-size: 13px; }
+  .mrow button.danger { border-color: #7a4b45; }
+  .mrow label.chk { display: inline-flex; align-items: center; gap: 5px; color: #aab4bf; cursor: pointer; }
+  .mrow input[type="checkbox"] { accent-color: #dfe4ea; }
+  #manual-status { grid-column: 1 / -1; background: #0d1014; border: 1px solid #2a2f36; border-radius: 8px; padding: 8px 12px; font: 12px/1.55 ui-monospace, Menlo, monospace; color: #b7c0ca; }
+  #manual-status b { color: #dfe4ea; font-weight: 600; }
+  #manual-status .muted { color: #6f7b88; }
+  .mnote { color: #7f8b98; font-size: 12px; line-height: 1.45; margin: 4px 0 0; }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="under" width="1920" height="720"></canvas><canvas id="app" width="1920" height="720"></canvas><canvas id="proto" width="1920" height="720" hidden></canvas><canvas id="top" width="1920" height="720"></canvas></div>
 <div id="preview-tools" lang="zh-CN"><button type="button" id="replay-welcome">播放开场 → 欢迎页</button><span id="welcome-status" role="status">模拟驻车、无投屏和音频：欢迎语结束后持续显示欢迎页。</span></div>
+<div id="manual" lang="zh-CN">
+  <div id="manual-status"></div>
+  <div class="mcard">
+    <h3>内容页 / BC 键 / 方向盘</h3>
+    <div class="mrow" id="m-content"><span class="lbl">内容页</span>
+      <button type="button" data-content="auto">自动 Auto</button>
+      <button type="button" data-content="nav">导航 Navigation</button>
+      <button type="button" data-content="audio">音频 Audio</button>
+    </div>
+    <div class="mrow"><span class="lbl">BC 键</span>
+      <button type="button" id="m-bc-short">短按（切页）</button>
+      <button type="button" id="m-bc-long">长按（原车功能，无动作）</button>
+    </div>
+    <div class="mrow"><span class="lbl">方向盘</span>
+      <button type="button" id="m-wheel-up">滚轮上</button>
+      <button type="button" id="m-wheel-down">滚轮下</button>
+      <button type="button" id="m-wheel-press">滚轮按下</button>
+      <button type="button" id="m-wheel-menu">菜单键（回自动）</button>
+    </div>
+    <div class="mrow"><span class="lbl">wheel gate</span>
+      <button type="button" id="m-gate">模拟滚轮 gate：关</button>
+      <span class="mnote" style="margin:0">需保持中控页面打开</span>
+    </div>
+  </div>
+  <div class="mcard">
+    <h3>点火 / 熄火 / 上车</h3>
+    <div class="mrow"><span class="lbl">车辆状态</span>
+      <button type="button" id="m-arrive">到达 / 上车就坐</button>
+      <button type="button" id="m-start">原地启动（P 怠速）</button>
+      <button type="button" id="m-drive">行驶（45 km/h）</button>
+    </div>
+    <div class="mrow"><span class="lbl">熄火</span>
+      <button type="button" id="m-off" class="danger">熄火</button>
+      <button type="button" id="m-park-off" class="danger">原地启动后熄火（无总结）</button>
+      <button type="button" id="m-drive-off" class="danger">模拟行驶 6.5s 后熄火（有总结）</button>
+    </div>
+    <div class="mrow"><span class="lbl">离开</span>
+      <button type="button" id="m-leave">离开车辆（无人）</button>
+      <span id="m-vehicle-busy" class="mnote" style="margin:0"></span>
+    </div>
+    <p class="mnote">本面板会将车辆冻结为可组合状态；点下方旧的 Drive 场景可恢复动态模拟。</p>
+  </div>
+  <div class="mcard">
+    <h3>车门 / 原车接管</h3>
+    <div class="mrow"><span class="lbl">开/关门</span>
+      <button type="button" data-door="FL">左前门</button>
+      <button type="button" data-door="FR">右前门</button>
+      <button type="button" data-door="RL">左后门</button>
+      <button type="button" data-door="RR">右后门</button>
+      <button type="button" data-door="trunk">后备箱</button>
+      <button type="button" data-door="hood">引擎盖</button>
+    </div>
+    <div class="mrow"><span class="lbl"></span>
+      <button type="button" id="m-doors-close">全部关闭</button>
+      <button type="button" id="m-unlock">解除 KOMBI 锁屏</button>
+    </div>
+    <div class="mrow"><label class="chk"><input type="checkbox" id="m-kombi" checked> 开门时模拟 KOMBI 锁屏（8.2s）+ BMW 门开消息</label></div>
+    <p class="mnote">不勾选时只发车门信号，可看行车中的车门提示卡/底栏；勾选时仪表暂时交还原厂。</p>
+  </div>
+  <div class="mcard">
+    <h3>来源组合（中央区域）</h3>
+    <div class="mrow"><span class="lbl">连接</span>
+      <button type="button" id="m-phone">手机已连接</button>
+      <button type="button" id="m-map">地图画面</button>
+      <button type="button" id="m-route">导航路线</button>
+    </div>
+    <div class="mrow"><span class="lbl">媒体</span>
+      <button type="button" data-media="none">无媒体</button>
+      <button type="button" data-media="play">播放中</button>
+      <button type="button" data-media="pause">暂停</button>
+      <button type="button" data-media="next">下一首</button>
+    </div>
+    <div class="mrow"><span class="lbl">来电</span>
+      <button type="button" data-call="none">无</button>
+      <button type="button" data-call="ringing">响铃</button>
+      <button type="button" data-call="active">通话中</button>
+    </div>
+    <div class="mrow"><span class="lbl">提示</span>
+      <button type="button" id="m-msg">BMW 消息</button>
+      <button type="button" id="m-tire">低胎压</button>
+    </div>
+    <div class="mrow"><span class="lbl">模式</span>
+      <button type="button" data-mode="COMFORT">Comfort</button>
+      <button type="button" data-mode="SPORT_DYNAMIC">Sport</button>
+    </div>
+  </div>
+  <div class="mcard">
+    <h3>一键组合场景</h3>
+    <div class="mrow">
+      <button type="button" data-scene="auto-route">Auto：导航中 + 音乐 + 地图</button>
+      <button type="button" data-scene="auto-audio">Auto：无导航 + 音乐 + 地图</button>
+      <button type="button" data-scene="auto-map">Auto：无导航 + 无音乐 + 地图</button>
+      <button type="button" data-scene="auto-welcome">Auto：无内容（欢迎页）</button>
+    </div>
+    <div class="mrow">
+      <button type="button" data-scene="nav-no-route">导航页：未开启导航</button>
+      <button type="button" data-scene="nav-unlinked">导航页：手机未连接</button>
+      <button type="button" data-scene="audio-native">音频页：车机原生媒体 + 手机未连接</button>
+      <button type="button" data-scene="audio-empty">音频页：无媒体（回退）</button>
+    </div>
+    <p class="mnote">组合场景会同时设置内容页、手机/地图/路线、媒体、来电、提示与模式；之后可继续用上面的按钮单独微调。</p>
+  </div>
+</div>
 <div id="bar"></div>
 <div id="low"><pre id="log"></pre><div><img id="soft" alt="The app's page on the center screen"><pre id="stats"></pre></div></div>
 <canvas id="mapgl" width="1632" height="656" hidden></canvas>
