@@ -1106,7 +1106,8 @@ test('trouble: the app crashes', async () => { await app({ crash: true }); await
 const CARD = { dist: null, road: null, arrow: null, arrive: null, left: null, flag: null };
 const LACKS = {
   'vehicle.CDS': { oil: null, water: null, 'dial.live': 0.4, 'dial.lim': 12 }, 'vehicle.Vehicle2': NOTHING, EnvironmentalInformation: { outside: null }, VehicleCondition: {}, VehicleInformation: {}, KombiIF: { range: null, mileage: null, average: null }, 'drivingexcitement.FES': {}, ResetLogic: {}, FASuS: {}, 'dass.TrafficSignRecognition': {},
-  SignRecognitionFrontCamera: { limit: null, 'on.sign': null }, CheckControlMaster: {}, KombiInterface_2: {}, 'guiding.Guidance': CARD, GuidanceEventList: CARD, ProjectedModeGuiding: {}, CarPlayManager: (s) => true, HmiMediaState: (s) => true, MediaPlayer: (s) => true, ConnectivityAggregator: {}, VoiceCall: {}, TPMS: {}, DoorsWindowsRoofMirrors: {}, CommandControl: {}, Light: {}, SteeringWheelPushButton: {} };
+  SignRecognitionFrontCamera: { limit: null, 'on.sign': null }, CheckControlMaster: {}, KombiInterface_2: {}, 'guiding.Guidance': CARD, GuidanceEventList: CARD, ProjectedModeGuiding: {}, CarPlayManager: (s) => true, HmiMediaState: (s) => true, MediaPlayer: (s) => true, ConnectivityAggregator: {}, VoiceCall: {}, TPMS: {}, DoorsWindowsRoofMirrors: {}, CommandControl: {}, Light: {}, SteeringWheelPushButton: {},
+  CDS2: {}, SteeringAngle: {}, VehicleModel: {} };
 Object.keys(spec.interfaces || spec.signals).forEach((iface) => {
   const key = Object.keys(LACKS).filter((k) => iface.endsWith(k))[0];
   test('missing: a car without ' + iface.split('.').pop(), async () => {
