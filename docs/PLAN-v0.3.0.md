@@ -1,12 +1,14 @@
 # v0.3.0 修改计划
 
-状态：**实现完成，本地验证完成；未合并 main、未推送、未发布**  
-基线：`main` `54be226`（正式版 `meridian_cluster` 0.2.9；v0.2.9 已发布）  
+状态：**已合入 main（`2553c2e`）；本地发布准备完成；未推送、未发布**  
+基线：`main` `54be226`（正式版 `meridian_cluster` 0.2.9；v0.2.9 已发布），合入提交 `2553c2e`  
 工作分支：`feature/v0.3.0`，独立工作树 `C:\mgu\meridian-v030`  
 借鉴来源：`C:\mgu\Meridian-CN-beta-0.2.14-Source`（`meridian_tc`，基于 upstream 0.1.15）  
 分析依据：`C:\mgu\Meridian-v0.3.0-CN-beta-0.2.14-借鉴分析.md`
 
-本分支只做 v0.3.0 计划内修改和本地验证；**不合并 main、不推送、不触发 Release**。用户确认测试结果后再决定下一步。
+用户确认后已合入 main；本阶段完成发布前本地验证和构建，**未推送、未打 tag、未触发 Release**。实际发布需要用户明确确认。
+
+本地发布前验证：快速 CI 的 8 项工具检查通过；`test-release.js` 只在 Windows `gh` stand-in 编译处因本机没有 `gcc` 停止，`test-install.js` 在 Windows 的 `mgu-deploy` 存储测量处失败（需 Linux CI 复核）；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`，catalog 为 0.3.0 / 0.2.7。
 
 已实现决定（与初稿的差异）：
 
