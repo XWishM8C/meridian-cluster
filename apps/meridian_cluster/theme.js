@@ -581,11 +581,12 @@ class Theme {
     this.fade(G.back, 1, 200); this.fade(G.glass, 1, 0); this.fade(G.main, 1, 500);
     const to = V.size ? spot(V.size) : this.spot, fits = same(to, this.spot);                     // another size: the window changes behind the veil
     this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy, welcomeSettled = V.body === 'welcome' && !this.play;
-    // One merged SHADE layer: on welcome/neutral it covers the whole panel, behind the brand halo and the title (lamp z4,
-    // title z5), so it softens the bottom bar without dimming the yellow halo. On the map it stays the window's soft edge.
+    // One merged SHADE layer: on welcome/neutral it covers the whole panel and sits over the brand halo (lamp z4,
+    // title z5), just as the map's shade sits over the map. The bottom edge therefore fades the floor glow into the
+    // trip line instead of ending in a bright hard cut. On the map it stays the window's soft edge.
     const shadeOn = welcomeSettled || (!veiled && !(this.play && this.play.name === 'in'));
     this.flag(this.shade, shadeOn);
-    const shadeZ = welcomeSettled ? 3 : 2; if (this.shadeZ !== shadeZ) { this.shadeZ = shadeZ; this.cr.set(this.shade.ref, { z: shadeZ }); }
+    const shadeZ = welcomeSettled ? 6 : 2; if (this.shadeZ !== shadeZ) { this.shadeZ = shadeZ; this.cr.set(this.shade.ref, { z: shadeZ }); }
     const shadeTarget = welcomeSettled ? FULLSCREEN : (!fits && veiled ? to : this.spot);
     if (!this.shadeRect || !same(shadeTarget, this.shadeRect)) { this.shadeRect = shadeTarget.slice(); this.place(this.shade, shadeTarget[0], shadeTarget[1], shadeTarget[2], shadeTarget[3]); const su = shadeOf(shadeTarget); this.uniform(this.shade, 'u_side', su.u_side); this.uniform(this.shade, 'u_top', su.u_top); }
     if (!fits && veiled) this.spot = to;
