@@ -930,13 +930,14 @@ test('shade: the welcome page shows the whole shade once the welcome light is ov
   await coldEntrance(NO_SOURCE);
   await until('the opening light', lit, 9000);
   const all = await film((s) => !lit(s) && s.light(960, 20) < 0.5, 9000);
-  const edge = (s) => [s.light(960, 20), s.light(100, 300), s.light(1820, 300), s.light(960, 700)];
+  const edge = (s) => [s.light(960, 20), s.light(100, 300), s.light(1820, 300), s.light(960, 650)];
   if (all.some(([ms, s]) => lit(s) && edge(s).some((v) => v < 0.999))) throw new Error('shade showed under the welcome light');
   const s = await look(); if (edge(s).some((v) => v >= 0.999)) throw new Error('welcome page is missing a shade edge: ' + edge(s).map((v) => v.toFixed(2)).join(', '));
-  if (s.light(960, 700) >= 0.999) throw new Error('welcome shade stops above the trip line');
+  if (s.light(960, 650) >= 0.999) throw new Error('welcome shade stops above the native gear line');
   const raw = await call('GET', '/scene'), layers = raw.scene.items.filter((i) => i.type === 'layer');
   const sh = layers.filter((i) => i.fs && i.fs.indexOf('uniform vec4 u_side, u_top') >= 0)[0], la = layers.filter((i) => i.fs && i.fs.indexOf('u_glow') >= 0)[0];
-  if (!sh || !la || sh.w !== 1920 || sh.h !== 720 || sh.z <= la.z || la.y + la.h < 720) throw new Error('shade/light geometry: ' + JSON.stringify({ shade: sh && [sh.w, sh.h, sh.z], lamp: la && [la.y, la.h, la.z] }));
+  const gear = raw.scene.cutouts['panel 0'];
+  if (!sh || !la || sh.w !== 1920 || sh.h !== 660 || sh.z <= la.z || la.y + la.h < 660 || !gear || gear.y !== 660) throw new Error('shade/light/native gear geometry: ' + JSON.stringify({ shade: sh && [sh.w, sh.h, sh.z], lamp: la && [la.y, la.h, la.z], gear }));
   await reads(Object.assign({}, WELCOME_ANY, { hint: null }), 5000);
   await still({}); await reads(DRIVE, 9000);
 });

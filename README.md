@@ -22,7 +22,7 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **左下里程：** 新增 `Lower left distance`：`Odometer`（默认）/ `Since refueling`（车辆 `wayPassed`）/ `Current drive`（主题统计）；无小计数据时显示 `--`，旧的 `tank` 保存值迁移为 `Since refueling`。
 - **熄火立即结算：** 自动熄火不再先播放离场灯；约 600 ms 后直接显示行程总结，完整 10 秒。手动 `Stop theme` 仍播放当前样式的离场灯；`Stop all`/错误停止仍立即停止。结算版面仍是当前全屏暗底，中央窄条结算和 I-001 黑块排查不在此版本。
 - **限速牌形状：** 新增 `Speed limit sign`：`Automatic`（默认）/ `Circle` / `Rectangle`；自动模式按当前数字牌单位选择圆/长牌；长方形三位数限速使用更宽的美国牌。只扩展现有 `SIGN` shader 的 `u_wide`，不新增图层或 shader。
-- **欢迎页黄光/底栏过渡修复：** 修正 shade 的范围和叠放关系：欢迎/中性页的 shade 现在铺满整个 1920×720 面板，并位于品牌黄光之上（shade z6，lamp z4，title z5），和导航页中 map/shade 的关系一致，负责把底缘逐渐压暗到 Trip；品牌 lamp 的绘制矩形从 `[340,250,1240,375]` 延伸到底部（y=720），`LIGHT` shader 的 floor glow 也在 floor 下方对称延伸，不再被 625 裁断，黄光能真正投到 Trip 区域后再被 shade 渐隐。地图模式 shade 不变；`Theme colors` 不再改变欢迎灯颜色，欢迎灯保留原温度色。
+- **欢迎页黄光/底栏过渡修复：** 修正 shade 的范围和叠放关系：欢迎/中性页的 shade 覆盖 `1920×660`，从 y≈564 渐隐到 y=660，正好在原车 `SPORT / D` 的 GEAR cutout（y=660..720）之前变成黑色，和导航页在地图底边（约 656）渐隐到黑的关系一致；品牌 lamp 的绘制矩形也从 `[340,250,1240,375]` 延伸到 y=660，`LIGHT` shader 的 floor glow 在 floor 下方对称延伸到 660，不再被 625 裁断。原车 GEAR 是矩形 cutout，会挖穿所有图层，不能直接在其上叠 shade；现在它落在与导航页相同的黑底上，边界不再明显。地图模式 shade 不变；`Theme colors` 不再改变欢迎灯颜色，欢迎灯保留原温度色。
 - **Layer：** 仍为 **64 / 64**；没有新增图层；没有新增 25 ms pump。
 - **版本：** App id 仍是 `meridian_cluster`，版本 **0.3.0**；`meridian_cluster_beta` 仍是 0.2.7 实验组件，不随本版发布。
 - **借鉴来源：** 配色、动态歌词、里程选项、限速牌形状与熄火立即结算的思路参考 CN-beta 0.2.14（`meridian_tc`，GPL-3.0-or-later，基于 upstream 0.1.15）；实现按本分支架构重写。

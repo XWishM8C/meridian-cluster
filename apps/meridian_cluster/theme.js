@@ -28,7 +28,7 @@ const S = require('./shaders');
 
 const LEAN = Math.tan(20 * Math.PI / 180);
 const MAP = [144, 0].concat(FULL);                           // the map's window, as large as the phone's picture in its full size
-const FULLSCREEN = [0, 0, 1920, 720];                         // the whole cluster panel, for the welcome/neutral shade
+const WELCOME_SHADE = [0, 0, 1920, 660];                      // ends where the native gear cut-out begins, like the map's 656-ish bottom
 /* where a picture of that size goes: into the window, in its middle, and never pulled up */
 const spot = (size) => { const k = Math.min(1, MAP[2] / size[0], MAP[3] / size[1]), w = Math.round(size[0] * k), h = Math.round(size[1] * k); return [MAP[0] + Math.round((MAP[2] - w) / 2), MAP[1] + Math.round((MAP[3] - h) / 2), w, h]; };
 /* the map's soft sides: [place, the way in]. At the top the large window follows the cluster's frame, which hangs 112 px into
@@ -452,7 +452,7 @@ class Theme {
     this.uniform(l, 'u_cell', on ? [0, 0, 0, 0] : cells.word);
     this.uniform(l, 'u_soft', on ? [0, 0, SOFT_W, SOFT_H] : cells.wordsoft);
     if (on) {
-      this.place(this.lamp, 340, 250, 1240, 470); // word and the whole floor halo down to the panel bottom (720); the rest is transparent
+      this.place(this.lamp, 340, 250, 1240, 410); // word and the whole floor halo down to the native gear line (660); the rest is transparent
       this.setLight(light.IN, light.IN.ms); if (this.style === 'road') this.uniform(this.lamp, 'u_mode', [0]);
     }
   }
@@ -581,13 +581,13 @@ class Theme {
     this.fade(G.back, 1, 200); this.fade(G.glass, 1, 0); this.fade(G.main, 1, 500);
     const to = V.size ? spot(V.size) : this.spot, fits = same(to, this.spot);                     // another size: the window changes behind the veil
     this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy, welcomeSettled = V.body === 'welcome' && !this.play;
-    // One merged SHADE layer: on welcome/neutral it covers the whole panel and sits over the brand halo (lamp z4,
-    // title z5), just as the map's shade sits over the map. The bottom edge therefore fades the floor glow into the
-    // trip line instead of ending in a bright hard cut. On the map it stays the window's soft edge.
+    // One merged SHADE layer: on welcome/neutral it covers the panel down to the native gear cut-out (y660) and sits
+    // over the brand halo (lamp z4, title z5), just as the map's shade sits over the map. The bottom edge therefore
+    // fades the floor glow into the same black line the map uses. On the map it stays the window's soft edge.
     const shadeOn = welcomeSettled || (!veiled && !(this.play && this.play.name === 'in'));
     this.flag(this.shade, shadeOn);
     const shadeZ = welcomeSettled ? 6 : 2; if (this.shadeZ !== shadeZ) { this.shadeZ = shadeZ; this.cr.set(this.shade.ref, { z: shadeZ }); }
-    const shadeTarget = welcomeSettled ? FULLSCREEN : (!fits && veiled ? to : this.spot);
+    const shadeTarget = welcomeSettled ? WELCOME_SHADE : (!fits && veiled ? to : this.spot);
     if (!this.shadeRect || !same(shadeTarget, this.shadeRect)) { this.shadeRect = shadeTarget.slice(); this.place(this.shade, shadeTarget[0], shadeTarget[1], shadeTarget[2], shadeTarget[3]); const su = shadeOf(shadeTarget); this.uniform(this.shade, 'u_side', su.u_side); this.uniform(this.shade, 'u_top', su.u_top); }
     if (!fits && veiled) this.spot = to;
     this.window(V.window);

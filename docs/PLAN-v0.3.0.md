@@ -15,7 +15,7 @@
 - 自动熄火立即结算、**取消自动离场灯**；手动 `Stop theme` 保留离场灯；**不做** 10 秒后补离场灯；结算仍为全屏暗底，窄条不做。
 - `signStyle` 已纳入，修改现有 `SIGN` shader（`u_wide`），不新增图层/shader。
 - 未加入：手动 ECO learn、卡片大小、滚动/切歌动画开关、`tripSummary` 开关、地图来源重写。
-- 追加视觉修复（用户反馈，最终版）：欢迎/中性页 shade 铺满 `1920×720` 并放在品牌黄光之上（z6 > lamp z4 > title z5），与导航页 map/shade 的关系一致，底缘由 shade 渐隐；品牌 lamp 的绘制矩形从 `[340,250,1240,375]` 向下延伸到 `[340,250,1240,470]`（到 y=720），并将 `LIGHT` shader 的 floor glow 从只画 `h > 0` 的线上方改为 floor 上下对称，使黄光能投影到 Trip、不再被 y=625 裁断。此前把 shade 放到灯下会导致黄光直接亮到 Trip、失去导航页的渐隐，已回退。`Theme colors` 不再改欢迎灯颜色；因 scene 的 value 上限已到 32，欢迎灯颜色用 theme 内部 `lampColor` 传递，不新增 value/layer。
+- 追加视觉修复（用户反馈，最终版）：欢迎/中性页 shade 覆盖 `1920×660` 并位于品牌黄光之上（z6 > lamp z4 > title z5），在原生 GEAR cutout（y=660）之前渐隐到黑，匹配导航页约 656 的底边处理；品牌 lamp 和 `LIGHT` floor glow 也延伸到 y=660。原车 GEAR 是矩形 cutout、挖穿所有图层，不能直接叠加 shade；现在与导航页一样落在黑底上。此前把 shade 放到灯下或把灯延到 720 都会让黄光冲入原生挡位块，已回退。`Theme colors` 不再改欢迎灯颜色；因 scene 的 value 上限已到 32，欢迎灯颜色用 theme 内部 `lampColor` 传递，不新增 value/layer。
 
 ## 1. 决策摘要
 
