@@ -30,7 +30,7 @@ class Car {
     const w = {}, ctx = vm.createContext({ window: w, Math, Float32Array, Uint8Array, Array, Object, String, Number, console, performance: { now: () => Date.now() } });
     ['map.js', 'sim.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(o.prototype, 'js', f), 'utf8'), ctx));
     this.w = w; this.map = new w.PhoneMap({ getContext: () => null }); this.sim = new w.Sim(this.map);
-    this.us = true; this.mode = 'COMFORT'; this.app = 'apple'; this.frozen = null; this.running = true; this.missing = {}; this.shy = {}; this.songId = 0; this.own = { tires: WANT.slice(), open: [], volume: 14 };      // own: what the simulation does not have
+    this.us = true; this.mode = 'COMFORT'; this.app = 'apple'; this.frozen = null; this.running = true; this.missing = {}; this.shy = {}; this.songId = 0; this.own = { tires: WANT.slice(), open: [], volume: 14, limit: null };      // own: what the simulation does not have
     this.truth = {};
     this.scene('city');
     this.last = Date.now();
@@ -42,6 +42,8 @@ class Car {
   event(name) { if (name === 'song') this.sim.nextSong(); if (name === 'call') this.sim.ring(); if (name === 'warn') this.sim.warn(); if (name === 'pause') this.sim.playing = !this.sim.playing;
     const o = this.own; if (name === 'tire') { o.tires = o.tires[1] < 2.3 ? WANT.slice() : [2.42, 2.14, 2.7, 2.72]; if (this.frozen) this.frozen.tires = o.tires.slice(); } if (name === 'door') { o.open = o.open.length ? [] : ['FL']; if (this.frozen) this.frozen.open = o.open.slice(); } if (name === 'louder') o.volume = Math.min(57, o.volume + 1); if (name === 'softer') o.volume = Math.max(0, o.volume - 1); if (name === 'off') o.off = !o.off;
     if (name === 'warn' && this.frozen) this.frozen.message = !!this.sim.message;      // "Happens" works in a still scenario too
+    if (name === 'limit120') { this.us = false; o.limit = 120; if (this.frozen) { this.frozen.limit = 120; this.frozen.us = false; } }
+    if (name === 'limitOff') { o.limit = null; if (this.frozen) { this.frozen.limit = STILL.limit; this.frozen.us = this.us; } }
   }
   hold(h) { Object.assign(this.sim.held, h); }
   still(t) { const id = this.sent.songId; this.frozen = Object.assign({}, STILL, t); this.resend(); this.sent.songId = id; }      // the head unit writes a cover once per song
@@ -62,7 +64,7 @@ class Car {
     const left = (s.turns[5].s + 900 - s.s + s.len * 2) % s.len + 9200, song = s.radio ? this.w.RADIO : this.w.SONGS[s.song];
     const guided = s.guided && !!n.turn, o = this.own;
     return Object.assign({ us: this.us, tires: o.tires, want: WANT, open: o.open, volume: o.volume, next: 0, wayKm: 412 + Math.floor(s.s / 1000), s: s.s, v: s.v, kmh: s.v * 3.6, rpm: s.stopped ? 0 : s.rpm, oil: s.oil, water: s.water, out: s.outside, fuel: s.fuel, rangeKm: s.fuel * 440 * 1.609344, odoKm: 39137 + s.s / 1000,
-      eco: 24.8, limit: this.us ? mph : EU[mph], cruise: s.cruise ? (this.us ? s.cruise : Math.round(s.cruise * 1.609)) : 0, cruiseOn: true, phone: s.phone, map: s.phone, guided, app: this.app,
+      eco: 24.8, limit: o.limit != null ? o.limit : (this.us ? mph : EU[mph]), cruise: s.cruise ? (this.us ? s.cruise : Math.round(s.cruise * 1.609)) : 0, cruiseOn: true, phone: s.phone, map: s.phone, guided, app: this.app,
       gear: s.pos === 'P' ? 'P' : 'D' + s.gear, condition: this.name === 'cold' && s.since < 1.9 ? 8 : 10, mode: this.mode, blink: s.blink, belt: s.belt > 0,
       turn: guided ? { type: n.turn.type, road: n.turn.road, exit: n.turn.exit, big: n.turn.big, d: n.d } : null, leftM: left, leftS: left / 14.6,
       song: { title: song.title, artist: song.artist, len: song.len, art: song.art, at: s.songAt, radio: !!s.radio }, songNew: s.songNew || 0, playing: s.playing,
