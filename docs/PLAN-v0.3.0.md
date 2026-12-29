@@ -13,6 +13,8 @@
 
 再后续 0.3.2（提交 `f727e70`）：Left card 移除 Chassis 底盘页，仅保留 Performance / Tyres；旧 `chassis`/`sport`/`all` 保存值分别迁移为 Off / Performance / Performance + Tyres。Release 运行 `52573235650` 已发布正式版 **0.3.2**（`meridian_cluster@0.3.2.tgz`）；Beta 仍保持 `0.2.7`。
 
+0.3.3 歌词与音频流修复（提交 `55b5606` + `092e07b`）：对照 CN-beta 补 `track.js` 曲目身份、`Scroll long text` 长文字滚动、CarPlay metadata 数字 key 解析；歌词/后到元数据不再重开音乐大卡；封面长时间中断后可恢复；`Unknown`/`未知曲目` 占位标题按无音频流处理；删除 Chassis 专用 `gc` 层，63/64。完整 bench 186/186 通过；Release 运行 `52586483997` 已发布正式版 **0.3.3**（`meridian_cluster@0.3.3.tgz`）；Beta 仍保持 `0.2.7`。
+
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
 已实现决定（与初稿的差异）：
