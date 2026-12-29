@@ -732,6 +732,27 @@ test('off: retained map or audio stays; when it goes away the page falls to neut
   await still({ phone: false, map: false, guided: false, turn: null, song: null, call: null, kmh: 0, rpm: 700, gear: 'P', condition: 10 });
   await reads({ theme: true, speed: '0' }, 9000);
 });
+test('off: manual pages still explain why they are empty, and paused media stays audio', async () => {
+  await app({ saved: BASE_SAVED, restart: true });
+  await still(Object.assign({ kmh: 0, rpm: 700, condition: 10, gear: 'P' }, NO_SOURCE));
+  await reads({ theme: true, speed: '0' }, 9000);
+  await car({ go: { kmh: 0, rpm: 0, condition: 5, gear: 'P' } });
+  await reads(Object.assign({}, NEUTRAL, { hint: null }), 9000);          // Auto still leaves the neutral page clean
+  await set({ content: 'nav', map: 'on' });
+  await reads({ hint: 'Content: Navigation', hintBaseline: 120 });
+  await reads(Object.assign({}, NEUTRAL, { hint: 'Waiting for your phone', hintBaseline: 520 }), 5000);
+  await set({ content: 'audio' });
+  await reads({ hint: 'Content: Audio', hintBaseline: 120 });
+  await reads(Object.assign({}, NEUTRAL, { hint: 'Play music on the car or your phone', hintBaseline: 520 }), 5000);
+  // A paused song is still audio: Audio keeps it, and it does not take Navigation's place.
+  await still(Object.assign({}, SONG_FIX, { playing: false, phone: false, map: false, guided: false, turn: null, kmh: 0, rpm: 0, condition: 5, gear: 'P' }));
+  await reads({ 'big.title': 'Paper Lanterns', 'on.big.cover': true, hint: null, map: false, hosted: false, speed: '0' }, 9000);
+  await set({ content: 'nav' });
+  await reads(Object.assign({}, NEUTRAL, { hint: 'Waiting for your phone', hintBaseline: 520, 'on.big.cover': null, 'on.back': null }), 9000);
+  await set({ content: 'auto' });
+  await reads({ hint: null, 'big.title': 'Paper Lanterns' }, 9000);
+  await still({}); await reads(DRIVE, 9000);
+});
 test('off: no summary shows the neutral page under the goodbye light', async () => {
   await still(Object.assign({ kmh: 0, rpm: 700, gear: 'P', condition: 10 }, NO_SOURCE)); await reads(Object.assign({ speed: '0' }, NEUTRAL), 9000);
   await wait(12500);
@@ -849,6 +870,24 @@ test('bench button: replay the personalized welcome, then keep the welcome page'
       if (v.content !== 'audio' || v.modes !== 'sport' || v.autostart !== 'off') throw new Error('preview changed saved preferences');
     }
   } finally { await still({}); await app({ saved: BASE_SAVED, restart: true }); await reads(DRIVE, 9000); }
+});
+test('content: an empty manual page waits for the welcome light to end before its hint', async () => {
+  await coldEntrance(NO_SOURCE, { content: 'nav' });
+  await until('the opening light', lit, 9000);
+  const all = await film((s) => !lit(s) && s.hint === 'Waiting for your phone', 9000);
+  if (all.some(([ms, s]) => lit(s) && s.hint)) throw new Error('hint was drawn under the opening light');
+  await reads(Object.assign({}, WELCOME_ANY, { hint: 'Waiting for your phone', hintBaseline: 520 }), 5000);
+  await still({}); await reads(DRIVE, 9000);
+});
+test('shade: the welcome page shows only the bottom fade once the welcome light is over', async () => {
+  await coldEntrance(NO_SOURCE);
+  await until('the opening light', lit, 9000);
+  const all = await film((s) => !lit(s) && s.light(960, 620) < 0.5, 9000);
+  if (all.some(([ms, s]) => lit(s) && s.light(960, 620) < 0.999)) throw new Error('bottom shade showed under the welcome light');
+  const s = await look();
+  if (s.light(960, 20) < 0.999 || s.light(200, 300) < 0.999 || s.light(1700, 300) < 0.999) throw new Error('welcome page got side or top shade; only the bottom is wanted');
+  await reads(Object.assign({}, WELCOME_ANY, { hint: null }), 5000);
+  await still({}); await reads(DRIVE, 9000);
 });
 test('content: the first move ends the greeting for this boarding', async () => {
   await coldEntrance(NO_SOURCE); await until('opening light', lit, 9000); await reads(WELCOME, 7000);

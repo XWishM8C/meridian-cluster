@@ -88,7 +88,7 @@ class Theme {
     this.rival = null; this.askedAt = -1e9; this.readyAt = 0;   // rival: the name of another theme on the cluster, null until the service has said
     this.ready = false; this.quarantine = ''; this.missing = ''; this.live = false; this.hostWhy = ''; this.refused = 0; this.dark = false; this.panel = ''; this.panels = 0;
     this.litAt = null; this.trouble = '';                       // since when the cluster is lit, and what the service holds against an app after the cluster went dark
-    this.hosted = ''; this.spot = MAP; this.mapper = { at: 0, there: true }; this.map = null; this.mapAt = -1e9; this.message = false; this.messageAt = 0; this.hole = false;
+    this.hosted = ''; this.spot = MAP; this.shadeZ = 2; this.mapper = { at: 0, there: true }; this.map = null; this.mapAt = -1e9; this.message = false; this.messageAt = 0; this.hole = false;
     this.last = { n: null, fast: false, three: false, over: false, rpm: 0, near: 0, fill: -1, dx: 0 }; this.V = null; this.e = new Fade(0); this.open = false; this.up = new Fade(0); this.loud = false; this.beat = false;
     this.play = null; this.warm = null; this.states = new Map(); this.there = 0; this.onAt = 0; this.left = false; this.gearAt = 0; this.kept = null; this.cut = false;      // cut: BMW has taken the screen back in the middle of the welcome. play: the light, { name: 'in' or 'out', at: when it began, 0 while it waits }
     this.hintTop = false;                                       // the hint line is currently the top content toast
@@ -549,7 +549,7 @@ class Theme {
     if ((this.greets || holding) && !V.call && !V.notice && !V.message) {
       // Mask only what the driver sees. Keep the requested host and picture size live behind the veil;
       // after the hold use the newest view, not a queued song or a stale navigation choice.
-      V = Object.assign({}, V, { body: V.sum ? 'trip' : 'welcome', map: false, song: null, card: false, turn: null, hint: '' });
+      V = Object.assign({}, V, { body: V.sum ? 'trip' : 'welcome', map: false, song: null, card: false, turn: null });
     }
     /* Welcome! <name> belongs to a new boarding for ten seconds, while no content has been shown
      * and the car has not moved. Everything after that is the neutral MERIDIAN page until the
@@ -572,7 +572,10 @@ class Theme {
     const moving = now - this.mapAt < 1100, late = moving && !V.map ? 550 : 0;                   // what was there leaves first, then the map comes; and the other way round
     this.fade(G.back, 1, 200); this.fade(G.glass, 1, 0); this.fade(G.main, 1, 500);
     const to = V.size ? spot(V.size) : this.spot, fits = same(to, this.spot);                     // another size: the window changes behind the veil
-    this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy; this.shade.forEach((l) => this.flag(l, !veiled));
+    this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy, welcomeSettled = V.body === 'welcome' && !this.play;
+    // No map edge to soften on the welcome/neutral page: show only the bottom shade once the yellow welcome light is over. It fades the lower glow into the foot line; the main light and title stay clear.
+    this.shade.forEach((l, i) => this.flag(l, !veiled || (welcomeSettled && i === 2)));
+    const shadeZ = welcomeSettled ? 6 : 2; if (this.shadeZ !== shadeZ) { this.shadeZ = shadeZ; this.cr.set(this.shade[2].ref, { z: shadeZ }); }
     if (!fits && veiled) { this.spot = to; sides(to).forEach((s, i) => { this.place(this.shade[i], s[0][0], s[0][1], s[0][2], s[0][3]); this.uniform(this.shade[i], 'u_ax', s[1]); }); }
     this.window(V.window);
 
@@ -624,7 +627,7 @@ class Theme {
     /* a short content toast uses the hint line at the top, over the cards; ordinary hints stay at the bottom */
     if (V.toast && !this.hintTop) { this.place(this.hint, 660, 120 - this.hint.base, 600); this.cr.set(this.hint.ref, { z: 18 }); this.hintTop = true; }
     else if (!V.toast && this.hintTop && (V.hint || !G.hint.vis)) { this.place(this.hint, 660, 520 - this.hint.base, 600); this.cr.set(this.hint.ref, { z: 5 }); this.hintTop = false; }
-    const hintText = V.toast || V.hint;
+    const hintText = V.toast || (this.play ? '' : V.hint);      // an empty page explains itself once the welcome light is over
     if (hintText) { this.write(this.hint, this.needs('a27', hintText) ? this.fit('a27', hintText, 600, false).s : L.put('a27', hintText)); this.tint(this.hint, V.toast ? C.ink : this.back.on ? C.soft : C.dim); } this.fade(G.hint, hintText ? 1 : 0, 550, late);
     if (G.trip.goal) { const units = [u('distance', 'n33', 'mi', 'km'), getLanguage() === 'en' ? L.unit('n33', 'min') : this.part('n33', tr('min', '分钟', '分'))]; const p = []; V.trip.forEach((s, i) => p.push([180 * i, 'n33', L.icon(i ? 'timeword' : 'tripword') + L.icon('ruletrip')], [1 + 180 * i, 'n33', L.put('n33', s) + units[i]])); this.write(this.trip, L.line(p)); }
     if (V.card !== this.cardSeen) { this.cardSeen = V.card; this.log.info('theme: card ' + (V.card ? 'open' : 'close') + ' requested'); }
