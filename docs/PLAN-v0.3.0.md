@@ -9,6 +9,8 @@
 
 用户确认后已合入 main、完成本地发布验证并推送；Release 工作流 `52552558221` 已发布正式版 `meridian_cluster` 0.3.0（仅正式组件；Beta 保持 0.2.7）。首次 Release 运行 `52552217769` 因 CI 的 kit 字体覆盖检查失败而跳过发布；补齐新描述所需字形后，push CI 全通过，第二次 Release 成功。
 
+后续 0.3.1 补丁（提交 `928e491` + `6f5cb2b`）：欢迎/离场灯期间保持原生 GEAR 挡位显示，修复手动 Stop theme 的黑块；补全 `Opening animation` 与 v0.2.9/v0.3.0 新设置项的中文/日文及中文构建目录翻译。Release 运行 `52567582711` 已发布正式版 **0.3.1**（`meridian_cluster@0.3.1.tgz`）；Beta 仍保持 `0.2.7`。
+
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
 已实现决定（与初稿的差异）：
