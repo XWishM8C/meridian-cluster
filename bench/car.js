@@ -30,7 +30,7 @@ class Car {
     const w = {}, ctx = vm.createContext({ window: w, Math, Float32Array, Uint8Array, Array, Object, String, Number, console, performance: { now: () => Date.now() } });
     ['map.js', 'sim.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(o.prototype, 'js', f), 'utf8'), ctx));
     this.w = w; this.map = new w.PhoneMap({ getContext: () => null }); this.sim = new w.Sim(this.map);
-    this.us = true; this.mode = 'COMFORT'; this.app = 'apple'; this.frozen = null; this.running = true; this.missing = {}; this.shy = {}; this.songId = 0; this.own = { tires: WANT.slice(), open: [], volume: 14, limit: null };      // own: what the simulation does not have
+    this.us = true; this.mode = 'COMFORT'; this.app = 'apple'; this.frozen = null; this.running = true; this.missing = {}; this.shy = {}; this.songId = 0; this.trackKey = null; this.own = { tires: WANT.slice(), open: [], volume: 14, limit: null };      // own: what the simulation does not have
     this.truth = {};
     this.scene('city');
     this.last = Date.now();
@@ -46,7 +46,7 @@ class Car {
     if (name === 'limitOff') { o.limit = null; if (this.frozen) { this.frozen.limit = STILL.limit; this.frozen.us = this.us; } }
   }
   hold(h) { Object.assign(this.sim.held, h); }
-  still(t) { const id = this.sent.songId; this.frozen = Object.assign({}, STILL, t); this.resend(); this.sent.songId = id; }      // the head unit writes a cover once per song
+  still(t) { this.frozen = Object.assign({}, STILL, t); this.resend(); }      // a resend keeps the same track id; only a new song gets a new one
   go(t) { if (this.frozen) Object.assign(this.frozen, t); }                      // from still to moving: only what is new goes to the app
   resend() { this.sent = {}; this.due = {}; }
   set(o) { if (o.us !== undefined) this.us = o.us; if (o.mode) this.mode = o.mode; if (o.app) this.app = o.app; if (o.running !== undefined) this.running = o.running; if (o.missing) { this.missing = o.missing; this.resend(); } if (o.shy) { this.shy = o.shy; this.resend(); } }
@@ -118,9 +118,9 @@ class Car {
     put('dest', 2000, I.guide, 'finalDestinationInfo', { travelTime: route ? r(t.leftS) : 0xffffffff }, 'Main_Instance');
     if (this.o.picture) this.o.picture(!!t.map);
     // the song: the head unit's own two lines, and CarPlay's player with title, artist, cover, state and place
-    const s = t.song || { title: '', artist: '', at: 0, len: 0 }, id = s.title + '|' + s.artist;
-    if (this.sent.songId !== id) {
-      this.sent.songId = id; this.songId++;
+    const s = t.song || { title: '', artist: '', at: 0, len: 0 }, id = s.track || (s.title + '|' + s.artist);
+    if (this.trackKey !== id) {                                 // resends keep the same HMI trackId, like the car does
+      this.trackKey = id; this.songId++;
       if (this.o.coverDir && s.art !== undefined && !this.missing.cover) {
         const from = path.join(__dirname, 'covers', s.art + '.jpg'), to = path.join(this.o.coverDir, 'cover_' + (s.radio ? 'TUNER' : 'MGU_MediaEngineWifi') + '_' + this.songId + '.jpg');
         try { fs.writeFileSync(to, fs.readFileSync(from)); } catch (e) { /* made by the bake page */ }

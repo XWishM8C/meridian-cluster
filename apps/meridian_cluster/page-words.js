@@ -90,6 +90,10 @@ const SETTINGS = {
     daily: ['Performance + Tyres', '性能 + 胎压', 'パフォーマンス + タイヤ'],
     all_off: ['Performance + Tyres + Off', '性能 + 胎压 + 不显示', 'パフォーマンス + タイヤ + 非表示'],
   } },
+  scroll: { label: ['Scroll long text', '长文字滚动', '長い文字をスクロール'], options: {
+    on: ['On', '开启', 'オン'],
+    off: ['Off', '关闭', 'オフ'],
+  } },
   content: { label: ['Cluster content', '仪表盘内容', 'メーターの表示内容'], options: CONTENT },
   lyrics: { label: ['Live lyrics', '实时歌词', 'ライブ歌詞'], options: {
     off: ['Off', '关闭', 'オフ'],

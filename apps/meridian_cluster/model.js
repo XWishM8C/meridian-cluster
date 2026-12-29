@@ -123,6 +123,7 @@ class Model {
   /* since: while the light welcomes the driver, only messages that have come after it began count */
   view(since) {
     const now = mono(), wall = Date.now(), F = this.o.feed, c = F.car, on = (k) => this.o.set(k) !== 'off', V = {};
+    V.scroll = on('scroll');
     const us = V.us = { speed: this.us('speed'), distance: this.us('distance'), temp: this.us('temp'), fuel: this.us('fuel') };
     const deg = (t) => String(Math.round(us.temp ? t * 1.8 + 32 : t)), far = (km) => { const x = us.distance ? km / MILE : km; return x < 99.95 ? x.toFixed(1) : String(Math.round(x)); };
     V.limit = c.limit ? { n: c.limit.value, us: c.limit.us } : null;

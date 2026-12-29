@@ -184,7 +184,7 @@ class Theme {
   /* a line no wider than room: { s, w }. With paged glyphs this scrolls or ends in "…" through han.line. */
   fit(set, text, room, scroll) {
     text = String(text == null ? '' : text);
-    if (this.needs(set, text)) return this.han.line(this.L, set, text, room, !!scroll, mono());
+    if (this.han && this.han.ready && this.han.slots[set] && (scroll || this.needs(set, text))) return this.han.line(this.L, set, text, room, !!scroll, mono());
     return this.L.fit(set, text, room);
   }
   /* a part of a composed line: glyph codes for this set, including paged glyphs when it needs them. */
@@ -758,7 +758,7 @@ class Theme {
     // while somebody turns the volume, it stands where the artist does, and the line under the song is its level
     const level = (font, set) => L.icon('speaker' + font + (V.volume === 0 ? 0 : V.volume > 33 ? 2 : 1)) + L.put(set, V.volume);
     const lines = (w, a, b, room, ring, v) => {
-      this.write(w.title, this.fit(a, title, room, false).s); this.write(w.sub, loud && v ? level(v[0], v[1]) : this.fit(b, sub, room, false).s); if (v) { this.tint(w.sub, loud ? C.ink : C.dim); if (began) this.appear(w.sub); } this.tint(w.title, ink); this.uniform(w.bar, 'u_f', copper); const ringL = w.phone || w.media; if (ringL) this.uniform(ringL, 'u_ring', [ring && call && call.ring ? 1 : 0]);
+      this.write(w.title, this.fit(a, title, room, V.scroll).s); this.write(w.sub, loud && v ? level(v[0], v[1]) : this.fit(b, sub, room, V.scroll).s); if (v) { this.tint(w.sub, loud ? C.ink : C.dim); if (began) this.appear(w.sub); } this.tint(w.title, ink); this.uniform(w.bar, 'u_f', copper); const ringL = w.phone || w.media; if (ringL) this.uniform(ringL, 'u_ring', [ring && call && call.ring ? 1 : 0]);
     };
     if (foot) {
       lines(this.foot, 't29', 'a24', 459, true, ['T4', 'v25']); lines(this.card, 't35', 'a27', 321, true, ['T3', 'v28']); this.uniform(this.foot.bar, 'u_t', line);
@@ -770,7 +770,7 @@ class Theme {
     if (quiet) {
       const Q = this.quiet, narrow = !!V.turn, room = narrow ? 390 : 440, d = bar ? 0 : 22;
       this.track(Q.title, 0); this.track(Q.sub, 0); lines(Q, 't48', 'a32', room, false);
-      const w = bar ? room : Math.min(room, Math.max(this.fit('t48', title, room, false).w, this.fit('a32', call ? tr('Incoming call', '来电', '着信') : sub, room, false).w)), x = Math.round((narrow ? 940 : 960) - (266 + w) / 2), tx = x + 266;
+      const w = bar ? room : Math.min(room, Math.max(this.fit('t48', title, room, V.scroll).w, this.fit('a32', call ? tr('Incoming call', '来电', '着信') : sub, room, V.scroll).w)), x = Math.round((narrow ? 940 : 960) - (266 + w) / 2), tx = x + 266;
       this.place(Q.media, x, 168); this.mediaMode(Q.media, !!call); this.place(Q.title, tx, 250 + d - Q.title.base, 460); this.place(Q.sub, tx, 296 + d - Q.sub.base, 460); this.place(Q.bar, tx, bar ? 338 : 346, bar ? w : Math.max(w, 260), 4); this.place(Q.times, tx, (bar ? 378 : 390) - Q.times.base);
       this.flag(Q.media, true); this.flag(Q.bar, bar || loud); this.flag(Q.times, bar || loud);
       const grey = this.back.on ? C.soft : C.dim; this.tint(Q.sub, grey); this.tint(Q.times, loud ? C.ink : grey); if (began) this.appear(Q.times);      // lighter where the cover is behind them

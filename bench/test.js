@@ -527,6 +527,7 @@ test('songs: a new one opens the card for six seconds', async () => {
   const t = Date.now(); await until('the card to close', (s) => !s.on.card && s['foot.title'] === 'Northern Line', 9000); if (Date.now() - t < 4500) throw new Error('the card was open for only ' + (Date.now() - t) + ' ms');
 });
 test('songs: titles of every kind', async () => {
+  await set({ scroll: 'off' });
   const long = 'Symphony No. 9 in D minor, Op. 125 "Choral": IV. Finale. Presto – Allegro assai – Alla marcia – Andante maestoso';
   /* Japanese titles are drawn by the paged CJK/kana atlas (han.js), which bench/eyes cannot decode; tools/test-i18n.js covers them. */
   for (const [title, artist, a, b] of [[long, long, /^Symphony No\. 9.*…$/, /^Symphony No\. 9.*…$/], ['Группа крови', 'Кино', /./, /./], ['Μια πόλη', 'Ελένη', 'Music', /^$|undefined/], ['🔥🔥🔥', 'Mira Holt', 'Mira Holt', /^$|undefined/],
@@ -564,7 +565,9 @@ test('songs: the newest cover, in a folder full of old ones', async () => {
 });
 /* Which song a cover goes to. A line is what happens, [ms, a station or song] or [ms, 'phone' | 'tuner', cover], and then every title and cover the
  * driver sees. All lines run at the same time, on the real clock. */
-const at = (t, album) => ({ uiType: 'TWO_LINES', firstLineText: t, firstLineType: 'TITLE', secondLineText: album || '', secondLineType: 'ALBUM' }), tuned = (t) => ({ uiType: 'THREE_ROWS_TEXT', firstLineText: t, secondLineText: 'FM' });
+let nextTrackId = 0; const trackIds = {};
+const trackIdOf = (t, album) => { const k = t + '|' + (album || ''); if (!trackIds[k]) trackIds[k] = ++nextTrackId; return trackIds[k]; };
+const at = (t, album) => ({ trackId: trackIdOf(t, album), uiType: 'TWO_LINES', firstLineText: t, firstLineType: 'TITLE', secondLineText: album || '', secondLineType: 'ALBUM' }), tuned = (t) => ({ uiType: 'THREE_ROWS_TEXT', firstLineText: t, secondLineText: 'FM' });
 const WHOSE = [
   ['a station without one, the next one\'s 400 ms before its name', [[0, tuned('KEXP')], [1200, 'tuner', 4], [1600, tuned('Harbor')]], 'KEXP -, Harbor 4'],
   ['a station without one, the next one\'s 150 ms before its name', [[0, tuned('KEXP')], [2050, 'tuner', 4], [2200, tuned('Harbor')]], 'KEXP -, Harbor 4'],
@@ -605,6 +608,60 @@ test('lyrics: the player\'s live line sits in the artist line, with a stable son
   await set({ lyrics: 'on' });
   await still(alone({ title: 'Another Song', lyric: 'Another line' })); await reads({ 'big.title': 'Another Song', 'big.sub': 'Another line' }, 9000);
   await set({ lyrics: 'off' }); await still(Object.assign({}, ALONE, { song: null })); await reads({ 'big.title': 'MERIDIAN' }, 9000);
+});
+test('lyrics: a cleared line and a multi-line payload do not leave stale text', async () => {
+  const base = { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 0, at: 71, radio: false };
+  const alone = (more) => Object.assign({}, ALONE, { song: Object.assign({}, base, more) });
+  await set({ lyrics: 'on' });
+  await still(alone({ lyric: 'A line' })); await reads({ 'big.sub': 'A line' }, 9000);
+  await still(alone({ lyric: '' })); await reads({ 'big.sub': 'Mira Holt' }, 9000);
+  await still(alone({ lyric: '[00:01.00]One\n[00:02.00]Two' })); await reads({ 'big.sub': 'Mira Holt' }, 9000);
+  await still(alone({ lyric: '[00:03.00]Three' })); await reads({ 'big.sub': 'Three' }, 9000);
+});
+test('songs: a long lyric scrolls when enabled and truncates when disabled', async () => {
+  const base = { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 0, at: 71, radio: false };
+  const line = 'We drove through the long night and the city lights kept rolling on and on until the morning came';
+  const alone = (more) => Object.assign({}, ALONE, { song: Object.assign({}, base, more) });
+  await set({ lyrics: 'on', scroll: 'on' });
+  await still(alone({ lyric: line }));
+  const a = await until('the long lyric', (s) => typeof s['big.sub'] === 'string' && s['big.sub'].length > 0, 6000);
+  await wait(1400); const b = (await look())['big.sub'];
+  if (a['big.sub'] === b) throw new Error('the long lyric did not scroll');
+  if (String(a['big.sub']).indexOf('…') >= 0 || String(b).indexOf('…') >= 0) throw new Error('the scrolling line was truncated');
+  await set({ scroll: 'off' }); await wait(700); const c = (await look())['big.sub'];
+  if (String(c).slice(-1) !== '…') throw new Error('with scrolling off, the long lyric should end in an ellipsis: ' + c);
+});
+test('songs: late title and lyric updates on one track do not reopen the card', async () => {
+  await set({ scroll: 'off', lyrics: 'on' });
+  const base = { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 1, at: 20, radio: false, track: 'same-track' };
+  await still({ song: base });
+  await reads({ 'card.title': 'Paper Lanterns' }, 9000);
+  await until('the card to close', (s) => !s.on.card && s['foot.title'] === 'Paper Lanterns', 9000);
+  await still({ song: Object.assign({}, base, { title: 'Paper Lanterns (Live)', lyric: 'A new line' }) });
+  await stays('the card stays closed', (s) => !s.on.card, 1800);
+  await reads({ 'foot.sub': 'A new line' }, 6000);
+});
+test('songs: Unknown shells from CarPlay are no audio stream', async () => {
+  await still({ song: { title: 'Unknown', artist: 'Unknown Artist', len: 0, at: 0, art: undefined, radio: false } });
+  await reads({ 'big.title': null, 'foot.title': null }, 9000);
+  await still({ song: { title: 'Real Song', artist: 'Real Artist', len: 214, at: 20, art: 0, radio: false } });
+  await reads({ 'foot.title': 'Real Song' }, 9000);
+});
+test('cover behind the music: late title metadata on one track keeps its cover', async () => {
+  const base = { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 1, at: 20, radio: false, track: 'same-cover' };
+  await still(Object.assign({ song: base }, ALONE)); await isBehind(1);
+  await still(Object.assign({ song: Object.assign({}, base, { title: 'Paper Lanterns (Live)', lyric: 'A line' }) }, ALONE));
+  await reads({ 'on.big.cover': true }, 4000); await isBehind(1);
+});
+test('cover behind the music: a cover arriving after a long interruption is taken', async () => {
+  const dir = path.join((await call('GET', '/state')).tmp, 'covers');
+  fs.readdirSync(dir).forEach((f) => fs.unlinkSync(path.join(dir, f)));      // nothing for this song yet, and no old cover may be borrowed
+  const base = { title: 'A Long Silence', artist: 'Mira Holt', len: 214, art: undefined, at: 20, radio: false, track: 'late-cover' };
+  await still(Object.assign({ song: base }, ALONE));
+  await reads({ 'big.title': 'A Long Silence', 'on.back': null }, 6000);
+  await wait(16500);
+  fs.writeFileSync(path.join(dir, 'cover_MGU_MediaEngineWifi_late.jpg'), fs.readFileSync(path.join(__dirname, 'covers', '4.jpg')));
+  await until('the late cover to be taken', (s) => s.on.back, 10000); await isBehind(4);
 });
 test('cover behind the music: the next station\'s, there before its name', async () => {
   const dir = path.join((await call('GET', '/state')).tmp, 'covers'), on = (title, artist) => still(Object.assign({ song: { title, artist, len: 0, at: 0, art: undefined, radio: true } }, ALONE));

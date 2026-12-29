@@ -1,3 +1,12 @@
+**Meridian G22 0.3.3 — 歌词/长文字滚动、封面恢复与 CarPlay 空流修复**
+
+- **歌词与曲目身份：** 对照 CN-beta 的 `track_tc.js` 补上独立曲目身份；同一曲目的歌词更新、后到的标题/艺术家元数据不会再被当成新歌，不会反复展开音乐大卡；播放器明确清空当前歌词时立即清除旧行；多行歌词串不再拼接。歌词仍只使用播放器通过 CarPlay 发来的当前行，不联网、不做 LRC 时间轴推算。
+- **滚动长文字：** 新增 `Scroll long text`（默认开）；歌名/歌词超宽时按 45 px/s 在可视窗口内滚动，关闭时以 `…` 截断。此前 `han.js` 已经有滚动函数，但缺少设置项与音乐文字的接线。
+- **封面恢复：** 同一曲目的后到元数据不重置封面；长时间中断/恢复后封面文件重新出现时继续找回，不再一直停在默认封面。
+- **CarPlay 空流：** `Unknown` / `Unknown Artist` / `未知曲目` 等占位曲目视为无音频流；暂停中的真实曲目仍保留。
+- **图层：** 删除 Chassis 专用的 `gc` 层，当前 **63 / 64** 图层。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.3**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
+
 **Meridian G22 0.3.2 — Left card 移除 Chassis 底盘页**
 
 - **Left card：** 移除 Chassis（底盘）页，左侧小卡仅保留 Performance 与 Tyres。设置选项为 Off / Performance / Tyres / Performance + Tyres / Performance + Tyres + Off（默认）；滚轮仍只循环所选左卡。

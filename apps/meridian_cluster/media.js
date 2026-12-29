@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { mono } = require('./motion');
+const { Track } = require('./track');
 const jpeg = require('./jpeg');
 
 const HMI = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState', PLAYER = 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
@@ -17,8 +18,14 @@ const get = (o, k) => (o !== null && typeof o === 'object' ? o[k] : undefined);
 const clean = (s) => (s === undefined || s === null || typeof s === 'object' ? '' : String(s).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\ufeff]/g, '').replace(/[\s\u00a0\u2000-\u200a\u202f\u3000]+/g, ' ')
   .replace(/\s*[•·|]\s*(Hi-?Res )?(Lossless|Dolby Atmos|Dolby Audio)\s*$/i, '').trim());
 const same = (a, b) => a !== '' && a.toLowerCase() === b.toLowerCase();
-/* a live lyric line from the player: one short line, without a leading [mm:ss] stamp. No lookup, no timing source. */
-const lyricLine = (s) => { const x = clean(s); if (!x || x.length > 220) return ''; return x.replace(/^\[\d{1,2}:\d{2}([.:]\d+)?\]\s*/, '').trim(); };
+/* CarPlay media services use "Unknown"/"Unknown Artist"/localized equivalents after an audio source is forced
+ * off. Those are not a playable item: treat them as no audio stream instead of drawing an unknown track. */
+const PLACEHOLDER = /^(?:(?:unknown|no|not|untitled|none|null|n\/?a|-+|—+)(?:\s+(?:title|track|song|artist|album|name))?|未知(?:曲目|歌曲|艺术家|藝術家|标题|標題|艺人|藝人|曲名|アーティスト)?|未知名|未命名|无标题|无题|無題|不明|タイトル不明|アーティスト不明|曲名不明|未知の曲)$/i;
+const isPlaceholder = (s) => {
+  const x = clean(s).replace(/^[\s"'“”‘’()[\]{}<>]+|[\s"'“”‘’()[\]{}<>]+$/g, '').trim();
+  return !!x && PLACEHOLDER.test(x);
+};
+const clearPlaceholder = (s) => (isPlaceholder(s) ? '' : s);
 /* a line that is only a frequency: "91.7 FM", "FM 91.7", "90.8 MHz", "1010 AM" */
 const FREQUENCY = /^\W*((FM|AM)\s*)?\d{2,4}([.,]\d{1,2})?\s*(MHz|kHz|FM|AM)?(\s*HD\s?\d?)?\W*$/i;
 const TUNED = /^\W*((FM|AM)\s*\d{2,4}([.,]\d{1,2})?|\d{2,4}([.,]\d{1,2})?\s*(MHz|kHz|FM|AM))(\s*HD\s?\d?)?\W*$/i;      // with its band: "1979" alone is a song
@@ -36,16 +43,17 @@ function songOf(menu, player, phone, phoneConnected) {
   if (/THREE_ROWS/.test(ui) || TUNED.test(M[0])) {
     const all = [M[1], M[2], L[0].s, L[1].s, clean(get(player, 'threeRowText')), M[0]].filter((s) => s);
     const station = all.filter((s) => !FREQUENCY.test(s))[0] || all[0] || '';
-    if (!station) return null;
+    if (!station || isPlaceholder(station)) return null;
     const second = all.filter((s) => !same(s, station) && !FREQUENCY.test(s))[0] || all.filter((s) => !same(s, station))[0] || '';
-    return { title: station, artist: second, album: '', radio: true, key: 'radio|' + (TUNED.test(M[0]) ? M[0] : station), phone: false };
+    return { title: station, artist: clearPlaceholder(second), album: '', radio: true, key: 'radio|' + (TUNED.test(M[0]) ? M[0] : station), phone: false };
   }
   const line = (t) => { const x = L.filter((l) => l.t === t && l.s)[0]; return x ? x.s : ''; };
   let title = line('TITLE'), artist = line('ARTIST'); const album = line('ALBUM');
   if (!title && !artist && !album && ui !== 'UNDEFINED') { title = L[0].s; artist = L[1].s; }
   if (!title && !artist) {                                   // the head unit names nothing: the phone's player may
-    if (phoneConnected === false || !P.title || (ui === 'UNDEFINED' && P.playing !== true)) return null;
-    return { title: P.title, artist: P.artist || '', album: P.album || '', radio: false, key: P.title + '|' + (P.artist || ''), phone: true };
+    const pt = clearPlaceholder(clean(P.title)), pa = clearPlaceholder(clean(P.artist));
+    if (phoneConnected === false || !pt || (ui === 'UNDEFINED' && P.playing !== true)) return null;
+    return { title: pt, artist: pa, album: clearPlaceholder(clean(P.album)), radio: false, key: pt + '|' + pa, phone: true };
   }
   if (!title) {
     if (P.title && (!P.artist || same(P.artist, artist) || same(P.album || '', album))) title = P.title;
@@ -55,7 +63,15 @@ function songOf(menu, player, phone, phoneConnected) {
   }
   const ours = same(P.title || '', title);
   if (!artist && ours) artist = P.artist || '';
-  return { title, artist, album: album || (ours ? P.album || '' : ''), radio: false, key: title + '|' + artist, phone: ours };
+  // An "Unknown" shell with no usable artist is not a playable item; a real artist keeps the title (or the
+  // artist becomes the title when only a placeholder title arrived).
+  if (isPlaceholder(title)) {
+    if (!artist || isPlaceholder(artist)) return null;
+    title = artist; artist = '';
+  }
+  artist = clearPlaceholder(artist);
+  const cleanAlbum = clearPlaceholder(album || (ours ? P.album || '' : ''));
+  return { title, artist, album: cleanAlbum, radio: false, key: title + '|' + artist, phone: ours };
 }
 
 /* elapsed and total seconds, or null */
@@ -81,7 +97,7 @@ class Media {
   constructor(o) {
     this.o = o; this.log = o.log; this.subs = []; this.stopped = false;
     this.menu = this.player = null; this.phone = { title: '', artist: '', album: '', line: '', playing: null, time: null, timeAt: 0 };
-    this.lyric = null;                                        // { key, text, at }: the last line the player sent for this song
+    this.track = new Track();                                 // identity survives lyric and late metadata updates
     this.progress = null; this.progressAt = -1e9; this.movedAt = -1e9;
     this.want = null; this.wantAt = 0; this.wantWall = 0; this.file = null; this.looking = false; this.lookedAt = -1e9; this.found = undefined; this.busy = false;
     this.past = null; this.shownCover = null;                 // the song before: { wall, radio, cover }; the picture that is up
@@ -102,8 +118,17 @@ class Media {
     }, () => { this.menu = this.player = this.progress = null; });
     watch(PLAYER, 'CarPlayMedia', {
       currentItemMetadata: (v) => {
-        const m = {}; (Array.isArray(v) ? v : Object.keys(v || {}).map((k) => v[k]).filter(Array.isArray)[0] || []).forEach((e) => { const val = get(e, 'value'); m[String(get(e, 'key')).toUpperCase()] = clean(typeof val === 'object' ? get(val, 'stringValue') : val); });
-        P.title = m.TITLE || ''; P.artist = m.ARTIST || ''; P.album = m.ALBUM || '';
+        const m = Object.create(null), names = { 3: 'TITLE', 5: 'ARTIST', 7: 'ALBUM', 9: 'ALBUM_ARTIST', 32: 'PERFORMER' };
+        const list = Array.isArray(v) ? v : Object.keys(v || {}).map((k) => v[k]).filter(Array.isArray)[0] || [];
+        list.forEach((e) => {
+          const val = get(e, 'value'), raw = get(e, 'key'), k = get(raw, 'name') || get(raw, 'value') || raw;
+          const name = names[k] || String(k).toUpperCase();
+          const value = typeof val === 'string' ? val : get(val, 'stringValue') || get(get(val, 'value'), 'stringValue');
+          // Titles and artists are cleaned (as the HMI fields already are). A lyric payload with line breaks is a
+          // multi-line blob, not a live line, so keep it out instead of joining it into one long line.
+          if (typeof value === 'string' && !(/LYRIC/i.test(name) && /[\r\n]/.test(value))) m[name] = clean(value);
+        });
+        P.title = m.TITLE || ''; P.artist = m.ARTIST || m.ALBUM_ARTIST || m.PERFORMER || ''; P.album = m.ALBUM || '';
         P.line = m.CURRENT_LYRIC || m.LYRIC_LINE || m.LYRICS || m.LYRIC || '';
         this.once('phone', 'keys ' + Object.keys(m).join(', '));
       },
@@ -127,33 +152,18 @@ class Media {
   stop() { this.stopped = true; this.subs.forEach((s) => { try { if (s.res && s.res.shutdown) s.res.shutdown(); } catch (e) { /* gone */ } }); this.subs = []; }
   once(k, s) { this.told = this.told || {}; if (this.told[k]) return; this.told[k] = true; this.log.info('media: ' + s); }
 
-  /* The player may put a live line in an explicit field, in the third row, or in the phone's metadata.
-   * This is not a lyric service: when the player sends nothing, the artist stays. A line is held for a short
-   * time so a brief metadata gap does not make the text flicker. */
-  lyricOf(s, now) {
-    if (!s || s.radio) { this.lyric = null; return ''; }
-    const H = this.player || {}, P = this.phone || {};
-    let text = lyricLine(H.currentLyric || H.lyricLine || H.lyrics || H.lyric || (s.phone ? P.line : ''));
-    if (!text) {
-      const third = lyricLine(H.threeRowText || H.thirdLineText || get(this.menu, 'thirdLineText'));
-      if (third && third !== s.title && third !== s.artist && third !== s.album) text = third;
-    }
-    if (text) {
-      if (!this.lyric || this.lyric.key !== s.key || this.lyric.text !== text) this.lyric = { key: s.key, text, at: now };
-      else this.lyric.at = now;
-      return text;
-    }
-    if (this.lyric && this.lyric.key === s.key && now - this.lyric.at < 18000) return this.lyric.text;
-    this.lyric = null; return '';
-  }
-
   /* about ten times a second. Only an explicit disconnect invalidates phone-only metadata:
    * the head unit can still be playing local music, and some cars don't report a phone connection. */
   tick(phoneConnected) {
     const now = mono();
     this.subs.forEach((s) => { if (!s.res) return; const on = !!s.res.available; if (on !== s.was) { s.was = on; if (!on) s.clear(); } });
-    const s = songOf(this.menu, this.player, this.phone, phoneConnected);
-    if (s) s.lyric = this.lyricOf(s, now);
+    const base = songOf(this.menu, this.player, this.phone, phoneConnected);
+    // Third-row text is sometimes supplied only by the top-level HMI menu.
+    const row = clean(get(this.menu, 'thirdLineText'));
+    const meta = row && !get(this.player, 'threeRowText') && !get(this.player, 'thirdLineText') ? Object.assign({}, this.player, { thirdLineText: row }) : this.player;
+    const prev = this.track.kind;
+    const s = this.track.read(base, meta, this.phone, this.progress && now - this.progressAt < 3500 ? this.progress : null, now);
+    if (prev !== this.track.kind && this.track.kind) this.once('line-' + this.track.kind, 'dynamic text via ' + this.track.kind);
     if ((s && s.key) !== (this.want && this.want.key)) {
       if (this.want && now - this.wantAt > 300) this.past = { wall: this.wantWall, radio: this.want.radio, cover: this.found !== undefined };      // shorter: a name still being put together
       this.want = s; this.wantAt = now; this.wantWall = Date.now(); this.found = undefined; this.early = false; this.lookedAt = -1e9;
@@ -164,7 +174,11 @@ class Media {
     // A cover closer to this song than to the last one is held back by take() until age >= patience - 300;
     // look again in that window, or the 250 ms throttle can skip it and tick() emits the title without the cover.
     const waiting = this.found === undefined && age > patience(this.want) - 300 && age < patience(this.want);
-    if ((this.found === undefined ? age < 15000 : this.early && age < 5000) && age > 250 && (waiting || now - this.lookedAt > (age < 3000 ? 250 : 1000))) this.look();
+    // A coverless song keeps looking at a quiet pace: a connection that comes back after a long interruption
+    // can still restore the cover instead of leaving the drawn placeholder up forever.
+    const retrying = this.found === undefined && shown && age >= 15000;
+    const scan = this.found === undefined ? (age < 15000 || retrying) : this.early && age < 5000;
+    if (scan && age > 250 && (waiting || now - this.lookedAt > (retrying ? 4000 : age < 3000 ? 250 : 1000))) this.look();
     // If the waiting look is still running at the deadline, wait for its answer instead of emitting the title bare.
     const ready = this.found !== undefined || (age > patience(this.want) && !this.looking);
     if (!shown && age > 300 && ready && !this.busy) {
@@ -198,26 +212,27 @@ class Media {
    * written after the name still takes its place. An album keeps its cover from song to song. */
   take(f, want) {
     const F = this.file, P = this.past, old = !!F && F.id === f.id, ahead = this.wantWall - f.t, age = mono() - this.wantAt;
+    const sameSong = old && !!want.title && F.title === want.title && F.artist === want.artist;
     if (this.found !== undefined && (old || ahead > 0)) return;
     if (want.radio && ENGINE.test(f.name) || old && !F.picture) return;                          // the phone's; one that could not be read
     if (ahead <= 0 && this.song && this.song.key === want.key && Date.now() - f.t < EARLY) { this.lookedAt -= Date.now() - f.t; return; }      // the title is up without it: it can be the next song's, so a moment later
-    if (ahead > 0 && !(old && (F.key === want.key || want.album && F.album === want.album))) {
+    if (ahead > 0 && !(old && (F.key === want.key || sameSong || want.album && F.album === want.album))) {
       const during = !!P && f.t >= P.wall, near = during && f.t - P.wall >= ahead, open = during && !P.cover && !(P.radio && ENGINE.test(f.name));
       if (old ? !near || ahead > EARLY : want.radio ? ahead > 5000 || !!P && !near : open && !near) return;
       if ((old || open) && age < patience(want) - 300) return;
     }
     this.early = ahead > 0;
-    if (old) { F.key = want.key; this.found = F.picture; return; }
+    if (old) { F.key = want.key; F.title = want.title; F.artist = want.artist; this.found = F.picture; return; }
     this.busy = true;
     fs.readFile(f.path, (e, buf) => {
       const t0 = mono();
       try {
         if (e) throw e;
         const again = F && F.picture && F.bytes.equals(buf), p = again ? F.picture : jpeg.decode(buf);      // written once more: the same picture
-        this.file = { id: f.id, key: want.key, album: want.album, picture: p, bytes: buf };
+        this.file = { id: f.id, key: want.key, album: want.album, title: want.title, artist: want.artist, picture: p, bytes: buf };
         if (this.want && this.want.key === want.key) this.found = p;
         this.once('cover', 'cover ' + p.width + ' x ' + p.height + ', decoded in ' + Math.round(mono() - t0) + ' ms');
-      } catch (err) { this.file = { id: f.id, key: want.key, album: want.album, picture: null }; this.once('bad cover', 'a cover could not be read: ' + (err && err.message || err)); }
+      } catch (err) { this.file = { id: f.id, key: want.key, album: want.album, title: want.title, artist: want.artist, picture: null }; this.once('bad cover', 'a cover could not be read: ' + (err && err.message || err)); }
       this.busy = false;
     });
   }
