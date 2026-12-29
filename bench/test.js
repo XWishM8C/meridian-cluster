@@ -936,7 +936,7 @@ test('shade: the welcome page shows the whole shade once the welcome light is ov
   if (s.light(960, 700) >= 0.999) throw new Error('welcome shade stops above the trip line');
   const raw = await call('GET', '/scene'), layers = raw.scene.items.filter((i) => i.type === 'layer');
   const sh = layers.filter((i) => i.fs && i.fs.indexOf('uniform vec4 u_side, u_top') >= 0)[0], la = layers.filter((i) => i.fs && i.fs.indexOf('u_glow') >= 0)[0];
-  if (!sh || !la || sh.w !== 1920 || sh.h !== 720 || sh.z >= la.z) throw new Error('shade order/geometry: ' + JSON.stringify({ shade: sh && [sh.w, sh.h, sh.z], lamp: la && la.z }));
+  if (!sh || !la || sh.w !== 1920 || sh.h !== 720 || sh.z >= la.z || la.y + la.h < 720) throw new Error('shade/light geometry: ' + JSON.stringify({ shade: sh && [sh.w, sh.h, sh.z], lamp: la && [la.y, la.h, la.z] }));
   await reads(Object.assign({}, WELCOME_ANY, { hint: null }), 5000);
   await still({}); await reads(DRIVE, 9000);
 });

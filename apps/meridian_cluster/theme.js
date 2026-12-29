@@ -452,7 +452,7 @@ class Theme {
     this.uniform(l, 'u_cell', on ? [0, 0, 0, 0] : cells.word);
     this.uniform(l, 'u_soft', on ? [0, 0, SOFT_W, SOFT_H] : cells.wordsoft);
     if (on) {
-      this.place(this.lamp, 340, 250, 1240, 375); // word and the whole floor halo; the rest of the final frame is transparent
+      this.place(this.lamp, 340, 250, 1240, 470); // word and the whole floor halo down to the panel bottom (720); the rest is transparent
       this.setLight(light.IN, light.IN.ms); if (this.style === 'road') this.uniform(this.lamp, 'u_mode', [0]);
     }
   }
