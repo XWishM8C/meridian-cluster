@@ -40,7 +40,7 @@ class Car {
 
   scene(name) { this.frozen = null; this.name = name; this.sim.reset(name); this.resend(); this.running = true; }
   event(name) { if (name === 'song') this.sim.nextSong(); if (name === 'call') this.sim.ring(); if (name === 'warn') this.sim.warn(); if (name === 'pause') this.sim.playing = !this.sim.playing;
-    const o = this.own; if (name === 'tire') o.tires = o.tires[1] < 2.3 ? WANT.slice() : [2.42, 2.14, 2.7, 2.72]; if (name === 'door') o.open = o.open.length ? [] : ['FL']; if (name === 'louder') o.volume = Math.min(100, o.volume + 1); if (name === 'softer') o.volume = Math.max(0, o.volume - 1); if (name === 'off') o.off = !o.off;
+    const o = this.own; if (name === 'tire') o.tires = o.tires[1] < 2.3 ? WANT.slice() : [2.42, 2.14, 2.7, 2.72]; if (name === 'door') o.open = o.open.length ? [] : ['FL']; if (name === 'louder') o.volume = Math.min(57, o.volume + 1); if (name === 'softer') o.volume = Math.max(0, o.volume - 1); if (name === 'off') o.off = !o.off;
   }
   hold(h) { Object.assign(this.sim.held, h); }
   still(t) { const id = this.sent.songId; this.frozen = Object.assign({}, STILL, t); this.resend(); this.sent.songId = id; }      // the head unit writes a cover once per song

@@ -94,8 +94,8 @@ const read = {
     });
     return ['FL', 'FR', 'RL', 'RR', 'trunk', 'hood'].filter((k) => out[k]);
   },
-  /* the volume of the speakers in front, 0 to 100 */
-  volume: (v) => { const sink = get(v, 'sinkID'), n = num(get(v, 'volume')); return (sink !== undefined && num(sink) !== 1) || n === null || n < 0 || n > 100 ? null : Math.round(n); },
+  /* the volume of the speakers in front: the head unit sends 0..57 steps; shown 0..100 */
+  volume: (v) => { const sink = get(v, 'sinkID'), n = num(get(v, 'volume')); return (sink !== undefined && num(sink) !== 1) || n === null || n < 0 || n > 57 ? null : Math.round(n * 100 / 57); },
   /* how far the trip computer has counted since its last reset, in whole km */
   way: (v) => { const n = num(get(v, 'wayPassed')); return n === null || n < 0 || n >= 65535 ? null : n; },
   /* arrival, from the phone's route: seconds and meters, each may be missing */
