@@ -2,7 +2,7 @@
   "id": "meridian_cluster",
   "title": "Meridian G22",
   "description": "A map-first gauge cluster theme calibrated for the BMW G22 420i (B48, 184 PS / 135 kW, 6,000 rpm redline, 59 L tank). The phone's map across the screen, speed and revs on two glass panels, oil and water temperature, the song and the next turn. Needs the cluster renderer and Maps on cluster.",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "vendor": "custom",
   "license": "GPL-3.0-or-later",
   "loggingId": "OAMR",
@@ -69,7 +69,7 @@
       ]
     },
     "de.bmw.infotainment.drivingexcitement.FES": {
-      "_optional": "drive mode, for the setting that keeps the theme to some modes",
+      "_optional": "drive mode, for the setting that keeps the theme to some modes and for the theme colors",
       "statusFESVehicleDynamicSwitchHMI": "rs",
       "statusActualValueTorque2": "rs",
       "statusSwitchDriveDynamicSport2": "rs"
@@ -298,6 +298,23 @@
       ]
     },
     {
+      "key": "lyrics",
+      "label": "Live lyrics",
+      "type": "choice",
+      "default": "off",
+      "markDefault": true,
+      "options": [
+        [
+          "off",
+          "Off"
+        ],
+        [
+          "on",
+          "On: show text sent by the player"
+        ]
+      ]
+    },
+    {
       "key": "wheel",
       "label": "Steering-wheel roller",
       "type": "choice",
@@ -353,6 +370,31 @@
       ]
     },
     {
+      "key": "palette",
+      "label": "Theme colors",
+      "type": "choice",
+      "default": "copper",
+      "markDefault": true,
+      "options": [
+        [
+          "copper",
+          "Copper"
+        ],
+        [
+          "mode",
+          "Follow the drive mode"
+        ],
+        [
+          "sport",
+          "Sport red"
+        ],
+        [
+          "eco",
+          "ECO ice blue"
+        ]
+      ]
+    },
+    {
       "key": "unit_speed",
       "label": "Speed in",
       "type": "choice",
@@ -383,6 +425,30 @@
         [
           "us",
           "Miles"
+        ]
+      ]
+    },
+    {
+      "key": "distanceMode",
+      "label": "Lower left distance",
+      "type": "choice",
+      "default": "odo",
+      "aliases": {
+        "tank": "bc"
+      },
+      "markDefault": true,
+      "options": [
+        [
+          "odo",
+          "Odometer"
+        ],
+        [
+          "bc",
+          "Since refueling"
+        ],
+        [
+          "drive",
+          "Current drive"
         ]
       ]
     },
@@ -485,6 +551,27 @@
         [
           "off",
           "Off"
+        ]
+      ]
+    },
+    {
+      "key": "signStyle",
+      "label": "Speed limit sign",
+      "type": "choice",
+      "default": "auto",
+      "markDefault": true,
+      "options": [
+        [
+          "auto",
+          "Automatic"
+        ],
+        [
+          "circle",
+          "Circle"
+        ],
+        [
+          "rect",
+          "Rectangle"
         ]
       ]
     },

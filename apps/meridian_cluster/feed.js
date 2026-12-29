@@ -49,10 +49,10 @@ const read = {
     const x = raw * 0.1;
     return /^1$|100_?KM$/.test(unit) ? x : /^2$|MPG_?UK$/.test(unit) ? 282.481 / x : /^3$|MPG_?US$/.test(unit) ? 235.215 / x : /^4$|KM_?S?_?L$/.test(unit) ? 100 / x : null;
   },
-  /* sport, calm, or null while the car gives no mode */
+  /* sport, eco, calm, or null while the car gives no mode */
   mode: (v) => {
     const m = get(v, 'actualValueModeDrivingExperience'), n = num(m);
-    if (typeof m === 'string' && n === null) return /SPORT/.test(m) ? 'sport' : /SIGNAL|INVALID|INIT|UNFILLED/.test(m) || !m ? null : 'calm';
+    if (typeof m === 'string' && n === null) return /SPORT/.test(m) ? 'sport' : /ECO|OEK(O|ONOM)/i.test(m) ? 'eco' : /SIGNAL|INVALID|INIT|UNFILLED/.test(m) || !m ? null : 'calm';
     return n === null || n <= 0 ? null : [1, 2, 3, 15, 16, 23, 28].indexOf(n) >= 0 ? 'sport' : n < 31 ? 'calm' : null;
   },
   /* cruise control: { set, on } or null. The set speed comes with its two halves swapped */
@@ -117,7 +117,7 @@ const read = {
 class Feed {
   constructor(o) {
     this.o = o; this.log = o.log; this.subs = []; this.stopped = false; this.said = {}; this.lines = {};
-    this.car = { kmh: null, rpm: null, oil: null, water: null, outside: null, condition: null, stage: null, liters: null, rangeKm: null, mileage: null, average: null, way: null, tires: null, wanted: null, doors: [], sport: null, cruise: null, limit: null, next: null, goal: { s: null, m: null, at: 0 }, torque: null, boost: null, gLat: null, gLong: null, steer: null, slope: null };
+    this.car = { kmh: null, rpm: null, oil: null, water: null, outside: null, condition: null, stage: null, liters: null, rangeKm: null, mileage: null, average: null, way: null, tires: null, wanted: null, doors: [], sport: null, driveMode: null, cruise: null, limit: null, next: null, goal: { s: null, m: null, at: 0 }, torque: null, boost: null, gLat: null, gLong: null, steer: null, slope: null };
     this.at = { kmh: 0, rpm: 0 }; this.limitTill = 0; this.next = { n: null, till: 0 }; this.class_ = { n: null, key: '', at: 0, done: false, sum: 0 }; this.classUs = null;      // classUs: whether the car's speed classes are mph, once the camera has shown it
     this.trip = { km: 0, ms: 0, idle: 0, from: null }; this.rough = 0;      // from: the trip computer when this drive began. rough: how far its rounding can be off
     this.volume = { n: null, at: -1e9 };                     // at: when somebody turned it
@@ -179,7 +179,7 @@ class Feed {
       },
       statusActualValueTorque2: (v) => { this.few('torque', v); c.torque = read.torque(v); },
       statusSwitchDriveDynamicSport2: (v) => { this.few('boost', v); c.boost = read.boost(v); }
-    }, () => { this.modeSeen = null; c.sport = null; c.torque = null; c.boost = null; });
+    }, () => { this.modeSeen = null; c.sport = null; c.driveMode = null; c.torque = null; c.boost = null; });
     watch('accel', CDS2, '1', {
       statusLongitudinalAccelerationMassCenter: (v) => { c.gLong = read.gLong(v); },
       statusLateralAccelerationMassCenter: (v) => { c.gLat = read.gLat(v); }
@@ -309,7 +309,8 @@ class Feed {
     const keep = this.still(), rest = this.resting();
     Object.keys(this.gone).forEach((k) => { if (!keep || (!rest && now - this.gone[k] > 2500)) { c[k] = null; delete this.gone[k]; } });      // the word that the car is off may come a little after
     if (this.vague && this.isOff() && this.speed() >= 3) { c.condition = null; this.off = null; }     // it drives, so it cannot be off
-    if (this.modeSeen !== null && now - this.modeAt > 1200) c.sport = this.modeSeen === 'sport';      // the switch runs through other modes on its way
+    if (!this.modeSeen) { c.sport = null; c.driveMode = null; }
+    else if (now - this.modeAt > 1200) { c.sport = this.modeSeen === 'sport'; c.driveMode = this.modeSeen; }      // the switch runs through other modes on its way
     if (this.fresh && !keep && c.kmh !== null) this.fresh = false;                                // it drives: too late for a welcome
     this.seek(now); this.classes(now); c.next = this.ahead(this.next.n);
     if (this.next.n !== null && (now > this.next.till || !c.limit || (c.next && c.next.value === c.limit.value))) { this.next.n = null; c.next = null; }      // it is told once: it has come by then, or it was on another road

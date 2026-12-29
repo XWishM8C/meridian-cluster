@@ -198,7 +198,7 @@ const SEG = 'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; retu
 
 /* the speed limit: the American plate, or the round sign of the rest of the world. Below it the next one, small, with an
  * arrow that says ahead. u_next: how much of that is to be seen */
-const SIGN = make('sign', OVER + ROUND + SEG + ART + 'uniform float u_us, u_next;\n' +
+const SIGN = make('sign', OVER + ROUND + SEG + ART + 'uniform float u_us, u_next; uniform vec2 u_wide;\n' +
   'void main() {\n' +
   '  vec2 p = v_uv * u_r.zw - 41.0, q = p - vec2(0.0, 67.0);\n' +
   '  vec4 o = vec4(0.0);\n' +
@@ -207,16 +207,16 @@ const SIGN = make('sign', OVER + ROUND + SEG + ART + 'uniform float u_us, u_next
   '    float r = length(q);\n' +
   '    over(o, vec3(0.7765, 0.8118, 0.8510), clamp(2.0 - min(seg(q, vec2(-33.0, 13.0), vec2(-33.0, -12.0)), seg(vec2(abs(q.x + 33.0), q.y), vec2(7.0, -4.0), vec2(0.0, -12.0))), 0.0, 1.0));\n' +
   '    if (u_us > 0.5) {\n' +
-  '      over(o, paper, clamp(inside(q, vec2(17.0, 21.0), 5.0) + 0.5, 0.0, 1.0));\n' +
-  '      over(o, ink, clamp(1.25 - abs(inside(q, vec2(14.6, 18.6), 3.4)), 0.0, 1.0));\n' +
+  '      over(o, paper, clamp(inside(q, vec2(17.0 + u_wide.y, 21.0), 5.0) + 0.5, 0.0, 1.0));\n' +
+  '      over(o, ink, clamp(1.25 - abs(inside(q, vec2(14.6 + u_wide.y, 18.6), 3.4)), 0.0, 1.0));\n' +
   '    } else {\n' +
   '      over(o, paper, clamp(21.5 - r, 0.0, 1.0));\n' +
   '      over(o, red, clamp(2.9 - abs(r - 18.0), 0.0, 1.0));\n' +
   '    }\n' +
   '    o *= u_next;\n' +
   '  } else if (u_us > 0.5) {\n' +
-  '    over(o, paper, clamp(inside(p, vec2(31.0, 39.0), 8.0) + 0.5, 0.0, 1.0));\n' +
-  '    over(o, ink, clamp(1.6 - abs(inside(p, vec2(27.6, 35.6), 5.6)), 0.0, 1.0));\n' +
+  '    over(o, paper, clamp(inside(p, vec2(31.0 + u_wide.x, 39.0), 8.0) + 0.5, 0.0, 1.0));\n' +
+  '    over(o, ink, clamp(1.6 - abs(inside(p, vec2(27.6 + u_wide.x, 35.6), 5.6)), 0.0, 1.0));\n' +
   '    over(o, ink, art(p + vec2(28.0, 32.0)));\n' +
   '  } else {\n' +
   '    float r = length(p);\n' +
@@ -381,13 +381,15 @@ const LIGHT = make('light', ART + SPAN + GRAIN + 'uniform vec4 u_line, u_beam, u
   '      vec2 q = vec2(X, h - 1.0) / u_glow.x;\n' +
   '      if (abs(q.y) < 62.0 && q.x < 150.0) o += (COPPER * 0.75 * cube(length(q / vec2(150.0, 62.0))) + HOT * cube(length(q / vec2(26.0, 15.0)))) * u_beam.w;\n' +
   '    }\n' +
-  '    if (u_glow.z + u_glow.y > 0.0 && d < 0.0 && h > 0.0) {\n' +
+  '    if (u_glow.z + u_glow.y > 0.0 && d < 0.0) {\n' +
   '      float in_ = clamp(-d - 7.5, 0.0, 1.0);\n' +
-  '      o += COPPER * u_glow.z * in_ * cube(length(vec2(X / 620.0, h / 330.0)));\n' +
-  '      vec2 q = p - vec2(960.0 - floor(u_cell.z * 0.5), 282.0), r = (q - vec2(u_cell.z * 0.5, 22.0)) * 0.25 + u_soft.zw * 0.5;\n' +
-  '      float ink = u_cell.z > 0.0 ? u_glow.y : 0.78 * u_greetingAlpha;\n' +  // empty crisp cell: native text supplies the face, this layer just its halo
-  '      if (ink > 0.0 && r.x > 0.5 && r.y > 0.5 && r.x < u_soft.z - 0.5 && r.y < u_soft.w - 0.5)\n' +
-  '        o += (vec3(0.9569, 0.9686, 0.9804) * art(q) + COPPER * 0.5 * texture2D(u_atlas, (u_soft.xy + r) * u_px).r) * ink * in_;\n' +
+  '      o += COPPER * u_glow.z * in_ * cube(length(vec2(X / 620.0, h / 330.0)));\n' +  // mirrored below the floor too, onto the trip strip
+  '      if (h > 0.0) {\n' +
+  '        vec2 q = p - vec2(960.0 - floor(u_cell.z * 0.5), 282.0), r = (q - vec2(u_cell.z * 0.5, 22.0)) * 0.25 + u_soft.zw * 0.5;\n' +
+  '        float ink = u_cell.z > 0.0 ? u_glow.y : 0.78 * u_greetingAlpha;\n' +  // empty crisp cell: native text supplies the face, this layer just its halo
+  '        if (ink > 0.0 && r.x > 0.5 && r.y > 0.5 && r.x < u_soft.z - 0.5 && r.y < u_soft.w - 0.5)\n' +
+  '          o += (vec3(0.9569, 0.9686, 0.9804) * art(q) + COPPER * 0.5 * texture2D(u_atlas, (u_soft.xy + r) * u_px).r) * ink * in_;\n' +
+  '      }\n' +
   '    }\n' +
   '    if (o.r > 0.002) o = max(o + grain(p), 0.0);\n' +
   '  }\n' +

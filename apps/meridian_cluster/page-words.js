@@ -32,11 +32,22 @@ const SETTINGS = {
     sport: ['Sport only', '仅 Sport', 'Sport のみ'],
     calm: ['Every mode except Sport', '除 Sport 外的所有模式', 'Sport 以外のすべてのモード'],
   } },
+  palette: { label: ['Theme colors', '主题配色', 'テーマ配色'], options: {
+    copper: ['Copper', '固定铜棕', '固定カッパー'],
+    mode: ['Follow the drive mode', '跟随驾驶模式', '走行モードに追従'],
+    sport: ['Sport red', '固定运动红', '固定スポーツレッド'],
+    eco: ['ECO ice blue', '固定冰蓝', '固定アイスブルー'],
+  } },
   unit_speed: { label: ['Speed in', '车速单位', '速度の単位'], options: {
     us: ['mph', 'mph', 'mph'], metric: ['km/h', 'km/h', 'km/h'],
   } },
   unit_distance: { label: ['Distance in', '距离单位', '距離の単位'], options: {
     us: ['Miles', '英里', 'マイル'], metric: ['Kilometers', '公里', 'キロメートル'],
+  } },
+  distanceMode: { label: ['Lower left distance', '左下角里程', '左下の距離'], options: {
+    odo: ['Odometer', '总里程', '総走行距離'],
+    bc: ['Since refueling', '本次加油', '今回の給油以降'],
+    drive: ['Current drive', '本次行驶', '今回の走行'],
   } },
   unit_temp: { label: ['Temperature in', '温度单位', '温度の単位'], options: {
     us: ['Fahrenheit', '华氏度', '華氏'], metric: ['Celsius', '摄氏度', '摂氏'],
@@ -57,6 +68,11 @@ const SETTINGS = {
     off: ['Off', '关闭', 'オフ'],
   } },
   turns: { label: ['Turn card', '转向卡片', 'ターンカード'], options: { on: ['On', '开启', 'オン'], off: ['Off', '关闭', 'オフ'] } },
+  signStyle: { label: ['Speed limit sign', '限速牌样式', '制限速度標識'], options: {
+    auto: ['Automatic', '自动', '自動'],
+    circle: ['Circle', '圆形', '円形'],
+    rect: ['Rectangle', '长方形', '長方形'],
+  } },
   cold: { label: ['Rev limit while the oil is cold', '冷机油转速限制', 'オイル低温時の回転数制限'], options: { on: ['On', '开启', 'オン'], off: ['Off', '关闭', 'オフ'] } },
   messages: { label: ['Room for BMW\'s messages', '为 BMW 提示留出空间', 'BMW メッセージ用の余白'], options: {
     on: ['On: the foot line opens for them', '开启：有提示时展开底部栏', 'オン：メッセージがあると下部バーを開く'],
@@ -74,6 +90,10 @@ const SETTINGS = {
     all_off: ['All three + Off', '三种卡片 + 不显示', '3 種 + 非表示'],
   } },
   content: { label: ['Cluster content', '仪表盘内容', 'メーターの表示内容'], options: CONTENT },
+  lyrics: { label: ['Live lyrics', '实时歌词', 'ライブ歌詞'], options: {
+    off: ['Off', '关闭', 'オフ'],
+    on: ['On: show text sent by the player', '开启：显示播放器发送的文字', 'オン：プレーヤーが送る文字を表示'],
+  } },
   wheel: { label: ['Steering-wheel roller', '方向盘滚轮', 'ハンドルのローラー'], options: {
     content: ['Switch content', '切换内容', '内容を切り替え'],
     native: ['BMW\'s own lists', '原车列表', '車両のリスト'],

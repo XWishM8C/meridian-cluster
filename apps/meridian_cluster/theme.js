@@ -28,6 +28,7 @@ const S = require('./shaders');
 
 const LEAN = Math.tan(20 * Math.PI / 180);
 const MAP = [144, 0].concat(FULL);                           // the map's window, as large as the phone's picture in its full size
+const WELCOME_SHADE = [0, 0, 1920, 660];                      // ends where the native gear cut-out begins, like the map's 656-ish bottom
 /* where a picture of that size goes: into the window, in its middle, and never pulled up */
 const spot = (size) => { const k = Math.min(1, MAP[2] / size[0], MAP[3] / size[1]), w = Math.round(size[0] * k), h = Math.round(size[1] * k); return [MAP[0] + Math.round((MAP[2] - w) / 2), MAP[1] + Math.round((MAP[3] - h) / 2), w, h]; };
 /* the map's soft sides: [place, the way in]. At the top the large window follows the cluster's frame, which hangs 112 px into
@@ -92,6 +93,7 @@ class Theme {
     this.litAt = null; this.trouble = '';                       // since when the cluster is lit, and what the service holds against an app after the cluster went dark
     this.hosted = ''; this.spot = MAP; this.shadeZ = 2; this.shadeRect = null; this.mapper = { at: 0, there: true }; this.map = null; this.mapAt = -1e9; this.message = false; this.messageAt = 0; this.hole = false;
     this.last = { n: null, fast: false, three: false, over: false, rpm: 0, near: 0, fill: -1, dx: 0 }; this.V = null; this.e = new Fade(0); this.open = false; this.up = new Fade(0); this.loud = false; this.beat = false;
+    this.accent = C.copper; this.navAccent = C.copper; this.leftAccent = C.copper; this.leftGlassColor = C.copper; this.lampColor = of(COLORS.SILVER);
     this.play = null; this.warm = null; this.states = new Map(); this.there = 0; this.onAt = 0; this.left = false; this.gearAt = 0; this.kept = null; this.cut = false;      // cut: BMW has taken the screen back in the middle of the welcome. play: the light, { name: 'in' or 'out', at: when it began, 0 while it waits }
     this.forceGreet = false; this.forcePlay = false;             // one-shot: play the welcome light even when the car is not boarding (Start theme / opening preview)
     this.hintTop = false;                                       // the hint line is currently the top content toast
@@ -105,7 +107,7 @@ class Theme {
     this.greetArmed = true; this.greetSince = 0; this.greetSeen = false; this.greetMoved = false;
     this.greetNow = false; this.greetReplay = false; this.firstShow = true;
     this.greetCache = null; this.haloName = null;
-    this.sumVisibleAt = 0; this.sumShown = false; this.sumLead = 800;
+    this.sumVisibleAt = 0;
     const cr = this.cr = new ClusterRender(o.app, o.socket);
     cr.on('ready', () => {
       this.ready = true; this.dark = false; this.readyAt = mono(); this.rival = null; this.askedAt = -1e9; this.missing = ['texts', 'values', 'cuts', 'curves', 'hostLayers', 'hostLayout'].filter((k) => !cr[k]).join(', ');
@@ -269,7 +271,7 @@ class Theme {
     this.backs = [0, 1].map(() => cr.asset({ target: 'panel', format: 'rgba8', w: behind.W, h: behind.H, sampling: 'bilinear' })); this.backs.forEach((ref) => cr.pixels(ref, null, Buffer.alloc(behind.W * behind.H * 4)));      // a layer waits until all its pictures are there
     this.back = { picture: null, made: null, on: false }; this.cover(null, false);
 
-    D('grow', [0]); D('growL', [0]); D('live', [1]); D('over', [0]); D('fire', [0]); D('rpm', [0]); D('lim', [13]); D('engine', of(COLORS.SILVER)); D('road', C.copper); D('pause', [0]); D('song', [-1]); D('near', [0]); D('mix', [0]); D('next', [0]);
+    D('grow', [0]); D('growL', [0]); D('live', [1]); D('over', [0]); D('fire', [0]); D('rpm', [0]); D('lim', [13]); D('engine', of(COLORS.SILVER)); D('road', C.copper); D('navAccent', C.copper); D('pause', [0]); D('song', [-1]); D('near', [0]); D('mix', [0]); D('next', [0]);
     const g = (n, after, o) => this.group(n, after, o);
     g('back', 0); g('veil', 1375, { rest: 1 }); g('glass', 0); g('main', 1500); g('sign', 1500); g('range', 1500); g('fuel', 1500); g('cruise', 1500); g('oil', 1500); g('water', 1500); g('outside', 1500); g('mileage', 1500); g('flake', 1500); g('ready', 1500);
     g('foot', 1500); g('card', 1500); g('trip', 1500); g('scene', 1500); g('quiet', 1500); g('hint', 1500); g('turn', 1800, { slide: -14 }); g('lanes', 1800, { slide: -12 }); g('note', 1500); g('notice', 1500, { slide: 24 }); g('left', 1500); g('sum', 0); g('light', 0);
@@ -299,13 +301,13 @@ class Theme {
     this.sum = T(G.sum, 'n60', [460, SUM.y, 1000], C.ink, { z: 6, max: 128 });
 
     // the two panels
-    E(G.glass, S.PANEL, [0, 404, 585, 260], { z: 8, u: { u_x: [555], u_side: [-1] }, links: { u_c: 'road', u_grow: 'growL' } });
+    this.glassL = E(G.glass, S.PANEL, [0, 404, 585, 260], { z: 8, u: { u_x: [555], u_side: [-1], u_c: C.copper }, links: { u_grow: 'growL' } });
     E(G.glass, S.PANEL, [1335, 404, 585, 260], { z: 8, u: { u_x: [30], u_side: [1] }, links: { u_c: 'engine', u_grow: 'grow' } });
 
     // left: speed, cruise control's over the unit both count in, and the limit. Below them how far the fuel goes and how much of it the car takes
     this.number = T(G.main, 'speed', [14, 522, 320], C.ink, { z: 12, align: 'right', max: 4, px: 320, py: 112 });
     this.unit = T(G.main, 't27', [347, 522, 90], C.dim, { z: 12, max: 8 });
-    this.sign = E(G.sign, S.SIGN, [415, 427, 82, 132], { z: 12, cell: 'limit', px: 41, py: 41, u: { u_us: [1] }, links: { u_next: 'next' } });
+    this.sign = E(G.sign, S.SIGN, [415, 427, 82, 132], { z: 12, cell: 'limit', px: 41, py: 41, u: { u_us: [1], u_wide: [0, 0] }, links: { u_next: 'next' } });
     this.limit = T(G.sign, 'us38', [396, 543, 120], C.print, { z: 13, max: 48, px: 60, py: 37 });      // both signs' numbers: the line is the lower one's
     this.range = T(G.range, 'n33', [108, Y - UP, 200], C.ink, { z: 12, max: 96 });
     this.fuel = T(G.fuel, 'n33', [292, Y - UP, 180], C.ink, { z: 12, max: 24 });
@@ -353,18 +355,18 @@ class Theme {
     };
 
     // the next turn
-    E(G.turn, S.CARD, [1205, 45, 512, 240], { z: 10, u: { u_g: [TURN.x - 1205, 45, TURN.w, TURN.h] }, links: { u_c: 'engine', u_near: 'near' } });
+    E(G.turn, S.CARD, [1205, 45, 512, 240], { z: 10, u: { u_g: [TURN.x - 1205, 45, TURN.w, TURN.h] }, links: { u_c: 'navAccent', u_near: 'near' } });
     this.next = {
       arrow: T(G.turn, 'n44', [TX(72) - 40, 182, TX(120) - TX(72) + 280], C.ink, { z: 11, max: 24 }),      // and how far it is
       plate: E(G.turn, S.PLATE, [TX(121), 150, 100, 28], { z: 11, on: false, u: { u_c: C.exit } }), exit: T(G.turn, 'exit', [TX(129), 172, 180], C.white, { z: 11, on: false, max: 12 }),
       road: T(G.turn, 't27', [TX(121), 174, 280], C.soft, { z: 11 }), at: T(G.turn, 'n27', [TX(68), 225, 160], C.ink, { z: 11, max: 16 }), left: T(G.turn, 't24', [Math.round(TURN.x + TURN.w + TURN.h * LEAN - 32) - 260, 225, 260], C.dim, { z: 11, align: 'right', max: 28 })
     };
     // and the lanes for it, with the turn after that one
-    this.lanes = { glass: E(G.lanes, S.CARD, [1262, 200, 482, 158], { z: 10, u: { u_g: [LANES.x - 1262, 45, LANES.w, LANES.h], u_near: [-1] }, links: { u_c: 'engine' } }), ways: T(G.lanes, 'n33', [Math.round(LANES.x), LANES.y + 43, 380], C.ink, { z: 11, max: 192 }) };
+    this.lanes = { glass: E(G.lanes, S.CARD, [1262, 200, 482, 158], { z: 10, u: { u_g: [LANES.x - 1262, 45, LANES.w, LANES.h], u_near: [-1] }, links: { u_c: 'navAccent' } }), ways: T(G.lanes, 'n33', [Math.round(LANES.x), LANES.y + 43, 380], C.ink, { z: 11, max: 192 }) };
 
     // the small left card: glass, car, G circle and four shared text layers (reused by each card state)
     this.lcard = {
-      glass: E(G.left, S.CARD_M, [203, 45, 512, 240], { z: 10, u: { u_g: [45.7, 45, 366, 150], u_near: [-1] }, links: { u_c: 'engine' } }),
+      glass: E(G.left, S.CARD_M, [203, 45, 512, 240], { z: 10, u: { u_g: [45.7, 45, 366, 150], u_near: [-1], u_c: C.copper } }),
       car: E(G.left, S.CAR, [408, 102, 136, 168], { z: 11, on: false, sx: 0.78, sy: 0.78, px: 0, py: 0, cell: 'car122', u: { u_body: A.cells.body122, u_i: C.soft, u_c: C.amber, u_d: C.ink, u_l: C.white, u_line: [0, 0, 0, 0], u_wheel: [0, 0, 0, 0], u_door: [0, 0, 0, 0], u_lid: [0, 0], u_beat: [1], u_at: [68, 84, 1.22, 0] } }),
       gc: E(G.left, S.GFORCE, [313, 126, 84, 84], { z: 11, on: false, u: { u_g: [0, 0], u_c: C.copper } }),
       t1: T(G.left, 't35', [313, 140, 296], C.ink, { z: 12, on: false, max: 64 }),
@@ -435,7 +437,7 @@ class Theme {
   shine(now, name, lead) {
     const M = this.motion(name), l = this.lamp, g = this.G.light; this.play = { name, at: now + lead, end: now + lead + M.ms };
     this.welcomeUntil = 0; this.brand(false);
-    this.place(l, M.box[0], M.box[1], M.box[2], M.box[3]); this.uniform(l, 'u_c', name === 'in' ? this.D.engine.b : C.copper);
+    this.place(l, M.box[0], M.box[1], M.box[2], M.box[3]); this.uniform(l, 'u_c', name === 'in' ? this.lampColor : C.copper);
     g.fade.jump(1); g.goal = 1; g.vis = true; this.settle(g); g.layers.forEach((x) => this.see(x));
     this.lightDrive = { m: M, at: now + lead }; this.setLight(M, 0); this.startPump();
   }
@@ -450,7 +452,7 @@ class Theme {
     this.uniform(l, 'u_cell', on ? [0, 0, 0, 0] : cells.word);
     this.uniform(l, 'u_soft', on ? [0, 0, SOFT_W, SOFT_H] : cells.wordsoft);
     if (on) {
-      this.place(this.lamp, 340, 250, 1240, 375); // word and the whole floor halo; the rest of the final frame is transparent
+      this.place(this.lamp, 340, 250, 1240, 410); // word and the whole floor halo down to the native gear line (660); the rest is transparent
       this.setLight(light.IN, light.IN.ms); if (this.style === 'road') this.uniform(this.lamp, 'u_mode', [0]);
     }
   }
@@ -459,7 +461,7 @@ class Theme {
     this.log.info('theme: ' + (this.play.name === 'out' ? 'goodbye' : 'welcome') + ' light ' + (this.play.at ? 'ended' : 'cancelled'));
     this.play = null; this.forcePlay = false; this.cool();
     this.turn('fire', [0], 0); if (this.D.growL) this.turn('growL', this.D.grow.b, 0);
-    if (this.D.road.b[0] !== C.copper[0] || this.D.road.b[1] !== C.copper[1] || this.D.road.b[2] !== C.copper[2]) this.turn('road', C.copper, 200);
+    if (this.D.road.b[0] !== this.accent[0] || this.D.road.b[1] !== this.accent[1] || this.D.road.b[2] !== this.accent[2]) this.turn('road', this.accent, 200);
     if (keepBrand) this.brand(true);
     else { g.fade.jump(0); g.goal = 0; this.settle(g); }
     Object.keys(l.moves).forEach((n) => this.still(l, n)); this.all.forEach((x) => this.see(x));
@@ -490,33 +492,18 @@ class Theme {
     Object.keys(this.G).forEach((n) => { const x = this.G[n]; if (x !== g && x.busy && now < x.fade.t) { x.fade.jump(x.fade.a); x.goal = -1; } });      // whoever still waits comes now
     if (this.gearAt) this.gear(1);
   }
-  /* The car has been switched off. The driver sees nothing of ours any more once a door is open, so the light says goodbye now.
-   * It covers everything, and behind it the map and the music go too. After it the theme comes back quietly, with the drive in
-   * numbers, for whoever stays. Not when the theme has only just come */
+  /* Stop theme: play the selected goodbye light, then close. The automatic switch-off no longer comes through here:
+   * the drive summary appears at once and there is no departure light in front of it. */
   leave(now, manual) {
     if (!this.shown || !this.there) return;
     if (manual) { if (this.play && this.play.name === 'out') return; }
     else if (this.play || now - this.onAt < 12000) return;
     this.log.info('theme: goodbye light sent' + (manual ? ' (Stop theme)' : ''));
-    this.sumVisibleAt = 0; this.sumShown = false;
+    this.sumVisibleAt = 0;
     if (this.open || this.cardDrive) this.morph(0, true);                // the song card is over; the goodbye fades the glass with the rest
     const off = (names, ms, wait) => names.forEach((n) => this.fade(this.G[n], 0, ms, wait));
     this.bootAt = -1e9; this.quick = false; this.shine(now, 'out', 60);
     off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60); off(['glass'], 320, 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950); this.gear(0, 60, 500);
-  }
-  /* While the goodbye light plays: in its last moments reveal the drive summary (or the neutral page) under it, so the
-   * two are one continuous sequence instead of a cut. The summary's visible time is counted from play.end. */
-  leavingView(V, now) {
-    if (!this.shown || !this.play || !this.play.end || now < this.play.end - this.sumLead) return;
-    if (V.sum) {
-      this.drive(V.sum, V.us);
-      this.fade(this.G.sum, 1, 450);
-      if (!this.sumVisibleAt) this.sumVisibleAt = this.play.end;
-      this.sumShown = true;
-    } else if (V.body === 'welcome') {
-      this.greeting('MERIDIAN');
-      this.fade(this.G.quiet, 1, 450);
-    }
   }
   /* the goodbye is over at once: the car is started again */
   stay() { this.dim(); }
@@ -547,7 +534,7 @@ class Theme {
       if (three !== L.three) { L.three = three; const s = three ? 106 / 130 : 1; this.move(this.number, 'scale', [[0, L.size || 1, L.size || 1, 1], [300, r4(s), r4(s), 1]]); L.size = r4(s); }
     }
     if (o.fast !== L.fast) {
-      L.fast = o.fast; this.tint(this.number, o.fast ? C.amber : C.ink); this.turn('road', o.fast ? C.alarm : C.copper, 300);
+      L.fast = o.fast; this.tint(this.number, o.fast ? C.amber : C.ink); this.turn('road', o.fast ? C.alarm : (this.accent || C.copper), 300);
       if (o.fast) [this.sign, this.limit].forEach((l) => this.move(l, 'scale', [[0, 1, 1, 1], [150, 1.12, 1.12, 1], [300, 1, 1, 1]]));
     }
   }
@@ -587,18 +574,20 @@ class Theme {
     } else {
       this.greetNow = false; this.greetSeen = true; this.greetArmed = false;
     }
-    if (V.sum && !this.play) { if (!this.sumVisibleAt) this.sumVisibleAt = now; } else if (!V.sum && !this.play && !this.leaving) { this.sumVisibleAt = 0; this.sumShown = false; }
+    if (V.sum && !this.play) { if (!this.sumVisibleAt) this.sumVisibleAt = now; } else if (!V.sum && !this.play && !this.leaving) { this.sumVisibleAt = 0; }
     const fromGreeting = this.branding && G.light.goal === 1 && !this.play;
     if (V.map !== this.map) { if (this.map !== null) this.mapAt = now; this.map = V.map; }
     const moving = now - this.mapAt < 1100, late = moving && !V.map ? 550 : 0;                   // what was there leaves first, then the map comes; and the other way round
     this.fade(G.back, 1, 200); this.fade(G.glass, 1, 0); this.fade(G.main, 1, 500);
     const to = V.size ? spot(V.size) : this.spot, fits = same(to, this.spot);                     // another size: the window changes behind the veil
     this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy, welcomeSettled = V.body === 'welcome' && !this.play;
-    // One merged SHADE layer: show the whole layer on welcome/neutral once the welcome light is over. It only darkens the window edges, so it softens the floor/foot line without covering the title or the main light.
+    // One merged SHADE layer: on welcome/neutral it covers the panel down to the native gear cut-out (y660) and sits
+    // over the brand halo (lamp z4, title z5), just as the map's shade sits over the map. The bottom edge therefore
+    // fades the floor glow into the same black line the map uses. On the map it stays the window's soft edge.
     const shadeOn = welcomeSettled || (!veiled && !(this.play && this.play.name === 'in'));
     this.flag(this.shade, shadeOn);
     const shadeZ = welcomeSettled ? 6 : 2; if (this.shadeZ !== shadeZ) { this.shadeZ = shadeZ; this.cr.set(this.shade.ref, { z: shadeZ }); }
-    const shadeTarget = welcomeSettled ? MAP : (!fits && veiled ? to : this.spot);
+    const shadeTarget = welcomeSettled ? WELCOME_SHADE : (!fits && veiled ? to : this.spot);
     if (!this.shadeRect || !same(shadeTarget, this.shadeRect)) { this.shadeRect = shadeTarget.slice(); this.place(this.shade, shadeTarget[0], shadeTarget[1], shadeTarget[2], shadeTarget[3]); const su = shadeOf(shadeTarget); this.uniform(this.shade, 'u_side', su.u_side); this.uniform(this.shade, 'u_top', su.u_top); }
     if (!fits && veiled) this.spot = to;
     this.window(V.window);
@@ -606,7 +595,8 @@ class Theme {
     // left panel
     this.write(this.unit, L.put('t27', us.speed ? 'mph' : 'km/h'));
     if (V.limit) {
-      const eu = !V.limit.us, x = eu ? 459 : 456, far = V.next !== null && V.next !== undefined ? V.next : this.D.next.b[0] || this.D.next.ms ? this.last.next : null;      // the next one's number stays until its plate has gone
+      const eu = V.signStyle === 'circle' || (V.signStyle !== 'rect' && !V.limit.us), x = eu ? 459 : 456, far = V.next !== null && V.next !== undefined ? V.next : this.D.next.b[0] || this.D.next.ms ? this.last.next : null;      // the next one's number stays until its plate has gone
+      this.uniform(this.sign, 'u_wide', [!eu && V.limit.n >= 100 ? 9 : 0, !eu && far >= 100 ? 8 : 0]);
       this.uniform(this.sign, 'u_us', [eu ? 0 : 1]); this.place(this.sign, x - 41, 427); this.place(this.limit, x - 60, 543 - 112); this.last.next = far;
       const put = (n, set) => [60, set, L.put(set, n), 'center']; this.write(this.limit, L.line([put(V.limit.n, !eu ? 'us38' : V.limit.n > 99 ? 'eu29' : 'eu35'), far === null ? null : put(far, !eu ? 'us24' : far > 99 ? 'eu16' : 'eu20')]));
       this.turn('next', [V.next === null || V.next === undefined ? 0 : 1], this.G.sign.vis ? 300 : 0);
@@ -622,17 +612,28 @@ class Theme {
     if (V.cruise) { const set = V.cruise.num[0] !== '1' && V.cruise.num.length > 2 ? 'n27' : 'n33'; this.write(this.cruise, L.line([[0, set, L.icon('set')], [4, set, L.put(set, V.cruise.num)]])); this.tint(this.cruise, V.cruise.on ? C.green : C.dim); }
     this.fade(G.cruise, V.cruise ? 1 : 0, 300);
 
+    // the accent of the theme: copper by default, or the drive mode's color when the settings ask for it
+    const accent = of(V.accent || COLORS.COPPER), nav = of(V.navColor || V.accent || COLORS.COPPER);
+    this.accent = accent; this.navAccent = nav;
+    this.leftAccent = of(V.leftAccent || V.accent || COLORS.COPPER); this.leftGlassColor = of(V.leftGlass || V.navColor || V.accent || COLORS.COPPER);
+    this.uniform(this.glassL, 'u_c', of(V.leftPanel || V.accent || COLORS.COPPER));
+    if (!this.last.fast) this.turn('road', accent, this.V ? 800 : 0);
+    this.turn('navAccent', nav, this.V ? (V.navColor === V.light ? 1500 : 800) : 0);
+    this.uniform(this.dusk, 'u_c', accent); if (!V.notice) this.uniform(this.card.glass, 'u_c', accent);
+    this.uniform(this.bar, 'u_f', accent); this.uniform(this.quiet.bar, 'u_f', accent);
+
     // right panel
     if (V.oil) this.write(this.oil.num, L.put('n37', V.oil.num) + u('temp', 'n37', '°F', '°C')); if (V.water) this.write(this.water.num, L.put('n37', V.water.num) + u('temp', 'n37', '°F', '°C'));
     this.heat(this.oil, V.oil, this.last.over); this.heat(this.water, V.water, false); this.fade(G.oil, V.oil ? 1 : 0, 500); this.fade(G.water, V.water ? 1 : 0, 500);
     const light = of(V.light), e = this.D.engine.b; if (!this.V || light.some((v, i) => Math.abs(v - e[i]) > 0.012)) this.turn('engine', light, this.V ? 1500 : 0);
+    this.lampColor = of(V.lamp || V.light);
     const free = this.D.lim.b[0]; if (V.free !== free) this.turn('lim', [V.free], this.V ? 900 * Math.min(2, Math.abs(V.free - free)) : 0, true);
     this.turn('live', [V.off && !this.sweepTill ? 0.4 : 1], 400); if (V.word) { const word = getLanguage() === 'en' ? V.word : tr(V.word === 'OFF' ? 'OFF' : 'READY', V.word === 'OFF' ? '关闭' : '就绪', V.word === 'OFF' ? 'オフ' : '準備完了'); this.write(this.word, this.part('n37', word)); this.tint(this.word, V.word === 'OFF' ? C.soft : C.green); } this.fade(G.ready, V.word ? 1 : 0, 400); this.frost(V);
 
     // foot line
     if (V.outside) { const icy = V.outside.icy; this.write(this.outside, L.icon(icy ? 'ruleice' : 'ruleout') + L.icon(icy ? 'icy' : 'outside') + L.put('n33', V.outside.num) + u('temp', 'n33', '°F', '°C')); this.tint(this.outside, icy ? C.ice : C.ink); }
     this.fade(G.outside, V.outside ? 1 : 0, 500);
-    if (V.mileage) this.write(this.mileage, L.icon(V.mileage.length > 6 ? 'rule258' : 'rule226') + L.icon('road') + L.put('n33', V.mileage) + u('distance', 'n33', 'mi', 'km')); this.fade(G.mileage, V.mileage ? 1 : 0, 500);
+    if (V.mileage) this.write(this.mileage, L.icon(V.mileage.length > 6 ? 'rule258' : 'rule226') + L.icon(V.distanceMode === 'bc' ? 'pump' : 'road') + L.put('n33', V.mileage) + u('distance', 'n33', 'mi', 'km')); this.fade(G.mileage, V.mileage ? 1 : 0, 500);
     this.write(this.date, this.part('t22', V.date)); this.write(this.time, L.icon('rule166') + L.put('n33', V.time));
     if (V.message !== this.message) { this.message = V.message; this.messageAt = now; if (!V.message) { this.cr.cutout('panel', null, 1); this.hole = false; } }
     if (V.message && !this.hole && now - this.messageAt > 280) { this.hole = true; this.cr.cutout('panel', MESSAGE, 1); }
@@ -669,7 +670,7 @@ class Theme {
     if (who && (foot || quiet)) this.song(V, foot, quiet); if (V.sum) this.drive(V.sum, us); this.fade(G.sum, V.sum ? 1 : 0, 500);
 
     if (V.turn) this.route(V.turn); this.fade(G.turn, V.turn ? 1 : 0, 350); this.fade(G.lanes, V.turn && (V.turn.lanes || V.turn.then) ? 1 : 0, 350);
-    this.leftCard(V.left && V.left !== 'off' && !this.play && !V.rest && !V.switchedOff ? V.left : 'off', V.cards);
+    this.leftCard(V.left && V.left !== 'off' && !this.play ? V.left : 'off', V.cards);
     this.V = V; this.quick = false;
   }
 
@@ -703,8 +704,8 @@ class Theme {
     if (!K) return;
     const hide = () => { this.flag(K.car, false); this.flag(K.gc, false); this.flag(K.t1, false); this.flag(K.t2, false); this.flag(K.t3, false); this.flag(K.t4, false); };
     if (!state || state === 'off') { hide(); this.fade(this.G.left, 0, 350); return; }
-    d = d || {};
-    const CL = 313, CT = 102, ink = C.ink, soft = C.soft, dim = C.dim, copper = C.copper;
+    d = d || {}; this.uniform(K.glass, 'u_c', this.leftGlassColor || this.navAccent || C.copper); this.uniform(K.gc, 'u_c', this.leftAccent || C.copper);
+    const CL = 313, CT = 102, ink = C.ink, soft = C.soft, dim = C.dim, copper = this.leftAccent || C.copper;
     const txt = (l, x, base, line, color, width) => { this.place(l, x, base - l.base, width, l.r[3]); this.write(l, line); this.tint(l, color); this.flag(l, true); };
     const put = (set, s) => L.put(set, s);
     if (state === 'performance') {
@@ -759,12 +760,12 @@ class Theme {
   /* song, station or call, in the places that show it */
   song(V, foot, quiet) {
     const L = this.L, call = V.call, s = V.song, plays = !!call || s.playing, bar = !call && s.len > 0;
-    let title = call ? call.title : s.title, sub = call ? call.sub : s.artist; const loud = !call && V.volume !== null && V.volume !== undefined;
+    let title = call ? call.title : s.title, sub = call ? call.sub : (s.lyric || s.artist); const loud = !call && V.volume !== null && V.volume !== undefined;
     if (!this.covers('t29', title)) { title = this.covers('t29', sub) ? sub : call ? tr('Phone call', '电话', '通話') : s.radio ? tr('Radio', '收音机', 'ラジオ') : tr('Music', '音乐', '音楽'); if (title === sub) sub = ''; }
     const fill = loud ? V.volume / 100 || -1 : bar ? clamp(s.at / s.len, 0, 1) : -1, began = loud !== this.loud; this.loud = loud;
     if (fill < 0 !== this.last.fill < 0 || Math.abs(fill - this.last.fill) * 528 >= 0.4) { this.turn('song', [fill], fill < 0 || this.last.fill < 0 || !this.V ? 0 : began ? 220 : loud ? 120 : 0, !began); this.last.fill = fill; }
     this.turn('pause', [plays ? 0 : 1], this.V ? 150 : 0);
-    const ink = plays ? C.ink : C.soft, line = call ? C.green.concat(0.9) : [1, 1, 1, 0.2], copper = loud ? C.ink.concat(1) : C.copper.concat(plays ? 1 : 0.55);
+    const ink = plays ? C.ink : C.soft, line = call ? C.green.concat(0.9) : [1, 1, 1, 0.2], copper = loud ? C.ink.concat(1) : (this.accent || C.copper).concat(plays ? 1 : 0.55);
     // while somebody turns the volume, it stands where the artist does, and the line under the song is its level
     const level = (font, set) => L.icon('speaker' + font + (V.volume === 0 ? 0 : V.volume > 33 ? 2 : 1)) + L.put(set, V.volume);
     const lines = (w, a, b, room, ring, v) => {

@@ -307,7 +307,7 @@
     group('Happens', ['song', 'call', 'warn', 'pause', 'tire', 'door', 'softer', 'louder', 'off'].map((s) => [s, () => B.car({ event: s })]));
     group('Phone', [['Apple Maps', () => B.car({ set: { app: 'apple' } })], ['Waze', () => B.car({ set: { app: 'waze' } })]]);
   group('Route', [['none', () => B.car({ still: { guided: false, turn: null } })], ['active', () => B.car({ still: {} })]]);
-    group('Signs, cruise control and phone count in', [['miles', () => B.car({ set: { us: true } })], ['kilometers', () => B.car({ set: { us: false } })]]);
+    group('Signs, cruise control and phone count in', [['miles', () => B.car({ set: { us: true } })], ['kilometers', () => B.car({ set: { us: false } })], ['limit 120 km/h', () => B.car({ event: 'limit120' })], ['limit off', () => B.car({ event: 'limitOff' })]]);
     group('Map from the phone', [['full size', () => B.cr({ map: { sizes: 'all' } })], ['small', () => B.cr({ map: { sizes: 'one' } })]]);
     group('Mode', [['Comfort', () => B.car({ set: { mode: 'COMFORT' } })], ['Sport', () => B.car({ set: { mode: 'SPORT_DYNAMIC' } })]]);
     group('View', ['app', 'proto', 'half'].map((s) => [s, () => B.set(s), B.view === s]));
