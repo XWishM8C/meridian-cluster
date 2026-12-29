@@ -6,6 +6,8 @@
 - **熄火立即结算：** 自动熄火不再先播放离场灯；约 600 ms 后立即显示行程总结，完整 10 秒。手动 `Stop theme` 仍播放离场灯；`Stop all`/错误停止仍立即停止。窄条结算与 I-001 黑块排查不在本版。
 - **限速牌形状：** 新增 `Speed limit sign`：自动（默认）/ 圆 / 长方形；自动按当前牌面单位选择；三位数美国牌支持更宽牌面。仅扩展现有 `SIGN` shader 的 `u_wide`。
 - **欢迎页黄光/底栏过渡修复：** 欢迎/中性页 shade 覆盖 1920×660 并位于品牌黄光之上（shade z6，lamp z4，title z5），在原生 GEAR cutout（y=660）之前渐隐到黑，和导航页约 656 的底边关系一致；品牌 lamp 和 `LIGHT` floor glow 也延伸到 y=660。原生 GEAR 是挖穿所有图层的矩形 cutout，不能直接叠 shade；现在它和导航页一样落在黑底上。地图模式 shade 不变；欢迎灯保留原温度色，不受 `Theme colors` 影响。
+- **Left card 熄火显示：** 迎宾灯结束后，熄火/驻车/离车不再隐藏 left card；只有开场/离场灯播放时隐藏。滚轮上下仍只循环 left card。
+- **测试台事件：** `still` 场景下 `tire` / `door` / `warn` 事件现在会更新冻结状态，低胎压大卡和右下角胎压状态可正常触发。
 - **Layer：** 仍为 64 / 64，没有新增图层或 25 ms pump。
 - **版本：** App id 仍是 `meridian_cluster`，版本 **0.3.0**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
 

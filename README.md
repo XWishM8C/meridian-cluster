@@ -23,13 +23,15 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **熄火立即结算：** 自动熄火不再先播放离场灯；约 600 ms 后直接显示行程总结，完整 10 秒。手动 `Stop theme` 仍播放当前样式的离场灯；`Stop all`/错误停止仍立即停止。结算版面仍是当前全屏暗底，中央窄条结算和 I-001 黑块排查不在此版本。
 - **限速牌形状：** 新增 `Speed limit sign`：`Automatic`（默认）/ `Circle` / `Rectangle`；自动模式按当前数字牌单位选择圆/长牌；长方形三位数限速使用更宽的美国牌。只扩展现有 `SIGN` shader 的 `u_wide`，不新增图层或 shader。
 - **欢迎页黄光/底栏过渡修复：** 修正 shade 的范围和叠放关系：欢迎/中性页的 shade 覆盖 `1920×660`，从 y≈564 渐隐到 y=660，正好在原车 `SPORT / D` 的 GEAR cutout（y=660..720）之前变成黑色，和导航页在地图底边（约 656）渐隐到黑的关系一致；品牌 lamp 的绘制矩形也从 `[340,250,1240,375]` 延伸到 y=660，`LIGHT` shader 的 floor glow 在 floor 下方对称延伸到 660，不再被 625 裁断。原车 GEAR 是矩形 cutout，会挖穿所有图层，不能直接在其上叠 shade；现在它落在与导航页相同的黑底上，边界不再明显。地图模式 shade 不变；`Theme colors` 不再改变欢迎灯颜色，欢迎灯保留原温度色。
+- **Left card 熄火显示：** 修正 v0.2.9 中自行加入的 `rest`/`switchedOff` 隐藏条件：迎宾灯结束后，熄火、驻车和离车后 left card 继续显示；只有开场/离场灯播放期间隐藏。滚轮上下仍然只循环 left card，内容页不变。
+- **测试台事件修复：** bench 的 "Happens → tire/door/warn" 在 `still` 冻结场景下原先只改仿真内部值、不改冻结真值，所以低胎压提示和车门/警告事件不会发到应用；现在会同步到冻结状态，行驶画面中触发也有效。
 - **Layer：** 仍为 **64 / 64**；没有新增图层；没有新增 25 ms pump。
 - **版本：** App id 仍是 `meridian_cluster`，版本 **0.3.0**；`meridian_cluster_beta` 仍是 0.2.7 实验组件，不随本版发布。
 - **借鉴来源：** 配色、动态歌词、里程选项、限速牌形状与熄火立即结算的思路参考 CN-beta 0.2.14（`meridian_tc`，GPL-3.0-or-later，基于 upstream 0.1.15）；实现按本分支架构重写。
 
 ## 0.2.9：Left card、Night road 开场动画与启动/停止灯效
 
-- **Left card：** 新增 `Left card` 设置，默认“All three + Off”（`all_off`）：Performance / Chassis / Tyres 三张小卡片在仪表左侧显示，可循环。数据来自扭矩/增压、纵横向加速度、转向角、路面坡度、胎压；缺值时显示 `--`。Left card 独立于内容页，在迎宾灯、熄火/离车期间隐藏。
+- **Left card：** 新增 `Left card` 设置，默认“All three + Off”（`all_off`）：Performance / Chassis / Tyres 三张小卡片在仪表左侧显示，可循环。数据来自扭矩/增压、纵横向加速度、转向角、路面坡度、胎压；缺值时显示 `--`。Left card 独立于内容页，只在迎宾灯期间隐藏；熄火/驻车/离车后仍显示（v0.3.0 起修正）。
 - **右侧滚轮：** `Left card` 不为 Off 时，右侧滚轮优先循环 left card；内容页仍可用 BC 键或设置切换。把 `Left card` 设为 Off 可恢复滚轮切换内容页。
 - **音量：** 头机音量原始 0..57 档映射显示为 0..100（`round(n * 100 / 57)`），大于 57 的异常值丢弃。
 - **空页提示：** 驻车/熄火时，手动 Navigation/Audio 空页仍显示“等待手机连接”“请在车机或手机上播放音乐”等原因；Auto 仍保持干净。提示在迎宾灯结束后淡入；暂停的媒体仍算音频。

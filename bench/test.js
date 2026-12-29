@@ -1052,6 +1052,12 @@ test('left card: right roller cycles the card without changing the content page'
   await set({ left_cards: 'off' }); await reads({ 'on.left.glass': null }, 9000);
   await app({ wheelGate: false }); await reads({ wheelHeld: false });
 });
+test('left card: stays visible when switched off after a drive', async () => {
+  await set({ left_cards: 'performance' }); await still({ kmh: 0, rpm: 0 }); await reads({ ready: ['READY', 'green'] });
+  await still({ kmh: 0, rpm: 0, condition: 12 }); await reads({ theme: true, 'on.left.glass': true, 'left.t4': 'PERFORMANCE' }, 9000);
+  await still({ kmh: 0, rpm: 0, condition: 5 }); await reads({ theme: true, 'on.left.glass': true, 'left.t4': 'PERFORMANCE' }, 9000);
+  await set({ left_cards: 'off' }); await still({}); await reads(DRIVE, 9000);
+});
 
 /* ---------- opening animation: One light / Night road, and Start / Stop ---------- */
 const roadMode = (s, m) => !!(s.lamp && s.lamp.values.u_mode && s.lamp.values.u_mode[0] === m);

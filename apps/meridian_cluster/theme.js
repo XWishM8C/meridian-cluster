@@ -668,7 +668,7 @@ class Theme {
     if (who && (foot || quiet)) this.song(V, foot, quiet); if (V.sum) this.drive(V.sum, us); this.fade(G.sum, V.sum ? 1 : 0, 500);
 
     if (V.turn) this.route(V.turn); this.fade(G.turn, V.turn ? 1 : 0, 350); this.fade(G.lanes, V.turn && (V.turn.lanes || V.turn.then) ? 1 : 0, 350);
-    this.leftCard(V.left && V.left !== 'off' && !this.play && !V.rest && !V.switchedOff ? V.left : 'off', V.cards);
+    this.leftCard(V.left && V.left !== 'off' && !this.play ? V.left : 'off', V.cards);
     this.V = V; this.quick = false;
   }
 

@@ -15,6 +15,7 @@
 - 自动熄火立即结算、**取消自动离场灯**；手动 `Stop theme` 保留离场灯；**不做** 10 秒后补离场灯；结算仍为全屏暗底，窄条不做。
 - `signStyle` 已纳入，修改现有 `SIGN` shader（`u_wide`），不新增图层/shader。
 - 未加入：手动 ECO learn、卡片大小、滚动/切歌动画开关、`tripSummary` 开关、地图来源重写。
+- 追加行为修正（用户反馈）：`theme.js` 的 left card 不再用 `V.rest`/`V.switchedOff` 隐藏，只在开场/离场灯播放期间隐藏；否则熄火/驻车后左卡消失。`bench/car.js` 的 "Happens" 事件在 `still` 冻结场景下同步 `frozen.tires/open/message`，修复 bench 行驶画面里低胎压大卡和右下角胎压状态不弹的问题；应用本身低胎压触发链验证正常。
 - 追加视觉修复（用户反馈，最终版）：欢迎/中性页 shade 覆盖 `1920×660` 并位于品牌黄光之上（z6 > lamp z4 > title z5），在原生 GEAR cutout（y=660）之前渐隐到黑，匹配导航页约 656 的底边处理；品牌 lamp 和 `LIGHT` floor glow 也延伸到 y=660。原车 GEAR 是矩形 cutout、挖穿所有图层，不能直接叠加 shade；现在与导航页一样落在黑底上。此前把 shade 放到灯下或把灯延到 720 都会让黄光冲入原生挡位块，已回退。`Theme colors` 不再改欢迎灯颜色；因 scene 的 value 上限已到 32，欢迎灯颜色用 theme 内部 `lampColor` 传递，不新增 value/layer。
 
 ## 1. 决策摘要
