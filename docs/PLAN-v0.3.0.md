@@ -15,6 +15,7 @@
 - 自动熄火立即结算、**取消自动离场灯**；手动 `Stop theme` 保留离场灯；**不做** 10 秒后补离场灯；结算仍为全屏暗底，窄条不做。
 - `signStyle` 已纳入，修改现有 `SIGN` shader（`u_wide`），不新增图层/shader。
 - 未加入：手动 ECO learn、卡片大小、滚动/切歌动画开关、`tripSummary` 开关、地图来源重写。
+- 追加视觉修复（用户反馈）：欢迎/中性页 shade 改为整面板并放在品牌灯之下（z3 < lamp z4 < title z5），不再压暗黄光；`Theme colors` 不再改欢迎灯颜色。因 scene 的 value 上限已到 32，欢迎灯颜色用 theme 内部 `lampColor` 传递，不新增 value/layer。
 
 ## 1. 决策摘要
 

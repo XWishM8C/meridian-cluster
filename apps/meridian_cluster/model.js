@@ -143,6 +143,8 @@ class Model {
     const accent = palette === 'mode' ? (driveMode === 'eco' ? ECO_BLUE : driveMode === 'sport' ? SPORT_RED : COPPER)
       : palette === 'sport' ? SPORT_RED : palette === 'eco' ? ECO_BLUE : COPPER;
     V.accent = accent; V.light = light(oil, water, accent);
+    // The welcome/goodbye lamp keeps the original temperature light; only the driving accents follow the palette.
+    V.lamp = light(oil, water);
     // Copper is the original look: the right-hand glass keeps following the oil/water temperature. The other
     // choices are a deliberate tint, so the navigation cards and the left card use the same accent.
     V.navColor = palette === 'copper' ? V.light : accent;

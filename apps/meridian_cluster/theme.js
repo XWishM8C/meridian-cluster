@@ -28,6 +28,7 @@ const S = require('./shaders');
 
 const LEAN = Math.tan(20 * Math.PI / 180);
 const MAP = [144, 0].concat(FULL);                           // the map's window, as large as the phone's picture in its full size
+const FULLSCREEN = [0, 0, 1920, 720];                         // the whole cluster panel, for the welcome/neutral shade
 /* where a picture of that size goes: into the window, in its middle, and never pulled up */
 const spot = (size) => { const k = Math.min(1, MAP[2] / size[0], MAP[3] / size[1]), w = Math.round(size[0] * k), h = Math.round(size[1] * k); return [MAP[0] + Math.round((MAP[2] - w) / 2), MAP[1] + Math.round((MAP[3] - h) / 2), w, h]; };
 /* the map's soft sides: [place, the way in]. At the top the large window follows the cluster's frame, which hangs 112 px into
@@ -92,7 +93,7 @@ class Theme {
     this.litAt = null; this.trouble = '';                       // since when the cluster is lit, and what the service holds against an app after the cluster went dark
     this.hosted = ''; this.spot = MAP; this.shadeZ = 2; this.shadeRect = null; this.mapper = { at: 0, there: true }; this.map = null; this.mapAt = -1e9; this.message = false; this.messageAt = 0; this.hole = false;
     this.last = { n: null, fast: false, three: false, over: false, rpm: 0, near: 0, fill: -1, dx: 0 }; this.V = null; this.e = new Fade(0); this.open = false; this.up = new Fade(0); this.loud = false; this.beat = false;
-    this.accent = C.copper; this.navAccent = C.copper;
+    this.accent = C.copper; this.navAccent = C.copper; this.lampColor = of(COLORS.SILVER);
     this.play = null; this.warm = null; this.states = new Map(); this.there = 0; this.onAt = 0; this.left = false; this.gearAt = 0; this.kept = null; this.cut = false;      // cut: BMW has taken the screen back in the middle of the welcome. play: the light, { name: 'in' or 'out', at: when it began, 0 while it waits }
     this.forceGreet = false; this.forcePlay = false;             // one-shot: play the welcome light even when the car is not boarding (Start theme / opening preview)
     this.hintTop = false;                                       // the hint line is currently the top content toast
@@ -436,7 +437,7 @@ class Theme {
   shine(now, name, lead) {
     const M = this.motion(name), l = this.lamp, g = this.G.light; this.play = { name, at: now + lead, end: now + lead + M.ms };
     this.welcomeUntil = 0; this.brand(false);
-    this.place(l, M.box[0], M.box[1], M.box[2], M.box[3]); this.uniform(l, 'u_c', name === 'in' ? this.D.engine.b : C.copper);
+    this.place(l, M.box[0], M.box[1], M.box[2], M.box[3]); this.uniform(l, 'u_c', name === 'in' ? this.lampColor : C.copper);
     g.fade.jump(1); g.goal = 1; g.vis = true; this.settle(g); g.layers.forEach((x) => this.see(x));
     this.lightDrive = { m: M, at: now + lead }; this.setLight(M, 0); this.startPump();
   }
@@ -580,11 +581,12 @@ class Theme {
     this.fade(G.back, 1, 200); this.fade(G.glass, 1, 0); this.fade(G.main, 1, 500);
     const to = V.size ? spot(V.size) : this.spot, fits = same(to, this.spot);                     // another size: the window changes behind the veil
     this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy, welcomeSettled = V.body === 'welcome' && !this.play;
-    // One merged SHADE layer: show the whole layer on welcome/neutral once the welcome light is over. It only darkens the window edges, so it softens the floor/foot line without covering the title or the main light.
+    // One merged SHADE layer: on welcome/neutral it covers the whole panel, behind the brand halo and the title (lamp z4,
+    // title z5), so it softens the bottom bar without dimming the yellow halo. On the map it stays the window's soft edge.
     const shadeOn = welcomeSettled || (!veiled && !(this.play && this.play.name === 'in'));
     this.flag(this.shade, shadeOn);
-    const shadeZ = welcomeSettled ? 6 : 2; if (this.shadeZ !== shadeZ) { this.shadeZ = shadeZ; this.cr.set(this.shade.ref, { z: shadeZ }); }
-    const shadeTarget = welcomeSettled ? MAP : (!fits && veiled ? to : this.spot);
+    const shadeZ = welcomeSettled ? 3 : 2; if (this.shadeZ !== shadeZ) { this.shadeZ = shadeZ; this.cr.set(this.shade.ref, { z: shadeZ }); }
+    const shadeTarget = welcomeSettled ? FULLSCREEN : (!fits && veiled ? to : this.spot);
     if (!this.shadeRect || !same(shadeTarget, this.shadeRect)) { this.shadeRect = shadeTarget.slice(); this.place(this.shade, shadeTarget[0], shadeTarget[1], shadeTarget[2], shadeTarget[3]); const su = shadeOf(shadeTarget); this.uniform(this.shade, 'u_side', su.u_side); this.uniform(this.shade, 'u_top', su.u_top); }
     if (!fits && veiled) this.spot = to;
     this.window(V.window);
@@ -621,6 +623,7 @@ class Theme {
     if (V.oil) this.write(this.oil.num, L.put('n37', V.oil.num) + u('temp', 'n37', '°F', '°C')); if (V.water) this.write(this.water.num, L.put('n37', V.water.num) + u('temp', 'n37', '°F', '°C'));
     this.heat(this.oil, V.oil, this.last.over); this.heat(this.water, V.water, false); this.fade(G.oil, V.oil ? 1 : 0, 500); this.fade(G.water, V.water ? 1 : 0, 500);
     const light = of(V.light), e = this.D.engine.b; if (!this.V || light.some((v, i) => Math.abs(v - e[i]) > 0.012)) this.turn('engine', light, this.V ? 1500 : 0);
+    this.lampColor = of(V.lamp || V.light);
     const free = this.D.lim.b[0]; if (V.free !== free) this.turn('lim', [V.free], this.V ? 900 * Math.min(2, Math.abs(V.free - free)) : 0, true);
     this.turn('live', [V.off && !this.sweepTill ? 0.4 : 1], 400); if (V.word) { const word = getLanguage() === 'en' ? V.word : tr(V.word === 'OFF' ? 'OFF' : 'READY', V.word === 'OFF' ? '关闭' : '就绪', V.word === 'OFF' ? 'オフ' : '準備完了'); this.write(this.word, this.part('n37', word)); this.tint(this.word, V.word === 'OFF' ? C.soft : C.green); } this.fade(G.ready, V.word ? 1 : 0, 400); this.frost(V);
 
