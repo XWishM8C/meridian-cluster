@@ -23,6 +23,10 @@ const SETTINGS = {
     'ja-JP': ['日本語', '日本語', '日本語'],
     en: ['English', 'English', 'English'],
   } },
+  opening: { label: ['Opening animation', '开场动画', 'オープニングアニメーション'], options: {
+    light: ['One light', '一线光', '一筋の光'],
+    road: ['Night road', '夜路', 'ナイトロード'],
+  } },
   autostart: { label: ['Start with the car', '随车辆启动', '車両の起動に合わせて開始'], options: {
     on: ['On', '开启', 'オン'],
     off: ['Off: press Start theme', '关闭：需手动启动主题', 'オフ：「テーマを開始」を押して開始'],

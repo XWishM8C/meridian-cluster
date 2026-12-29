@@ -65,6 +65,10 @@ ns = newSettingsIn('zh-CN', NEW_SETTINGS_ZH);
 ok(ns.map((s) => s.label).join('|') === '仪表盘内容|方向盘滚轮' && optionText(ns, 'content') === '自动|导航|音频' && optionText(ns, 'wheel') === '切换内容|原车列表', 'Chinese content/wheel schema is kept');
 ns = newSettingsIn('zh-CN', NEW_SETTINGS_EN);
 ok(ns.map((s) => s.label).join('|') === '仪表盘内容|方向盘滚轮' && optionText(ns, 'content') === '自动|导航|音频' && optionText(ns, 'wheel') === '切换内容|原车列表', 'Chinese content/wheel labels and options over an English-built schema');
+for (const [lang, want] of [['en', ['Opening animation', 'One light|Night road']], ['zh-CN', ['开场动画', '一线光|夜路']], ['ja-JP', ['オープニングアニメーション', '一筋の光|ナイトロード']]]) {
+  const s = newSettingsIn(lang, [{ key: 'opening', label: 'Opening animation', options: [['light', 'One light'], ['road', 'Night road']] }]);
+  ok(s[0].label === want[0] && optionText(s, 'opening') === want[1], 'opening animation labels and options -> ' + lang);
+}
 /* and the real app.json schema, once it carries the two settings (schemaIn's zh map makes it a Chinese-built one) */
 for (const [lang, want] of [['en', ['Cluster content', 'Auto|Navigation|Audio', 'Steering-wheel roller', "Switch content|BMW's own lists"]], ['ja-JP', ['メーターの表示内容', '自動|ナビ|オーディオ', 'ハンドルのローラー', '内容を切り替え|車両のリスト']]]) {
   const real = schemaIn(lang), c = real.filter((s) => s.key === 'content')[0], w = real.filter((s) => s.key === 'wheel')[0];
@@ -75,6 +79,11 @@ for (const [lang, want] of [['en', ['Cluster content', 'Auto|Navigation|Audio', 
 const zhCatalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'kit', 'runtime', 'locales', 'zh-CN.json'), 'utf8'));
 const NEW_CATALOG = { 'Cluster content': '仪表盘内容', Auto: '自动', Navigation: '导航', Audio: '音频', 'Steering-wheel roller': '方向盘滚轮', 'Switch content': '切换内容', "BMW's own lists": '原车列表' };
 Object.keys(NEW_CATALOG).forEach((k) => ok(zhCatalog[k] === NEW_CATALOG[k], 'zh-CN build catalog: ' + k));
+const SAME_IN_CHINESE = new Set(['km/h', 'mph', 'l/100 km', 'mpg', 'English']);
+spec.settings.forEach((s) => {
+  if (s.label && /[A-Za-z]/.test(s.label) && !SAME_IN_CHINESE.has(s.label)) ok(zhCatalog[s.label], 'zh-CN build catalog setting label: ' + s.key);
+  (s.options || []).forEach((o) => { if (typeof o[1] === 'string' && /[A-Za-z]/.test(o[1]) && !SAME_IN_CHINESE.has(o[1])) ok(zhCatalog[o[1]], 'zh-CN build catalog option: ' + s.key + '/' + o[0]); });
+});
 
 /* contentWord(): a mode's name for the cluster toast (Lead adds tr('Content: ', '内容：', '表示内容：') in front). */
 const MODES = spec.settings.find((s) => s.key === 'content').options.map((o) => o[0]), PREFIX = (lang) => { words.setLanguage(lang); return words.tr('Content: ', '内容：', '表示内容：'); };

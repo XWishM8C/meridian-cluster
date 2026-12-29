@@ -337,7 +337,7 @@ test('content: the steering-wheel roller, gate release and restart', async () =>
   await app({ wheelGate: true }); await reads({ wheelHeld: true });
   await cr({ lock: 2200 }); await reads({ panel: 'waiting', wheelHeld: false }); await ignoredStep();
   await reads({ panel: 'shown', wheelHeld: true });
-  await app({ click: 'BTN_TOGGLE' }); await until('the goodbye light after Stop theme', lit, 3000); await reads({ theme: false, wheelHeld: false }, 7000); await ignoredStep();
+  await app({ click: 'BTN_TOGGLE' }); await until('the goodbye light after Stop theme', lit, 3000); await reads({ holes: HOLE }, 1000); await reads({ theme: false, wheelHeld: false }, 7000); await ignoredStep();
   await app({ click: 'BTN_TOGGLE' }); await until('the greeting light after Start theme', lit, 3000); await reads({ map: true, wheelHeld: true }, 9000);
   await step(-1); await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
   await app({ wheelGate: false }); await set({ content: 'auto' }); await reads(DRIVE);
@@ -994,7 +994,7 @@ test('light: it welcomes', async () => {
   if (during.some((e) => !hasLight(e[1]))) throw new Error('the light uniforms are not all there');
   if (during.length < 2 || sameLight(during[0][1], during[during.length - 1][1]) || !during.some((e) => !sameLight(e[1], during[0][1]))) throw new Error('the light did not move');
   const p0 = during[0][1].pixelAt; if (during.some((e) => e[1].pixelAt > p0 + 50)) throw new Error('pictures went to the cluster while it played');
-  if (all.some((e) => e[0] < on && (e[1].speed || e[1].holes || e[1].dial.grow > 0))) throw new Error('something came before the light'); const dark = first(all, 'the black ground', (s) => s.on.ground); if (on - dark < 200) throw new Error('BMW’s gauges were still to be seen ' + (on - dark) + ' ms before the light');
+  if (all.some((e) => e[0] < on && (e[1].speed || (e[1].holes && e[1].holes !== HOLE) || e[1].dial.grow > 0))) throw new Error('something came before the light'); if (during.some((e) => e[1].holes !== HOLE)) throw new Error('the native gear was hidden during the welcome light'); const dark = first(all, 'the black ground', (s) => s.on.ground); if (on - dark < 200) throw new Error('BMW’s gauges were still to be seen ' + (on - dark) + ' ms before the light');
   const brandAt = first(all, 'the final frame', (s) => s.on.brand), mapAt = first(all, 'the map', (s) => s.map);
   if (brandAt - during[during.length - 1][0] > 220 || mapAt - brandAt < 1400 || mapAt - brandAt > 2100) throw new Error('handoff timing: final frame ' + brandAt + ', map ' + mapAt);
   const lastGlow = during[during.length - 1][1].lamp.values.u_glow, stillGlow = all.filter((e) => e[0] === brandAt)[0][1].lamp.values.u_glow;
@@ -1002,7 +1002,7 @@ test('light: it welcomes', async () => {
   if (!during.some((e) => e[1].lamp.values.u_glow[1] > 0.85) || during.some((e) => e[1]['big.title'])) throw new Error('the entrance must show MERIDIAN first, without a second title');
   console.log('      map visible ' + (mapAt - brandAt) + ' ms after the welcome backdrop arrived');
   if (!all.some((e) => !fits(e[1], WELCOME).length && e[1].hosted && e[1].speed === '0')) throw new Error('no greeting with live gauges in front of the hosted map');
-  const T = { 'the panels': at('the panels', (s) => s.dial.grow > 0.3), 'the speed': at('the speed', (s) => s.speed === '0'), 'the revs at 7': at('the revs at 7', (s) => s.dial['rpm'] > 6.6), 'the range': at('the range', (s) => !!s.range), 'BMW’s gear': at('BMW’s gear', (s) => s.holes === HOLE), OFF: at('OFF', (s) => !!s.ready) }, S = { 'the panels': 2540, 'the speed': 2830, 'the revs at 7': 3190, 'the range': 3050, 'BMW’s gear': 3600, OFF: 3950 };
+  const T = { 'the panels': at('the panels', (s) => s.dial.grow > 0.3), 'the speed': at('the speed', (s) => s.speed === '0'), 'the revs at 7': at('the revs at 7', (s) => s.dial['rpm'] > 6.6), 'the range': at('the range', (s) => !!s.range), OFF: at('OFF', (s) => !!s.ready) }, S = { 'the panels': 2540, 'the speed': 2830, 'the revs at 7': 3190, 'the range': 3050, OFF: 3950 };
   Object.keys(S).forEach((k) => { if (Math.abs(T[k] - S[k]) > 450) throw new Error(k + ' after ' + T[k] + ' ms, not about ' + S[k] + ': ' + JSON.stringify(T)); });
   await reads({ 'on.light': undefined, holes: HOLE, 'dial.grow': 1 }); await still({}); await reads(DRIVE);
 });
