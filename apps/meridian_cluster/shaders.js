@@ -381,13 +381,15 @@ const LIGHT = make('light', ART + SPAN + GRAIN + 'uniform vec4 u_line, u_beam, u
   '      vec2 q = vec2(X, h - 1.0) / u_glow.x;\n' +
   '      if (abs(q.y) < 62.0 && q.x < 150.0) o += (COPPER * 0.75 * cube(length(q / vec2(150.0, 62.0))) + HOT * cube(length(q / vec2(26.0, 15.0)))) * u_beam.w;\n' +
   '    }\n' +
-  '    if (u_glow.z + u_glow.y > 0.0 && d < 0.0 && h > 0.0) {\n' +
+  '    if (u_glow.z + u_glow.y > 0.0 && d < 0.0) {\n' +
   '      float in_ = clamp(-d - 7.5, 0.0, 1.0);\n' +
-  '      o += COPPER * u_glow.z * in_ * cube(length(vec2(X / 620.0, h / 330.0)));\n' +
-  '      vec2 q = p - vec2(960.0 - floor(u_cell.z * 0.5), 282.0), r = (q - vec2(u_cell.z * 0.5, 22.0)) * 0.25 + u_soft.zw * 0.5;\n' +
-  '      float ink = u_cell.z > 0.0 ? u_glow.y : 0.78 * u_greetingAlpha;\n' +  // empty crisp cell: native text supplies the face, this layer just its halo
-  '      if (ink > 0.0 && r.x > 0.5 && r.y > 0.5 && r.x < u_soft.z - 0.5 && r.y < u_soft.w - 0.5)\n' +
-  '        o += (vec3(0.9569, 0.9686, 0.9804) * art(q) + COPPER * 0.5 * texture2D(u_atlas, (u_soft.xy + r) * u_px).r) * ink * in_;\n' +
+  '      o += COPPER * u_glow.z * in_ * cube(length(vec2(X / 620.0, h / 330.0)));\n' +  // mirrored below the floor too, onto the trip strip
+  '      if (h > 0.0) {\n' +
+  '        vec2 q = p - vec2(960.0 - floor(u_cell.z * 0.5), 282.0), r = (q - vec2(u_cell.z * 0.5, 22.0)) * 0.25 + u_soft.zw * 0.5;\n' +
+  '        float ink = u_cell.z > 0.0 ? u_glow.y : 0.78 * u_greetingAlpha;\n' +  // empty crisp cell: native text supplies the face, this layer just its halo
+  '        if (ink > 0.0 && r.x > 0.5 && r.y > 0.5 && r.x < u_soft.z - 0.5 && r.y < u_soft.w - 0.5)\n' +
+  '          o += (vec3(0.9569, 0.9686, 0.9804) * art(q) + COPPER * 0.5 * texture2D(u_atlas, (u_soft.xy + r) * u_px).r) * ink * in_;\n' +
+  '      }\n' +
   '    }\n' +
   '    if (o.r > 0.002) o = max(o + grain(p), 0.0);\n' +
   '  }\n' +
