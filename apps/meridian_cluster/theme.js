@@ -93,7 +93,7 @@ class Theme {
     this.litAt = null; this.trouble = '';                       // since when the cluster is lit, and what the service holds against an app after the cluster went dark
     this.hosted = ''; this.spot = MAP; this.shadeZ = 2; this.shadeRect = null; this.mapper = { at: 0, there: true }; this.map = null; this.mapAt = -1e9; this.message = false; this.messageAt = 0; this.hole = false;
     this.last = { n: null, fast: false, three: false, over: false, rpm: 0, near: 0, fill: -1, dx: 0 }; this.V = null; this.e = new Fade(0); this.open = false; this.up = new Fade(0); this.loud = false; this.beat = false;
-    this.accent = C.copper; this.navAccent = C.copper; this.lampColor = of(COLORS.SILVER);
+    this.accent = C.copper; this.navAccent = C.copper; this.leftAccent = C.copper; this.leftGlassColor = C.copper; this.lampColor = of(COLORS.SILVER);
     this.play = null; this.warm = null; this.states = new Map(); this.there = 0; this.onAt = 0; this.left = false; this.gearAt = 0; this.kept = null; this.cut = false;      // cut: BMW has taken the screen back in the middle of the welcome. play: the light, { name: 'in' or 'out', at: when it began, 0 while it waits }
     this.forceGreet = false; this.forcePlay = false;             // one-shot: play the welcome light even when the car is not boarding (Start theme / opening preview)
     this.hintTop = false;                                       // the hint line is currently the top content toast
@@ -301,7 +301,7 @@ class Theme {
     this.sum = T(G.sum, 'n60', [460, SUM.y, 1000], C.ink, { z: 6, max: 128 });
 
     // the two panels
-    E(G.glass, S.PANEL, [0, 404, 585, 260], { z: 8, u: { u_x: [555], u_side: [-1] }, links: { u_c: 'road', u_grow: 'growL' } });
+    this.glassL = E(G.glass, S.PANEL, [0, 404, 585, 260], { z: 8, u: { u_x: [555], u_side: [-1], u_c: C.copper }, links: { u_grow: 'growL' } });
     E(G.glass, S.PANEL, [1335, 404, 585, 260], { z: 8, u: { u_x: [30], u_side: [1] }, links: { u_c: 'engine', u_grow: 'grow' } });
 
     // left: speed, cruise control's over the unit both count in, and the limit. Below them how far the fuel goes and how much of it the car takes
@@ -366,7 +366,7 @@ class Theme {
 
     // the small left card: glass, car, G circle and four shared text layers (reused by each card state)
     this.lcard = {
-      glass: E(G.left, S.CARD_M, [203, 45, 512, 240], { z: 10, u: { u_g: [45.7, 45, 366, 150], u_near: [-1] }, links: { u_c: 'navAccent' } }),
+      glass: E(G.left, S.CARD_M, [203, 45, 512, 240], { z: 10, u: { u_g: [45.7, 45, 366, 150], u_near: [-1], u_c: C.copper } }),
       car: E(G.left, S.CAR, [408, 102, 136, 168], { z: 11, on: false, sx: 0.78, sy: 0.78, px: 0, py: 0, cell: 'car122', u: { u_body: A.cells.body122, u_i: C.soft, u_c: C.amber, u_d: C.ink, u_l: C.white, u_line: [0, 0, 0, 0], u_wheel: [0, 0, 0, 0], u_door: [0, 0, 0, 0], u_lid: [0, 0], u_beat: [1], u_at: [68, 84, 1.22, 0] } }),
       gc: E(G.left, S.GFORCE, [313, 126, 84, 84], { z: 11, on: false, u: { u_g: [0, 0], u_c: C.copper } }),
       t1: T(G.left, 't35', [313, 140, 296], C.ink, { z: 12, on: false, max: 64 }),
@@ -615,6 +615,8 @@ class Theme {
     // the accent of the theme: copper by default, or the drive mode's color when the settings ask for it
     const accent = of(V.accent || COLORS.COPPER), nav = of(V.navColor || V.accent || COLORS.COPPER);
     this.accent = accent; this.navAccent = nav;
+    this.leftAccent = of(V.leftAccent || V.accent || COLORS.COPPER); this.leftGlassColor = of(V.leftGlass || V.navColor || V.accent || COLORS.COPPER);
+    this.uniform(this.glassL, 'u_c', of(V.leftPanel || V.accent || COLORS.COPPER));
     if (!this.last.fast) this.turn('road', accent, this.V ? 800 : 0);
     this.turn('navAccent', nav, this.V ? (V.navColor === V.light ? 1500 : 800) : 0);
     this.uniform(this.dusk, 'u_c', accent); if (!V.notice) this.uniform(this.card.glass, 'u_c', accent);
@@ -702,8 +704,8 @@ class Theme {
     if (!K) return;
     const hide = () => { this.flag(K.car, false); this.flag(K.gc, false); this.flag(K.t1, false); this.flag(K.t2, false); this.flag(K.t3, false); this.flag(K.t4, false); };
     if (!state || state === 'off') { hide(); this.fade(this.G.left, 0, 350); return; }
-    d = d || {}; this.uniform(K.gc, 'u_c', this.accent || C.copper);
-    const CL = 313, CT = 102, ink = C.ink, soft = C.soft, dim = C.dim, copper = this.accent || C.copper;
+    d = d || {}; this.uniform(K.glass, 'u_c', this.leftGlassColor || this.navAccent || C.copper); this.uniform(K.gc, 'u_c', this.leftAccent || C.copper);
+    const CL = 313, CT = 102, ink = C.ink, soft = C.soft, dim = C.dim, copper = this.leftAccent || C.copper;
     const txt = (l, x, base, line, color, width) => { this.place(l, x, base - l.base, width, l.r[3]); this.write(l, line); this.tint(l, color); this.flag(l, true); };
     const put = (set, s) => L.put(set, s);
     if (state === 'performance') {

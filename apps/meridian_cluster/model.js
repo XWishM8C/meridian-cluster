@@ -148,6 +148,12 @@ class Model {
     // Copper is the original look: the right-hand glass keeps following the oil/water temperature. The other
     // choices are a deliberate tint, so the navigation cards and the left card use the same accent.
     V.navColor = palette === 'copper' ? V.light : accent;
+    // Sport keeps BMW's two sides apart: the left card/left panel are blue, the right panel and navigation cards red.
+    // Fixed copper/eco palettes keep their own color; only the mode palette and fixed Sport red get the split.
+    const sportLeft = driveMode === 'sport' && (palette === 'mode' || palette === 'sport');
+    V.leftAccent = sportLeft ? ECO_BLUE : accent;
+    V.leftGlass = sportLeft ? ECO_BLUE : V.navColor;
+    V.leftPanel = sportLeft ? ECO_BLUE : accent;
     const rpm = F.rpm(), rest = F.resting(); V.off = rpm === null || rpm < 400; V.word = rest ? 'OFF' : V.off && rpm !== null && c.condition === 10 ? 'READY' : '';
     V.rest = rest; V.switchedOff = rest && !!(F.off && F.off.fromDrive);
 

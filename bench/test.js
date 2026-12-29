@@ -170,6 +170,18 @@ test('theme colors: copper, Sport red and ECO blue, fixed or following the drive
   await set({ palette: 'copper' }); await still({ mode: 'SPORT_DYNAMIC' }); await reads({ 'dial.road': copper }, 9000);
   await still({ mode: 'COMFORT' }); await reads(DRIVE, 9000);
 });
+test('theme colors: Sport puts the left card and left panel in blue, the right cards in red', async () => {
+  const blue = [0, 0.6588, 1], red = [1, 0.2196, 0.2196];
+  await set({ palette: 'mode', modes: 'all', left_cards: 'performance' }); await still({ mode: 'SPORT_DYNAMIC' });
+  await reads({ 'left.t4': 'PERFORMANCE', 'dial.road': red, 'dial.navAccent': red, 'dial.engine': red }, 9000);
+  const raw = await call('GET', '/scene'), layers = raw.scene.items.filter((i) => i.type === 'layer');
+  const at = (x, y, w, h) => layers.find((i) => i.x === x && i.y === y && i.w === w && i.h === h);
+  const uc = (l) => l && l.uniforms && l.uniforms.u_c && l.uniforms.u_c.v;
+  const same = (a, b) => a && a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 0.005);
+  const leftPanel = at(0, 404, 585, 260), leftCard = at(203, 45, 512, 240);
+  if (!same(uc(leftPanel), blue) || !same(uc(leftCard), blue)) throw new Error('sport left card colors: ' + JSON.stringify({ leftPanel: uc(leftPanel), leftCard: uc(leftCard), blue }));
+  await set({ palette: 'copper', left_cards: 'off' }); await still({ mode: 'COMFORT' }); await reads(DRIVE, 9000);
+});
 
 const LARGE_MUSIC = Object.assign({}, CLOSED, { map: false, hosted: false, 'big.title': 'Paper Lanterns', 'big.sub': 'Mira Holt', 'on.big.cover': true, 'on.big.bar': true, 'card.title': null, speed: '30', 'dial.live': 1 });
 const WELCOME = Object.assign({}, CLOSED, { map: false, 'on.brand': true, 'big.title': 'Welcome! Alizero', 'big.sub': 'Enjoy the Great Journey', 'on.big.cover': null, 'on.big.bar': null, 'on.big.phone': null, 'on.back': null, 'big.at': null, 'card.title': null });

@@ -16,7 +16,7 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ## 0.3.0：驾驶模式配色、实时歌词、里程选项与熄火立即结算
 
-- **主题配色：** 新增 `Theme colors` 设置：默认 `Copper` 保持 v0.2.9 的铜棕；`Follow the drive mode` 下 Comfort 铜棕、Sport 红、ECO 冰蓝；也可固定 `Sport red` 或 `ECO ice blue`。默认仍是铜棕，`Show the theme in` 的默认仍是“除 Sport 外的所有模式”，要在 Sport 中看到 Sport 红需把模式设为所有模式。配色复用现有图层和颜色 uniform，不新增图层；Night road / 欢迎灯保持原样。
+- **主题配色：** 新增 `Theme colors` 设置：默认 `Copper` 保持 v0.2.9 的铜棕；`Follow the drive mode` 下 Comfort 铜棕、Sport 红（左右分色）/ ECO 冰蓝；也可固定 `Sport red` 或 `ECO ice blue`。默认仍是铜棕，`Show the theme in` 的默认仍是“除 Sport 外的所有模式”，要在 Sport 中看到 Sport 红需把模式设为所有模式。Sport 红模式不再全部染红：左侧小卡和左侧面板为蓝色，右侧面板、转向/车道卡和右侧卡片保持 Sport 红；固定铜棕/ECO 配色保持各自颜色。配色复用现有图层和颜色 uniform，不新增图层；Night road / 欢迎灯保持原样。
 - **驾驶模式：** `feed` 现在记录 Comfort / Sport / ECO；字符串模式值可自动识别 ECO。数字 ECO 值仍取决于车辆 FES 信号，未加入外部的“手动标记 ECO”流程。
 - **实时歌词：** 新增 `Live lyrics`（默认关闭）。播放器通过 CarPlay 元数据提供 `CURRENT_LYRIC` / `LYRIC_LINE` / `LYRICS` / `LYRIC`，或把文字放在歌曲第三行时，Meridian 会把它显示在艺术家位置；没有网络歌词查询、没有时间轴。文字变化不改变歌曲 key，也不新增图层；无字段时回落艺术家。文字保持约 18 秒，避免元数据短暂中断造成闪烁。
 - **左下里程：** 新增 `Lower left distance`：`Odometer`（默认）/ `Since refueling`（车辆 `wayPassed`）/ `Current drive`（主题统计）；无小计数据时显示 `--`，旧的 `tank` 保存值迁移为 `Since refueling`。
