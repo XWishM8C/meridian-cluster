@@ -17,6 +17,8 @@ const get = (o, k) => (o !== null && typeof o === 'object' ? o[k] : undefined);
 const clean = (s) => (s === undefined || s === null || typeof s === 'object' ? '' : String(s).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\ufeff]/g, '').replace(/[\s\u00a0\u2000-\u200a\u202f\u3000]+/g, ' ')
   .replace(/\s*[•·|]\s*(Hi-?Res )?(Lossless|Dolby Atmos|Dolby Audio)\s*$/i, '').trim());
 const same = (a, b) => a !== '' && a.toLowerCase() === b.toLowerCase();
+/* a live lyric line from the player: one short line, without a leading [mm:ss] stamp. No lookup, no timing source. */
+const lyricLine = (s) => { const x = clean(s); if (!x || x.length > 220) return ''; return x.replace(/^\[\d{1,2}:\d{2}([.:]\d+)?\]\s*/, '').trim(); };
 /* a line that is only a frequency: "91.7 FM", "FM 91.7", "90.8 MHz", "1010 AM" */
 const FREQUENCY = /^\W*((FM|AM)\s*)?\d{2,4}([.,]\d{1,2})?\s*(MHz|kHz|FM|AM)?(\s*HD\s?\d?)?\W*$/i;
 const TUNED = /^\W*((FM|AM)\s*\d{2,4}([.,]\d{1,2})?|\d{2,4}([.,]\d{1,2})?\s*(MHz|kHz|FM|AM))(\s*HD\s?\d?)?\W*$/i;      // with its band: "1979" alone is a song
@@ -78,7 +80,8 @@ class Media {
   /* o: { signals, log, dir, onCover(picture, song) }: picture is what jpeg.decode gives, or null for a song without one */
   constructor(o) {
     this.o = o; this.log = o.log; this.subs = []; this.stopped = false;
-    this.menu = this.player = null; this.phone = { title: '', artist: '', album: '', playing: null, time: null, timeAt: 0 };
+    this.menu = this.player = null; this.phone = { title: '', artist: '', album: '', line: '', playing: null, time: null, timeAt: 0 };
+    this.lyric = null;                                        // { key, text, at }: the last line the player sent for this song
     this.progress = null; this.progressAt = -1e9; this.movedAt = -1e9;
     this.want = null; this.wantAt = 0; this.wantWall = 0; this.file = null; this.looking = false; this.lookedAt = -1e9; this.found = undefined; this.busy = false;
     this.past = null; this.shownCover = null;                 // the song before: { wall, radio, cover }; the picture that is up
@@ -101,6 +104,7 @@ class Media {
       currentItemMetadata: (v) => {
         const m = {}; (Array.isArray(v) ? v : Object.keys(v || {}).map((k) => v[k]).filter(Array.isArray)[0] || []).forEach((e) => { const val = get(e, 'value'); m[String(get(e, 'key')).toUpperCase()] = clean(typeof val === 'object' ? get(val, 'stringValue') : val); });
         P.title = m.TITLE || ''; P.artist = m.ARTIST || ''; P.album = m.ALBUM || '';
+        P.line = m.CURRENT_LYRIC || m.LYRIC_LINE || m.LYRICS || m.LYRIC || '';
         this.once('phone', 'keys ' + Object.keys(m).join(', '));
       },
       playerState: (v) => {
@@ -108,7 +112,7 @@ class Media {
         P.playing = n !== null ? n === 1 : /PAUSE|STOP|IDLE/i.test(String(s)) ? false : /PLAY/i.test(String(s)) ? true : null;
       },
       currentItemTime: (v) => { const a = num(get(v, 'elapsed')), b = num(get(v, 'total')); P.time = a !== null && b > 0 && a >= 0 && b < 21600000 ? { at: Math.min(a, b) / 1000, len: b / 1000 } : null; P.timeAt = now(); }
-    }, () => { P.title = P.artist = P.album = ''; P.playing = P.time = null; });
+    }, () => { P.title = P.artist = P.album = P.line = ''; P.playing = P.time = null; });
     watch(CALLS, '1', { aggregatedCallState: (v) => {
       const s = callOf(v), was = this.callState; this.once('call ' + s, 'state ' + (v !== null && typeof v === 'object' ? 'with ' + Object.keys(v).join(', ') : String(v).slice(0, 40)) + ' read as ' + s);
       if (s === was) return;
@@ -123,12 +127,33 @@ class Media {
   stop() { this.stopped = true; this.subs.forEach((s) => { try { if (s.res && s.res.shutdown) s.res.shutdown(); } catch (e) { /* gone */ } }); this.subs = []; }
   once(k, s) { this.told = this.told || {}; if (this.told[k]) return; this.told[k] = true; this.log.info('media: ' + s); }
 
+  /* The player may put a live line in an explicit field, in the third row, or in the phone's metadata.
+   * This is not a lyric service: when the player sends nothing, the artist stays. A line is held for a short
+   * time so a brief metadata gap does not make the text flicker. */
+  lyricOf(s, now) {
+    if (!s || s.radio) { this.lyric = null; return ''; }
+    const H = this.player || {}, P = this.phone || {};
+    let text = lyricLine(H.currentLyric || H.lyricLine || H.lyrics || H.lyric || (s.phone ? P.line : ''));
+    if (!text) {
+      const third = lyricLine(H.threeRowText || H.thirdLineText || get(this.menu, 'thirdLineText'));
+      if (third && third !== s.title && third !== s.artist && third !== s.album) text = third;
+    }
+    if (text) {
+      if (!this.lyric || this.lyric.key !== s.key || this.lyric.text !== text) this.lyric = { key: s.key, text, at: now };
+      else this.lyric.at = now;
+      return text;
+    }
+    if (this.lyric && this.lyric.key === s.key && now - this.lyric.at < 18000) return this.lyric.text;
+    this.lyric = null; return '';
+  }
+
   /* about ten times a second. Only an explicit disconnect invalidates phone-only metadata:
    * the head unit can still be playing local music, and some cars don't report a phone connection. */
   tick(phoneConnected) {
     const now = mono();
     this.subs.forEach((s) => { if (!s.res) return; const on = !!s.res.available; if (on !== s.was) { s.was = on; if (!on) s.clear(); } });
     const s = songOf(this.menu, this.player, this.phone, phoneConnected);
+    if (s) s.lyric = this.lyricOf(s, now);
     if ((s && s.key) !== (this.want && this.want.key)) {
       if (this.want && now - this.wantAt > 300) this.past = { wall: this.wantWall, radio: this.want.radio, cover: this.found !== undefined };      // shorter: a name still being put together
       this.want = s; this.wantAt = now; this.wantWall = Date.now(); this.found = undefined; this.early = false; this.lookedAt = -1e9;
@@ -144,11 +169,11 @@ class Media {
     const ready = this.found !== undefined || (age > patience(this.want) && !this.looking);
     if (!shown && age > 300 && ready && !this.busy) {
       const first = this.song === null && this.count === 0 && !this.begun; this.begun = true;
-      this.song = { key: this.want.key, title: this.want.title, artist: this.want.artist, radio: this.want.radio };
+      this.song = { key: this.want.key, title: this.want.title, artist: this.want.artist, lyric: this.want.lyric || '', radio: this.want.radio };
       if (!first) this.count++;
       this.shownCover = this.found || null; this.o.onCover(this.shownCover, this.song);
     } else if (shown) {
-      this.song.title = this.want.title; this.song.artist = this.want.artist;                    // a station's second line lives
+      this.song.title = this.want.title; this.song.artist = this.want.artist; this.song.lyric = this.want.lyric || '';                    // a station's second line lives
       if (this.found && this.found !== this.shownCover) { this.shownCover = this.found; this.o.onCover(this.found, this.song); }
     }
   }

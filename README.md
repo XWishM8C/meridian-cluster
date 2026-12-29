@@ -4,7 +4,7 @@ A gauge cluster theme calibrated for the **BMW G22 420i Coupé (iDrive 7)**, for
 
 ![Seventeen seconds with Meridian: a line of light rises, parts and becomes the edges of the panels, the numbers and the map come, a short drive, and the light closes again](docs/welcome.webp)
 
-It welcomes you when you have got in and shut the door, and says goodbye when you switch the car off. Then it shows the drive in numbers: how far, how long and, when it can be told, the fuel use.
+It welcomes you when you have got in and shut the door. When you switch the car off it shows the drive in numbers at once: how far, how long and, when it can be told, the fuel use. The goodbye light is kept for the Stop theme button.
 
 Some things show only when they matter: a tire that loses air, an open door, the volume while you turn it, the lanes before a turn, the next speed limit, the minutes until the engine is warm.
 
@@ -14,6 +14,18 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
+## 0.3.0：驾驶模式配色、实时歌词、里程选项与熄火立即结算
+
+- **主题配色：** 新增 `Theme colors` 设置：默认 `Copper` 保持 v0.2.9 的铜棕；`Follow the drive mode` 下 Comfort 铜棕、Sport 红、ECO 冰蓝；也可固定 `Sport red` 或 `ECO ice blue`。默认仍是铜棕，`Show the theme in` 的默认仍是“除 Sport 外的所有模式”，要在 Sport 中看到 Sport 红需把模式设为所有模式。配色复用现有图层和颜色 uniform，不新增图层；Night road / 欢迎灯保持原样。
+- **驾驶模式：** `feed` 现在记录 Comfort / Sport / ECO；字符串模式值可自动识别 ECO。数字 ECO 值仍取决于车辆 FES 信号，未加入外部的“手动标记 ECO”流程。
+- **实时歌词：** 新增 `Live lyrics`（默认关闭）。播放器通过 CarPlay 元数据提供 `CURRENT_LYRIC` / `LYRIC_LINE` / `LYRICS` / `LYRIC`，或把文字放在歌曲第三行时，Meridian 会把它显示在艺术家位置；没有网络歌词查询、没有时间轴。文字变化不改变歌曲 key，也不新增图层；无字段时回落艺术家。文字保持约 18 秒，避免元数据短暂中断造成闪烁。
+- **左下里程：** 新增 `Lower left distance`：`Odometer`（默认）/ `Since refueling`（车辆 `wayPassed`）/ `Current drive`（主题统计）；无小计数据时显示 `--`，旧的 `tank` 保存值迁移为 `Since refueling`。
+- **熄火立即结算：** 自动熄火不再先播放离场灯；约 600 ms 后直接显示行程总结，完整 10 秒。手动 `Stop theme` 仍播放当前样式的离场灯；`Stop all`/错误停止仍立即停止。结算版面仍是当前全屏暗底，中央窄条结算和 I-001 黑块排查不在此版本。
+- **限速牌形状：** 新增 `Speed limit sign`：`Automatic`（默认）/ `Circle` / `Rectangle`；自动模式按当前数字牌单位选择圆/长牌；长方形三位数限速使用更宽的美国牌。只扩展现有 `SIGN` shader 的 `u_wide`，不新增图层或 shader。
+- **Layer：** 仍为 **64 / 64**；没有新增图层；没有新增 25 ms pump。
+- **版本：** App id 仍是 `meridian_cluster`，版本 **0.3.0**；`meridian_cluster_beta` 仍是 0.2.7 实验组件，不随本版发布。
+- **借鉴来源：** 配色、动态歌词、里程选项、限速牌形状与熄火立即结算的思路参考 CN-beta 0.2.14（`meridian_tc`，GPL-3.0-or-later，基于 upstream 0.1.15）；实现按本分支架构重写。
+
 ## 0.2.9：Left card、Night road 开场动画与启动/停止灯效
 
 - **Left card：** 新增 `Left card` 设置，默认“All three + Off”（`all_off`）：Performance / Chassis / Tyres 三张小卡片在仪表左侧显示，可循环。数据来自扭矩/增压、纵横向加速度、转向角、路面坡度、胎压；缺值时显示 `--`。Left card 独立于内容页，在迎宾灯、熄火/离车期间隐藏。
@@ -22,7 +34,7 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **空页提示：** 驻车/熄火时，手动 Navigation/Audio 空页仍显示“等待手机连接”“请在车机或手机上播放音乐”等原因；Auto 仍保持干净。提示在迎宾灯结束后淡入；暂停的媒体仍算音频。
 - **底部 shade：** 欢迎页/中性页在迎宾灯结束后显示整层 shade（四边），压暗边缘暖光、软化底栏过渡；地图模式保持完整 shade，层数不增加。
 - **Night road：** 恢复 `Opening animation` 设置：`One light`（默认）和 `Night road`。Night road 使用独立 `NIGHT` shader，复用现有 lamp 层，包含迎宾与离场动画；Beta 中已验证的 Night road 已进入正式版。
-- **Start / Stop：** 点击 `Start theme` 立即播放一次当前迎宾灯；修改 `Opening animation` 时立即预览新动画；点击 `Stop theme` 先播放当前样式对应的离场灯，结束后停止并隐藏，不显示结算/中性页。`Stop all`、panic 和错误停止仍立即停止；车辆熄火时的自动离场、总结和中性页流程不变。
+- **Start / Stop：** 点击 `Start theme` 立即播放一次当前迎宾灯；修改 `Opening animation` 时立即预览新动画；点击 `Stop theme` 先播放当前样式对应的离场灯，结束后停止并隐藏，不显示结算/中性页。`Stop all`、panic 和错误停止仍立即停止；车辆熄火时的自动离场、总结和中性页流程不变（0.3.0 起自动熄火不再播放离场灯，改为立即结算；手动 Stop 的离场灯保留）。
 - **Layer：** left-cards 分支已包含四组 layer 合并（shade 4→1、REVS+SCALE、quiet/foot cover+call、foot/card bar）；left card 新增 7 层，总数仍为 **64 / 64**。Night road 复用 lamp 层，不新增 layer。
 - **Beta：** `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随 0.2.9 发布；Night road 已可在正式版中设置。
 
@@ -30,7 +42,7 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 - **全新安装默认公制：** 车速/距离/温度/油耗四项默认改为 `km/h`、`km`、`°C`、`l/100 km`，设置选项公制在前；已有保存的单位选择（包括旧版统一 `units` 键的 US/metric 选择）保持不变。时钟默认仍为 12 小时制，首次可按需设为 24 小时；油箱默认 59 L。
 - **Sport 模式默认显示原厂 Sport 仪表：** `Show the theme in` 默认改为“Every mode except Sport / 除 Sport 外的所有模式”（`modes = calm`）；进入 Sport 时隐藏 Meridian、显示 BMW 原厂 Sport 仪表，切回其他模式自动恢复（不重播开场灯）。设置里仍可改为所有模式或仅 Sport；模式信号未知时不误隐藏。
-- **熄火/驻车修正：** 原地启动后熄火不再出现 `Welcome!`；熄火后地图/音乐仍可用则保留，无内容时回落中性 `MERIDIAN` 页（Auto 无等待提示；0.2.9 起手动 Navigation/Audio 空页恢复原因提示），迎宾态在熄火驻车时强制关闭；重新点火不重播欢迎，离开后再次上车才重新迎宾。行程总结仍只在有效行驶后显示（`fromDrive` 且本程 > 0.2 km），从完全可见起停留约 10 秒；离车灯收尾时总结页或中性页会在光下提前淡入，不再硬切。
+- **熄火/驻车修正：** 原地启动后熄火不再出现 `Welcome!`；熄火后地图/音乐仍可用则保留，无内容时回落中性 `MERIDIAN` 页（Auto 无等待提示；0.2.9 起手动 Navigation/Audio 空页恢复原因提示），迎宾态在熄火驻车时强制关闭；重新点火不重播欢迎，离开后再次上车才重新迎宾。行程总结仍只在有效行驶后显示（`fromDrive` 且本程 > 0.2 km），从完全可见起停留约 10 秒；离车灯收尾时总结页或中性页会在光下提前淡入，不再硬切（0.3.0 起自动熄火不再走离场灯，改为立即显示结算）。
 - **修复导航页无地图时叠加音频页：** `内容页=导航` 且无地图（手机未连接、地图未出或手机地图关闭）时只显示欢迎页和对应提示，不再同时叠加音频大页、封面背景或被覆盖的欢迎标题；Auto/Audio 行为不变。
 - **版本：** App id 仍是 `meridian_cluster`，版本 **0.2.8**，Store 包继续中文构建；本版**不包含** Night road 开场动画（独立 Beta `meridian_cluster_beta` 仍为 0.2.7 实验包）。
 
@@ -44,7 +56,7 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **Store 元数据：** 发布包由 `--language zh-CN` 构建，标题保持 **Meridian G22**，描述为中文；App id 仍为 `meridian_cluster`，版本 **0.2.2**，可原地更新 0.2.x 并保留已有设置。
 - **源码与测试：** 默认仍为英文，英文 bench 回归不改；`python kit/tools/build.py --without-sdk meridian_cluster --language zh-CN` 构建中文包，`node tools/release.js --out release/out` 默认即中文包（Windows 需 `PYTHON=python`）。
 - **许可：** 分页字形来自 Noto Sans SC（SIL OFL 1.1），署名与许可文本见 [NOTICE](apps/meridian_cluster/NOTICE) 与 `kit/runtime/fonts/OFL-NotoSansSC.txt`。
-- **仍然不是“歌词源”：** 本版只解决文字显示。若手机播放器把歌词行写进 CarPlay 标题或别的文本字段，仪表会尽量显示；它不会自己联网取歌词，也没有歌词时间轴。
+- **仍然不是“歌词源”：** 中文/日文字形只解决文字显示；0.3.0 的可选 `Live lyrics` 仅显示播放器通过 CarPlay 元数据发送的文字，不会自己联网取歌词，也没有歌词时间轴。播放器不发送时显示艺术家。
 
 ## 仪表主画面、方向盘与 BC 键（0.2.7）
 
@@ -146,8 +158,12 @@ The branch `main` works as a source too. The car then builds the app itself, whi
 |---|---|
 | Start with the car | on, off |
 | Show the theme in | every mode except Sport, every drive mode, Sport only |
+| Theme colors | copper (default), follow the drive mode, Sport red, ECO ice blue |
+| Live lyrics | off (default), on: show text sent by the player |
 | Speed in | km/h, mph |
 | Distance in | kilometers, miles |
+| Lower left distance | odometer (default), since refueling, current drive |
+| Speed limit sign | automatic (default), circle, rectangle |
 | Temperature in | Celsius, Fahrenheit |
 | Fuel use in | l/100 km, mpg |
 | Speed shown | as BMW shows it, true speed |

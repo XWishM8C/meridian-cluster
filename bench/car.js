@@ -127,7 +127,7 @@ class Car {
       : { sink: 'FRONT', trackId: this.songId, uiType: 'TWO_LINES', firstLineText: s.artist, firstLineType: 'ARTIST', secondLineText: 'An album', secondLineType: 'ALBUM', threeRowText: '' }, 'HMI_CID');
     put('progress', 1000, I.hmi, 'trackProgress', { sink: 'FRONT', trackId: this.songId, elapsed: s.len ? r(s.at) : 0, total: s.len || 0, hasProgress: !!s.len }, 'HMI_CID');
     if (!s.radio) {
-      put('title', 100, I.player, 'currentItemMetadata', !t.song ? [] : [{ key: 'TITLE', value: { stringValue: s.title } }, { key: 'ARTIST', value: { stringValue: s.artist } }, { key: 'ALBUM', value: { stringValue: 'An album' } }], 'CarPlayMedia');
+      put('title', 100, I.player, 'currentItemMetadata', !t.song ? [] : [{ key: 'TITLE', value: { stringValue: s.title } }, { key: 'ARTIST', value: { stringValue: s.artist } }, { key: 'ALBUM', value: { stringValue: 'An album' } }].concat(s.lyric !== undefined ? [{ key: 'CURRENT_LYRIC', value: { stringValue: s.lyric } }] : []), 'CarPlayMedia');
       put('state', 100, I.player, 'playerState', t.song && t.playing ? 'PLAYER_STATE_PLAY' : 'PLAYER_STATE_PAUSE', 'CarPlayMedia');
       put('time', 1000, I.player, 'currentItemTime', { elapsed: r(s.at * 1000), total: s.len * 1000 }, 'CarPlayMedia');
     }

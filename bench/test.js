@@ -159,6 +159,17 @@ test('settings: only in Sport, only outside Sport', async () => {
   await still({ mode: 'COMFORT' }); await set({ modes: 'sport' }); await reads(NOTHING); await still({ mode: 'SPORT_DYNAMIC' }); await reads(DRIVE); await set({ modes: 'calm' }); await reads(NOTHING); await still({ mode: 'ECOPRO' }); await reads(DRIVE);
   await still({ mode: 'SPORT_DYNAMIC' }); await reads(NOTHING); await set({ modes: 'all' }); await reads(DRIVE);
 });
+test('theme colors: copper, Sport red and ECO blue, fixed or following the drive mode', async () => {
+  const copper = [0.8392, 0.5961, 0.4157], red = [1, 0.2196, 0.2196], blue = [0, 0.6588, 1];
+  await set({ palette: 'copper', modes: 'all', left_cards: 'off' }); await still({ mode: 'COMFORT' }); await reads({ 'dial.road': copper }, 9000);
+  await set({ palette: 'mode' }); await still({ mode: 'SPORT_DYNAMIC' }); await reads({ 'dial.road': red, 'dial.navAccent': red }, 9000);
+  await still({ mode: 'ECOPRO' }); await reads({ 'dial.road': blue, 'dial.navAccent': blue }, 9000);
+  await still({ mode: 'COMFORT' }); await reads({ 'dial.road': copper, 'dial.navAccent': copper }, 9000);
+  await set({ palette: 'sport' }); await still({ mode: 'COMFORT' }); await reads({ 'dial.road': red }, 9000);
+  await set({ palette: 'eco' }); await still({ mode: 'COMFORT' }); await reads({ 'dial.road': blue }, 9000);
+  await set({ palette: 'copper' }); await still({ mode: 'SPORT_DYNAMIC' }); await reads({ 'dial.road': copper }, 9000);
+  await still({ mode: 'COMFORT' }); await reads(DRIVE, 9000);
+});
 
 const LARGE_MUSIC = Object.assign({}, CLOSED, { map: false, hosted: false, 'big.title': 'Paper Lanterns', 'big.sub': 'Mira Holt', 'on.big.cover': true, 'on.big.bar': true, 'card.title': null, speed: '30', 'dial.live': 1 });
 const WELCOME = Object.assign({}, CLOSED, { map: false, 'on.brand': true, 'big.title': 'Welcome! Alizero', 'big.sub': 'Enjoy the Great Journey', 'on.big.cover': null, 'on.big.bar': null, 'on.big.phone': null, 'on.back': null, 'big.at': null, 'card.title': null });
@@ -415,6 +426,18 @@ test('speed: over the limit, and through a hundred', async () => {
   await still({ kmh: 60, limit: 30 }); await reads({ speed: ['39', 'amber'] }); await still({ kmh: 47, limit: 30 }); await reads({ speed: ['31', 'ink'] });
   await still({ kmh: 160, limit: 0, rpm: 3000 }); await reads({ speed: '103', limit: '30' }); await still({ kmh: 0 }); await reads({ speed: '0' });
 });
+test('speed limit sign: automatic, circle and rectangle; wider US plates for three digits', async () => {
+  const sign = async () => {
+    const raw = await call('GET', '/scene'), l = raw.scene.items.filter((i) => i.type === 'layer' && i.fs && i.fs.indexOf('uniform vec2 u_wide') >= 0)[0];
+    if (!l) throw new Error('no speed-limit layer'); return { us: l.uniforms.u_us.v[0], wide: l.uniforms.u_wide.v };
+  };
+  await set({ unit_speed: 'us', signStyle: 'auto' }); await still({ limit: 100 }); await reads({ limit: '100' }, 9000);
+  let x = await sign(); if (x.us !== 1 || x.wide[0] !== 9) throw new Error('auto US 100: ' + JSON.stringify(x));
+  await set({ signStyle: 'circle' }); await wait(600); x = await sign(); if (x.us !== 0 || x.wide[0] !== 0) throw new Error('circle 100: ' + JSON.stringify(x));
+  await set({ signStyle: 'rect' }); await wait(600); x = await sign(); if (x.us !== 1 || x.wide[0] !== 9) throw new Error('rectangle 100: ' + JSON.stringify(x));
+  await car({ set: { us: false } }); await set({ signStyle: 'auto', unit_speed: 'metric' }); await still({ limit: 90 }); await reads({ limit: '90' }, 9000); await wait(600); x = await sign(); if (x.us !== 0 || x.wide[0] !== 0) throw new Error('metric auto: ' + JSON.stringify(x));
+  await car({ set: { us: true } }); await set({ signStyle: 'auto', unit_speed: 'us' }); await still({ limit: 30 }); await reads({ limit: '30' }, 9000);
+});
 test('cruise control', async () => { await still({ cruise: 45 }); await reads({ cruise: ['45', 'green'], unit: 'mph', range: '312 mi', average: '24.8 mpg' }); await still({ cruise: 45, cruiseOn: false }); await reads({ cruise: ['45', 'dim'] }); await still({ cruise: 0 }); await reads({ cruise: null }); });
 test('fuel use, in whatever unit the car counts', async () => {
   const says = (n, unit) => car({ raw: [[I.kombi, 'statusBordcomputerAverage', { consumptionAverage1BC1: n, statusUnitOfMeasurementConsumptionBC: unit }]] }); await car({ set: { missing: { average: true } } });
@@ -442,6 +465,19 @@ test('mileage: it stays, whatever the middle shows', async () => {
 test('mileage: the longest has room', async () => {
   const fit = (s) => { const w = s.wide.mileage; if (s.cut || w > 646 - 16) throw new Error('it ends at ' + w + (s.cut ? ', cut: ' + s.cut : '')); };      // the song begins at 646
   await still({ odoKm: 1430300 }); fit(await reads({ mileage: '<road>888,747 mi' })); await set({ unit_distance: 'metric' }); await still({ odoKm: 888888 }); fit(await reads({ mileage: '<road>888,888 km' }));
+});
+test('mileage: odometer, since refueling, or this drive', async () => {
+  await set({ distanceMode: 'odo', unit_distance: 'us' }); await still({ odoKm: 39137, wayKm: 412, kmh: 0 }); await reads({ mileage: '<road>24,318 mi' }, 9000);
+  await set({ distanceMode: 'bc' }); await reads({ mileage: /256 mi$/ }, 9000);
+  await set({ unit_distance: 'metric' }); await reads({ mileage: /412 km$/ }, 9000);
+  await set({ distanceMode: 'drive', unit_distance: 'us' }); await still({ kmh: 100 }); await wait(1800); const s = await look();
+  if (!/^\d+(\.\d)? mi$/.test(String(s.mileage).replace(/^<[^>]+>/, ''))) throw new Error('current drive shows ' + s.mileage);
+  await set({ distanceMode: 'odo', unit_distance: 'us' }); await still({ kmh: 45 }); await reads({ mileage: '<road>24,318 mi' }, 9000);
+});
+test('mileage: an old tank setting becomes since refueling', async () => {
+  await app({ saved: Object.assign({}, BASE_SAVED, { distanceMode: 'tank', unit_distance: 'metric' }), restart: true });
+  await still({ wayKm: 412, kmh: 0 }); await reads({ mileage: /412 km$/ }, 9000);
+  await set({ distanceMode: 'odo', unit_distance: 'us' }); await still({ kmh: 45 }); await reads({ mileage: '<road>24,318 mi' }, 9000);
 });
 test('a tank that runs low', async () => { await still({ fuel: 0.12 }); await reads({ range: ['312 mi', 'amber'], average: ['24.8 mpg', 'ink'] }); await still({ fuel: 0.14 }); await reads({ range: ['312 mi', 'ink'] }); });
 test('a tank of another size', async () => {
@@ -545,6 +581,18 @@ test('covers: every one goes to its own song', async () => {
     m.stop(); return seen.join(', ') === c[2] ? '' : c[0] + ': ' + seen.join(', ') + ' instead of ' + c[2];
   }))).filter((s) => s);
   if (bad.length) throw new Error(bad.join('\n      '));
+});
+test('lyrics: the player\'s live line sits in the artist line, with a stable song', async () => {
+  const base = { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 0, at: 71, radio: false };
+  const song = (more) => Object.assign({}, base, more), alone = (more) => Object.assign({}, ALONE, { song: song(more) });
+  await set({ lyrics: 'off' });
+  await still(alone({ lyric: 'First line' })); await reads({ 'big.title': 'Paper Lanterns', 'big.sub': 'Mira Holt' }, 9000);
+  await set({ lyrics: 'on' }); await reads({ 'big.sub': 'First line' }, 9000);
+  await still(alone({ lyric: 'Second line' })); await reads({ 'big.title': 'Paper Lanterns', 'big.sub': 'Second line' }, 9000);
+  await set({ lyrics: 'off' }); await reads({ 'big.sub': 'Mira Holt' }, 9000);
+  await set({ lyrics: 'on' });
+  await still(alone({ title: 'Another Song', lyric: 'Another line' })); await reads({ 'big.title': 'Another Song', 'big.sub': 'Another line' }, 9000);
+  await set({ lyrics: 'off' }); await still(Object.assign({}, ALONE, { song: null })); await reads({ 'big.title': 'MERIDIAN' }, 9000);
 });
 test('cover behind the music: the next station\'s, there before its name', async () => {
   const dir = path.join((await call('GET', '/state')).tmp, 'covers'), on = (title, artist) => still(Object.assign({ song: { title, artist, len: 0, at: 0, art: undefined, radio: true } }, ALONE));
@@ -692,15 +740,14 @@ test('summary: with the fuel, over the music, in kilometers', async () => {
 test('summary: getting out ends it', async () => {
   await still({ kmh: 240 }); await wait(6000); await over(); await reads({ sum: / mi, / }, 7000); await car({ go: { condition: 3 } }); await reads({ sum: null }, 1500); await reads(NOTHING, 6000); await still({}); await reads(DRIVE, 9000);
 });
-test('summary: the welcome page closes for the goodbye and the trip, then returns', async () => {
+test('summary: the welcome page closes for the trip, then returns, with no goodbye in front of it', async () => {
   await still(Object.assign({ kmh: 240 }, NO_SOURCE)); await reads(NEUTRAL, 9000);
-  await wait(12500); // accrue a reportable trip; the theme must have been visible for a full goodbye
+  await wait(12500); // accrue a reportable trip
   await over();
   const frames = await film((s) => !lit(s) && !!s.sum && s.on.sum, 9000);
-  sight(frames, OUT_MS);
-  if (!frames.some(([, s]) => lit(s) && s.on.sum && s.sum)) throw new Error('summary did not appear under the goodbye light');
+  if (frames.some(([, s]) => lit(s))) throw new Error('a goodbye light played before the summary');
   for (const [, s] of frames) {
-    if ((lit(s) || s.sum) && fits(s, CLOSED).length) throw new Error('welcome page leaked into goodbye or trip: ' + show(s));
+    if (s.sum && fits(s, CLOSED).length) throw new Error('welcome page leaked into trip: ' + show(s));
   }
   await stays('closed behind the trip summary', (s) => !!s.sum && !fits(s, CLOSED).length, 3000);
   await reads(Object.assign({ ready: 'OFF' }, NEUTRAL), 10000);
@@ -755,14 +802,12 @@ test('off: manual pages still explain why they are empty, and paused media stays
   await reads({ hint: null, 'big.title': 'Paper Lanterns' }, 9000);
   await still({}); await reads(DRIVE, 9000);
 });
-test('off: no summary shows the neutral page under the goodbye light', async () => {
+test('off: no summary shows the neutral page, with no goodbye light', async () => {
   await still(Object.assign({ kmh: 0, rpm: 700, gear: 'P', condition: 10 }, NO_SOURCE)); await reads(Object.assign({ speed: '0' }, NEUTRAL), 9000);
   await wait(12500);
   await car({ go: { kmh: 0, rpm: 0, condition: 5, gear: 'P' } });
-  await until('the goodbye light', lit, 4000);
   const frames = await film((s) => !lit(s) && /^MERIDIAN$/.test(s['big.title'] || '') && !s.hint, 9000);
-  sight(frames, OUT_MS);
-  if (!frames.some(([, s]) => lit(s) && /^MERIDIAN$/.test(s['big.title'] || ''))) throw new Error('neutral page did not appear under the goodbye light');
+  if (frames.some(([, s]) => lit(s))) throw new Error('a goodbye light played on switch-off');
   if (frames.some(([, s]) => /^Welcome!/.test(s['big.title'] || ''))) throw new Error('Welcome! came back after switch-off');
 });
 /* ---------- somebody gets in ---------- */
@@ -964,29 +1009,16 @@ test('light: BMW has a message', async () => {
   await away(); await still(SEATED); await until('the light', lit, 7000); await wait(700); await still(Object.assign({ message: true }, SEATED)); await reads({ holes: HOLE + ' + ' + BOX, 'on.light': undefined, speed: '0' }, 2000); await still({ message: false }); await reads(DRIVE); await wait(12500);
   await leave(); await still(Object.assign({ message: true }, SEATED)); const all = await film(welcomed, 9000); sight(all, IN_MS); if (all.some((e) => lit(e[1]) && e[1].holes.indexOf(BOX) >= 0)) throw new Error('a hole in the light'); await reads({ holes: HOLE + ' + ' + BOX }, 1500); await still({ message: false }); await reads(DRIVE);      // it was there before: it can wait until the light is over
 });
-test('light: it says goodbye', async () => {
-  await reads(DRIVE); await wait(12500); await still(OFF); const all = await film(back, 7000), on = first(all, 'the light', lit), during = all.filter((e) => lit(e[1])), end = during[during.length - 1][0];
-  if (during.some((e) => !hasLight(e[1]))) throw new Error('the light uniforms are not all there'); if (!during.some((e) => !sameLight(e[1], during[0][1]))) throw new Error('the light did not move'); if (on > 600 || end - on < 3000 || end - on > 3700) throw new Error('it came after ' + on + ' ms and took ' + (end - on)); const gone = first(all, 'no values', (s) => !s.speed && !s.range && !s.oil && !s.mileage && !s.time && !s.holes); if (gone - on > 1100) throw new Error('the values were there for ' + (gone - on) + ' ms');
-  if (all.some((e) => !e[1].theme || !e[1].hosted)) throw new Error('BMW’s own gauges, or the map let go'); during.forEach((e) => { const t = e[0] - on; if (t < 850 && !e[1].map) throw new Error('the map went before the light had covered it: ' + t); if (t > 1600 && (e[1].map || e[1].speed)) throw new Error('something is still there under the light: ' + t); });
-  await reads(PARKED, 3000); await still(AWAY); const out = await film((s) => !s.theme, 1500); if (out.some((e) => lit(e[1]))) throw new Error('a second goodbye'); await stays('BMW’s own gauges', (s) => !s.theme, 1500);
-  await still(SEATED); await until('the light, though it was only a moment', lit, 7000); await reads(PARKED, 7000); await still({}); await reads(DRIVE);
-});
-test('light: the goodbye, with music and no map', async () => {
-  const song = { phone: false, map: false, guided: false }; await still(song); await reads({ 'big.title': 'Paper Lanterns', map: false }, 9000); await wait(12500); await still(Object.assign({}, song, OFF)); const all = await film(back, 7000); sight(all, OUT_MS);
-  const on = first(all, 'the light', lit); if (all.some((e) => lit(e[1]) && e[0] - on > 1600 && (e[1]['big.title'] || e[1].on.scene))) throw new Error('the music is still there under the light'); await reads({ 'big.title': 'Paper Lanterns', ready: 'OFF' }, 13000); await still({}); await reads(DRIVE, 9000);
-});
-test('light: the goodbye is cut short', async () => {
-  const go = async () => { await still({}); await reads(DRIVE, 9000); await wait(12500); await still(OFF); await until('the light', lit, 1500); await wait(700); };
-  await go(); await still({ kmh: 0, rpm: 650, condition: 8 }); await reads({ theme: true, speed: '0', range: '312 mi', 'on.light': undefined, holes: HOLE, ready: null }, 1800); await until('the map', (s) => s.map, 2000);
-  await go(); await still(Object.assign({ message: true }, OFF)); await reads({ theme: true, speed: '0', 'on.light': undefined, holes: HOLE + ' + ' + BOX }, 2500);
-  await go(); await still(AWAY); await reads(NOTHING, 600); await still(SEATED); await until('the light, somebody is back', lit, 7000); await reads(PARKED, 7000);
-  await go(); await opens('FL'); await wait(8600); await reads({ panel: 'shown', theme: true, speed: '0', ready: 'OFF', 'on.light': undefined, holes: (h) => h.indexOf(HOLE) === 0 }, 1500); await car({ go: { condition: 3 } }); await reads(NOTHING, 1000);
-  await go(); await cr({ screen: false }); await reads(NOTHING, 600); await cr({ screen: true }); await stays('BMW’s own gauges', (s) => !s.theme, 1500);
-  await go(); await app({ panic: true }); await reads(NOTHING, 600); await app({ panic: false }); await still({}); await reads(DRIVE, 9000);
-});
-test('light: only for getting in and leaving', async () => {
-  await still({}); await app({ restart: true }); const all = await film((s) => !fits(s, DRIVE).length, 9000); if (all.some((e) => lit(e[1]))) throw new Error('a light while driving'); await still(OFF); await stays('no light', (s) => s.theme && !lit(s), 1500); await still(AWAY); await reads(NOTHING, 1000);      // off again before it had been there for long: no goodbye
-  await still(SEATED); const back = await film((s) => !fits(s, PARKED).length, 7000); if (back.some((e) => lit(e[1]))) throw new Error('a light though it had been gone for a moment only'); await still({}); await reads(DRIVE);
+test('light: switching off shows the summary, and only getting in or Stop theme lights up', async () => {
+  await still({}); await app({ restart: true }); const all = await film((s) => !fits(s, DRIVE).length, 9000);
+  if (all.some((e) => lit(e[1]))) throw new Error('a light while driving');
+  await still(OFF);
+  await stays('no light after switching off', (s) => s.theme && !lit(s), 1500);
+  await reads(PARKED, 3000);                                                  // no goodbye in front of the off page
+  await still(AWAY); await reads(NOTHING, 1000);
+  await still(SEATED); const back = await film((s) => !fits(s, PARKED).length, 7000);
+  if (back.some((e) => lit(e[1]))) throw new Error('a light though it had been gone for a moment only');
+  await still({}); await reads(DRIVE);
 });
 
 /* ---------- left card: the small card beside the map ---------- */
@@ -1058,7 +1090,7 @@ test('door: getting in, the light waits until it is shut', async () => {
 });
 test('door: getting in, somebody else gets in too', async () => {
   await away(); await opens('FL', { condition: 5 }); await wait(9000); await shuts(); await until('the light', (s) => lit(s) && s.panel === 'shown', 7000); await wait(1200); await opens('FR'); await wait(3000); await shuts();
-  sight(await film(welcomed, 16000), IN_MS); await reads(PARKED, 4000); await still({}); await reads(DRIVE);
+  sight(await film(welcomed, 16000), IN_MS); await reads(PARKED, 4000); await still({}); await reads(DRIVE, 12000);
 });
 test('door: the car takes somebody for being in it when it is unlocked', async () => {
   await away(); await still(SEATED); await film(welcomed, 9000); await wait(1500); await opens('FL'); await wait(4000); await shuts(); sight(await film(welcomed, 16000), IN_MS); await reads(PARKED, 4000);
@@ -1070,9 +1102,12 @@ test('door: getting in, the car does not tell about its doors', async () => {
 test('door: getting in, and the engine is started at once', async () => {
   await away(); await opens('FL', { condition: 5 }); await wait(4000); await shuts(); await wait(1200); await car({ go: { condition: 8, rpm: 650, gear: 'P' } }); await wait(900); await car({ go: { condition: 10 } }); sight(await film(welcomed, 16000), IN_MS); await reads({ theme: true, speed: '0', ready: null }); await still({}); await reads(DRIVE);
 });
-test('door: the goodbye comes with the button, before a door opens', async () => {
-  await reads(DRIVE); await wait(12500); await still({ kmh: 0, rpm: 700, gear: 'P' }); await reads({ speed: '0' }); await car({ go: { condition: 12, rpm: 0 } }); await wait(150); await car({ go: { condition: 5 } }); const all = await film(back, 7000); if (sight(all, OUT_MS) > 700) throw new Error('it came late');
-  if (all.some((e) => !e[1].theme)) throw new Error('BMW’s own gauges were to be seen'); await stays('the theme, until a door opens', (s) => s.theme && !lit(s), 3000); await opens('FL'); await wait(1500); await car({ go: { condition: 3 } }); await reads(NOTHING, 1500); await still({}); await reads(DRIVE, 9000);
+test('door: switching off shows the summary at once, and a door still ends it', async () => {
+  await reads(DRIVE); await still({ kmh: 240 }); await wait(6500); await still({ kmh: 0, rpm: 700, gear: 'P' }); await reads({ speed: '0' }); await car({ go: { condition: 12, rpm: 0 } }); await wait(150); await car({ go: { condition: 5 } });
+  const all = await film((s) => !!s.sum, 5000);
+  if (all.some((e) => lit(e[1]))) throw new Error('a goodbye light played before the summary');
+  if (all.some((e) => !e[1].theme)) throw new Error('BMW’s own gauges were to be seen');
+  await opens('FL'); await wait(1500); await car({ go: { condition: 3 } }); await reads(NOTHING, 1500); await still({}); await reads(DRIVE, 9000);
 });
 test('door: a KOMBI lock does not restart the greeting', async () => {
   await coldEntrance(NO_SOURCE); await until('opening light', lit, 9000);

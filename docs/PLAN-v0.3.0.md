@@ -1,0 +1,182 @@
+# v0.3.0 修改计划
+
+状态：**实现完成，本地验证完成；未合并 main、未推送、未发布**  
+基线：`main` `54be226`（正式版 `meridian_cluster` 0.2.9；v0.2.9 已发布）  
+工作分支：`feature/v0.3.0`，独立工作树 `C:\mgu\meridian-v030`  
+借鉴来源：`C:\mgu\Meridian-CN-beta-0.2.14-Source`（`meridian_tc`，基于 upstream 0.1.15）  
+分析依据：`C:\mgu\Meridian-v0.3.0-CN-beta-0.2.14-借鉴分析.md`
+
+本分支只做 v0.3.0 计划内修改和本地验证；**不合并 main、不推送、不触发 Release**。用户确认测试结果后再决定下一步。
+
+已实现决定（与初稿的差异）：
+
+- `palette` 默认 **铜棕**，`mode` 为可选；`modes` 默认仍是 `calm`。要在 Sport 中看 Sport 红，需把 `Show the theme in` 设为所有模式。
+- `lyrics` 默认 **关闭**；只读播放器明确字段或歌曲第三行，保持 18 秒，无联网/时间轴。
+- 自动熄火立即结算、**取消自动离场灯**；手动 `Stop theme` 保留离场灯；**不做** 10 秒后补离场灯；结算仍为全屏暗底，窄条不做。
+- `signStyle` 已纳入，修改现有 `SIGN` shader（`u_wide`），不新增图层/shader。
+- 未加入：手动 ECO learn、卡片大小、滚动/切歌动画开关、`tripSummary` 开关、地图来源重写。
+
+## 1. 决策摘要
+
+v0.3.0 纳入以下项目：
+
+| 编号 | 项目 | 优先级 | 说明 |
+|---|---|---|---|
+| A | 驾驶模式配色 | P1 | 借鉴 CN-beta `palette`；Comfort 铜棕 / Sport 红 / ECO 冰蓝 |
+| B | 动态歌词/动态文字 | P1 | 借鉴 `track_tc.js` 与 `lyrics`；可选、非歌词服务 |
+| C | 左下里程三选一 | P1 | 总里程 / 本次加油 / 本次行驶 |
+| D | 熄火立即结算 | P1（用户指定） | 参照外部：取消自动离场灯前置；结算立即显示 |
+| E | 限速牌形状 | 用户指定 | 自动 / 圆形 / 长方形；虽然视觉收益较低，本次纳入 |
+
+### D 的明确决策
+
+用户观察到外部 0.2.14 熄火后立即显示结算，且中途没有离场灯造成的画面中断；分析确认其真实做法是：
+
+```js
+// 外部 apps/meridian_tc/main.js:83
+feed.bye = false; // No departure sequence, even for legacy settings.
+```
+
+v0.3.0 采用：
+
+1. **自动熄火后立即显示结算**，不再先播放 One light / Night road 离场灯；
+2. 结算仍完整显示约 **10 秒**（从可见起算）；
+3. **手动 `Stop theme` 保留离场灯**（点击 Stop 仍先播放当前样式的 goodbye，结束后隐藏）；
+4. **不将离场灯默认延后到结算 10 秒后**：延迟后置会与开门/KOMBI 接管、重新点火冲突，且不是外部行为；如以后需要，另做可选设置，并只在确认乘员仍在车内时播放；
+5. 本版**先保留当前全屏暗底结算**，用短淡入过渡；外部那种中央窄条结算不在 v0.3.0 范围，待 `docs/ISSUES.md` I-001「熄火后右上方小黑块」定位后再评估。
+
+需要修改的时序点：
+
+- `main.js`：自动 `feed.bye && feed.resting()` 不再调用 `theme.leave`；手动 Stop 分支保留；
+- `model.js`：结算从熄火后约 600 ms 开始，从首次可见起 10 秒结束，不再把 `sumVisibleAt` 绑定到离场灯结束；
+- `theme.js`：自动流程不再走 `leavingView`/`sumLead` 前置；结算通过正常的 `apply` 立即淡入；
+- 测试：现有 `summary:`、`light: the goodbye` 等依赖自动离场灯/总结顺序的用例要按新时序更新或拆分。
+
+## 2. 范围明细
+
+### A. 驾驶模式配色（P1）
+
+外部依据：`palette` 设置 + `V.accent` / `V.navColor` / `V.light`；`theme.js` 用 accent 控制道路、导航卡、卡片玻璃、结算等。
+
+目标：
+
+- 新增 `Theme colors`（三语）设置，候选：`跟随驾驶模式` / `铜棕` / `Sport 红` / `ECO 冰蓝`；是否保留外部「原版动态」另定；
+- 先在现有 `feed.mode` 基础上扩展驾驶模式分类：Comfort / Sport / ECO；不向车辆写任何值；
+- 外部手动「标记当前 ECO」只在 G22 实车确认无法识别 ECO 时作为后备，不进入默认 UI；
+- 默认配色待确认：推荐先保持铜棕，再把「跟随驾驶模式」作为可选，避免改变 v0.2.9 现有视觉；若默认改为跟随模式，必须先处理 `modes` 默认 `calm` 导致 Sport 下主题隐藏的问题。
+
+改动面（不新增图层）：
+
+- `feed.js`：保留/扩展 `driveMode`、ECO 识别和 1.2 s 去抖；
+- `model.js`：`V.accent`、`V.navColor`、`V.light`（沿用外部的 accent 思路）；
+- `theme.js`：`D.road`、转向/车道、卡片玻璃、`dusk`、quiet bar、left card 的强调色；Night road/欢迎灯/欢迎页保持独立；
+- `app.json`、`page-words.js`、README、测试。
+
+风险：改动面广；不要把外部的「切模式颜色延迟」照搬进来。验收以颜色切换及时、无卡顿、无额外 shader/图层为准。
+
+### B. 动态歌词/动态文字（P1）
+
+外部依据：`track_tc.js` + `media.js` 的 `P.line` + `model.js` 的 `V.song.lyric` + `theme.js` 的 `s.lyric || s.artist`。
+
+目标：
+
+- 新增 `Live text / 实时歌词` 可选设置，建议**默认关闭**，避免把播放器第三行/标题误当歌词；
+- 只读取 CarPlay 元数据里明确的歌词字段，以及第三行变化；**不联网、不做时间轴/歌词源**；
+- 稳定 Track key：歌词字段变化不能改变 `song.key`、`M.count`，也不能触发卡片重新展开/封面重新载入；
+- 显示复用现有副标题行（`Q.sub` / foot/card 的 artist 行），**不新增图层**；
+- 无字段时不显示；超时后回落艺术家行；
+- 在 `han.js` 分页字形下控制长度与更新频率，避免频繁装载和滚动抖动。
+
+改动面：可能新增轻量 `track` 辅助模块；`media.js` 扩展元数据；`model.js`/`theme.js` 显示；`app.json`/`page-words.js`/文档/测试。不要替换现有媒体/封面流水线。
+
+### C. 左下里程三选一（P1）
+
+外部依据：`distanceMode` 的 `odo` / `bc`（`wayPassed`）/ `drive`（`F.trip.km`）；旧 `tank` 迁移到 `bc`。
+
+目标：
+
+- 新设置 `Lower left distance`：`Odometer`（默认）/ `Since refueling` / `Current drive`；
+- `odo` 用 `car.mileage`，`bc` 用已有 `feed.car.way`，`drive` 用 `feed.trip.km`；
+- 无数据时显示 `--`；单位仍跟随现有距离单位；
+- 兼容旧 `tank` 值；
+- 复用现有 `mileage` 文本层，不新增图层。
+
+### E. 限速牌形状（用户指定）
+
+外部依据：`signStyle`（auto / circle / rect）与 `SIGN` shader 的 `u_wide`。
+
+目标：
+
+- 新设置 `Speed limit sign`：自动（默认）/ 圆形 / 长方形；
+- 自动：保持当前按 `V.limit.us` 选择圆/长牌的规则；
+- 强制长方形时使用现有 `SIGN` shader 的宽度参数（修改现有 shader，不新增 shader、不新增图层）；
+- 验证 1–3 位限速、下一限速、US/公制单位、字体大小与左右边缘。
+
+## 3. 明确不进入 v0.3.0
+
+- 结算中央窄条（先解决 I-001 黑块）；
+- 音乐卡片 `large/small/auto` 设置；
+- 切歌动画开关、长文本滚动开关；
+- `tripSummary` 开关（本版结算常开）；
+- 地图来源 `auto/WOC/off` 重写（我方现有 `map on/off` + 原厂导航时隐藏手机地图已覆盖，不降级）；
+- 手动 ECO「learn/clear」流程（除非 G22 实车确认无法识别 ECO，再单独设计）；
+- 自启动 off、24 小时制默认、83 L 油箱、仅中英双语、独立 app id 等对方默认/架构；
+- 把「离场灯延后到结算 10 秒后」作为默认行为（见 D）。
+
+## 4. 验收与测试
+
+本版必须继续满足 v0.2.9 的约束：
+
+- **64/64 图层**：不新增图层；不修改 `LIGHT`/`NIGHT` 复杂度；
+- 新功能不新增 25 ms 定时 pump；
+- 保留 night road、left card、欢迎页两态、三语、G22 标定、BC/滚轮、地图 on/off 和现有原生接管流程。
+
+新增/调整 bench：
+
+1. `palette`：默认/固定/跟随模式；Sport 下是否可见；模式切换及时；未识别 ECO 的行为；
+2. `lyrics`：有字段/无字段/歌词字段更新/切歌；不新增图层；文本保持与回落；
+3. `distanceMode`：odo/bc/drive 切换、单位、缺失 `--`、旧 `tank` 迁移；
+4. 结算：熄火后约 600 ms 内出现、无自动离场灯、完整 10 秒、手动 Stop 仍有离场灯、开门/重新点火/无有效行程等边界；
+5. `signStyle`：自动/圆/长；US/公制；多位数限速；直接检查原始 `sign` layer 的 `u_us`/`u_wide`；
+6. 全量 bench 回归；本分支新增用例后的全量约 177 项，须全部通过或按新决策更新后再全绿。
+
+本地已完成的针对性验证（2026-12-29）：
+
+- 新增功能定向：`theme colors`、`mileage: odometer`、`mileage: an old tank`、`speed limit sign`、`lyrics:`、`summary:`、`light: switching off`、`door: switching off` 均通过；
+- `node tools/test-i18n.js` 45 项通过；
+- `node tools/check-es2017.js` OK（87 files）；`node tools/check-node8.js` OK；
+- `node tools/check-kit-fonts.js` 通过；新增设置标签的 20 个汉字已通过 `python tools/bake_kit_cjk.py` 加入 `kit/runtime/fonts/cjk.json` 与 `ja.json`；
+- 4 分片全量最终结果：**177 项，175 通过，2 项失败**——`door: getting in, somebody else gets in too` 与 `door: getting in, the car does not tell about its doors`；两者都在分片顺序下进入 `away()` 时前置状态未稳定，单独重跑均通过（43.2 s / 27.8 s）。此前一次并行还遇到 Windows 临时 map 文件 `EPERM`（非测试断言失败）和同类时序偶发；新功能用例全部通过。
+- 结论：**v0.3.0 新增功能和修改点本地通过；全量并行仍有既有上车灯光用例的分片顺序依赖，需在干净单进程 run 或后续测试隔离中复验；不是新功能的失败。**
+
+真实车辆验证：
+
+- FES 驾驶模式值（Comfort/Sport/ECO 是字符串还是数字）；
+- CarPlay 播放器是否实际发送歌词字段；
+- 结算立即显示后 I-001 黑块是否变化；
+- 模式颜色变化是否有外部那种延迟。
+
+## 5. 已决定 / 待实车确认
+
+已按初稿建议实现：
+
+1. `palette` 默认铜棕；`mode` 可选；`modes` 默认仍 `calm`。需要 Sport 红时把 `Show the theme in` 设为所有模式。
+2. ECO 目前由字符串模式值自动识别；数字 ECO 与手动标记待实车确认。
+3. `lyrics` 默认关闭；打开后只显示播放器明确字段/第三行。
+4. 结算 10 秒后沿用现有中性/内容流程，不额外加动画。
+5. 不把自动离场灯后置到 10 秒；`Stop theme` 保留离场灯。
+
+待实车确认（不阻塞本地分支）：
+
+- G22 FES 是否返回字符串 Comfort / Sport / ECO；
+- 目标 CarPlay 播放器是否实际发送歌词字段；
+- 立即结算后 I-001 黑块是否变化；
+- 驾驶模式配色切换是否有外部那种延迟。
+
+## 6. 相关文件
+
+- `apps/meridian_cluster/app.json`、`page-words.js`
+- `apps/meridian_cluster/main.js`、`model.js`、`theme.js`、`feed.js`、`media.js`、`shaders.js`
+- `bench/test.js`、`README.md`、`docs/RELEASE.md`
+- `docs/ISSUES.md` I-001
+- `C:\mgu\Meridian-v0.3.0-CN-beta-0.2.14-借鉴分析.md`

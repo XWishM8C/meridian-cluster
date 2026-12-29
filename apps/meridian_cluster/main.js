@@ -143,20 +143,16 @@ function engine(c) {
         : theme.rival === null && now - theme.readyAt < 1500 ? waitWord('asking who else is on the cluster') : model.why(theme.shown && !theme.dark, theme.lit(now), theme.shown ? '' : theme.trouble);
       if (no !== why) { why = no; log.info(no ? 'theme: hidden, ' + no : 'theme: shown'); }
       began.tick(now, feed.isOn(), no, theme.shown && theme.there > 0);
-      /* The light plays only where the driver can see it, and the cluster takes its screen back while a door is open. So the
-       * goodbye comes with the button, the welcome when the doors are shut, and that one again if a door has cut it short */
-      if (!stopping && feed.bye && feed.resting()) { feed.bye = false; if (!no && !feed.ajar() && !feed.messages.on()) theme.leave(now); }
+      /* The welcome light comes when the doors are shut, and again if a door has cut it short. Switching off does not
+       * play a departure light in front of the summary: the drive summary appears at once. The goodbye light remains
+       * for the Stop theme button. */
+      if (!stopping && feed.bye && feed.resting()) feed.bye = false;
       if (stopping) {                                        // Stop theme: play the selected goodbye light, then close; no summary page
         if (!theme) { finishStop(); return; }
         if (theme.leaving) { theme.tick(now); if (theme.leaving) return; finishStop(); return; }
         finishStop(); return;
       }
-      if (theme.leaving && !no && feed.isOff() && !feed.messages.on(theme.play.at)) {
-        model.page = pageNow(); model.sumVisibleAt = theme.sumVisibleAt || 0;
-        theme.leavingView(model.view(undefined), now);
-        theme.tick(now);
-        if (theme.leaving) return;
-      } else if (theme.leaving) theme.stay();
+      if (theme.leaving) theme.stay();                       // only Stop theme reaches here; the summary needs no goodbye
       if (theme.shown && feed.fresh && feed.isOff() && (theme.cut || feed.ajar())) { theme.again(); feed.came = true; return; }
       const first = !no && !theme.shown; theme.show(!no, feed.fresh && feed.standing() && !feed.ajar());
       if (no) { if (theme.trouble) feed.fresh = false; return; }
