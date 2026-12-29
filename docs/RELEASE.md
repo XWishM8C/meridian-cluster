@@ -1,3 +1,9 @@
+**Meridian G22 0.3.1 — 原生挡位显示与设置页本地化修复**
+
+- **欢迎/离场灯：** 修复欢迎灯和手动 `Stop theme` 离场灯期间原生挡位区被黑色遮挡的问题；灯光期间保持 BMW 原生 `SPORT / D` 显示，只在主题真正隐藏、交还原厂仪表时关闭 GEAR 区域。自动熄火的立即结算流程不变。
+- **设置页本地化：** 补齐 `Opening animation`、`One light`、`Night road`，以及 Left card、Live lyrics、Theme colors、Lower left distance、Speed limit sign 等 v0.2.9/v0.3.0 新设置项的中文/日文翻译；同时补全中文构建/HMI 静态设置目录，并重新烘焙所需字形。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.1**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
+
 **Meridian G22 0.3.0 — 驾驶模式配色、实时歌词、里程与限速牌选项、熄火立即结算**
 
 - **主题配色 / Sport 左右分色：** 新增 `Theme colors`：铜棕（默认）/ 跟随驾驶模式 / 固定 Sport 红 / 固定 ECO 冰蓝。`Show the theme in` 默认仍是“除 Sport 外的所有模式”。Sport 红模式下左侧小卡和左侧面板为蓝色，右侧面板、转向/车道卡和右侧卡片保持 Sport 红；固定铜棕/ECO 保持各自颜色。Night road 和欢迎灯保留原温度色。
