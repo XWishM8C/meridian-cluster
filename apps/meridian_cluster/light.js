@@ -44,8 +44,36 @@ function leave(t) {
   };
 }
 
+
+/* Night road: roadside lights race towards the driver; the last two stay as the edges of the panels.
+ * The light shader NIGHT draws it; this is only where it stands. */
+function roadIn(t) {
+  const u = at(t, 0.1, 2.45), p = 1 - Math.pow(1 - u, 2.7), left = 30 * (1 - p), dock = pulse(t, 2.42, 0.3), dawn = soft(at(t, 0, 0.5));
+  const wz = 1 + 13 * Math.pow(1 - at(t, 0.7, 2.6), 2.4);
+  return {
+    u_mode: [2],
+    u_line: [TOP, LOW, WING, 1 - soft(at(t, 2.15, 2.75))],
+    u_beam: [0, 0.55 * (1 - p) + 0.12, EDGE, 0],
+    u_ray: [0, 0, 0, 0],
+    u_glow: [1 / Math.max(wz, 0.2), 0.95 * soft(at(t, 0.8, 1.7)) * (1 - soft(at(t, 3.2, 3.9))), 0.34 * dawn * (1 - soft(at(t, 2.0, 3.0))), 0.5 * dawn * (1 - soft(at(t, 1.2, 2.2)))],
+    u_road: [left, dawn, dock, p]
+  };
+}
+
+function roadOut(t) {
+  const go = at(t, 2.35, 4.05), z = 1 + 25 * Math.pow(go, 2.6), red = soft(at(t, 2.0, 2.6)), end = 1 - soft(at(t, 3.95, 4.45));
+  return {
+    u_mode: [3],
+    u_line: [TOP, LOW, WING, 0],
+    u_beam: [at(t, 2.04, 2.26) * end * mix(1, 0.75, go), 0.25, EDGE, at(go, 0.8, 1) * end * 0.8],
+    u_ray: [0, 0, 0, 0],
+    u_glow: [0.45, 0, 0.24 * at(t, 2.5, 3.2) * end, red],
+    u_road: [z, go, red, end]
+  };
+}
+
 /* how far a value may be off between two keys */
-const NEAR = { u_line: [0.3, 0.3, 0.3, 0.006], u_beam: [0.008, 0.012, 0.06, 0.006], u_ray: [1.5, 0.006, 1.5, 0.006], u_glow: [0.012, 0.004, 0.0015, 0.01] };
+const NEAR = { u_line: [0.3, 0.3, 0.3, 0.006], u_beam: [0.008, 0.012, 0.06, 0.006], u_ray: [1.5, 0.006, 1.5, 0.006], u_glow: [0.012, 0.004, 0.0015, 0.01], u_road: [0.4, 0.008, 0.008, 0.008] };
 const STEP = 10;
 
 /* { u_line: [[ms, a, b, c, d], ...], ... } of a movement that lasts "ms" */
@@ -68,9 +96,10 @@ const pack = (f, ms, box) => { const m = { f, ms, box }; m.keys = keys(f, ms); r
 const BOX_IN = [100, 130, 1720, 590], BOX_OUT = [100, 0, 1720, 720];
 
 const STYLES = {
-  light: { IN: pack(getIn, 4000, BOX_IN), OUT: pack(leave, 3400, BOX_OUT) }
+  light: { IN: pack(getIn, 4000, BOX_IN), OUT: pack(leave, 3400, BOX_OUT) },
+  road: { IN: pack(roadIn, 4000, [0, 0, 1920, 720]), OUT: pack(roadOut, 4700, [0, 0, 1920, 720]) }
 };
-const of = () => STYLES.light;
+const of = (name) => STYLES[name] || STYLES.light;
 const IN = STYLES.light.IN, OUT = STYLES.light.OUT;
 
 module.exports = { IN, OUT, STYLES, of };

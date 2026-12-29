@@ -394,4 +394,72 @@ const LIGHT = make('light', ART + SPAN + GRAIN + 'uniform vec4 u_line, u_beam, u
   '  alpha = u_line.w * clamp(d + 1.5 - min(u_line.y, 1.0), 0.0, 1.0);\n' +
   '  gl_FragColor = vec4(o, alpha) * u_a;\n}\n');
 
-module.exports = { PANEL, CARD, CARD_M, GFORCE, REVSCALE, HEAT, SIGN, CAR, DARK, PLATE, COVER, BAR, CALL, MEDIA, SHADE, BACKDROP, BACK, VEIL, LIGHT };
+/* Night road, independent of LIGHT: the roadside lights, six pairs of posts and eighteen lane markers.
+ * It replaces the one-light shader only when the opening style is 'road' (theme.js chooses it at start). */
+const NIGHT_POSTS = (() => {
+  let s = '';
+  for (let i = 5; i >= 0; i--) s += '  post(o, p, 1.0 - ' + i.toFixed(1) + ' * 3.3 + u_road.x, ' + (i ? '0.0' : '1.0') + ', 1.0);\n';
+  return s;
+})();
+const NIGHT_LANES = (() => {
+  let s = '';
+  for (let i = -2; i < 16; i++) s += '  lane(o, p, ' + i.toFixed(1) + ' * 1.7 + mod(u_road.x, 1.7));\n';
+  return s;
+})();
+const NIGHT = make('night road', ART + GRAIN + 'uniform vec4 u_line, u_beam, u_glow, u_soft, u_road;\nuniform vec3 u_c;\nuniform float u_greetingAlpha, u_mode;\n' +
+  'const vec3 COPPER = vec3(0.8392, 0.5961, 0.4157), HOT = vec3(1.0, 0.9529, 0.8941), RED = vec3(1.0, 0.2745, 0.2196), EMBER = vec3(0.8784, 0.1333, 0.0863);\n' +
+  'float cube(float e) { e = max(0.0, 1.0 - e); return e * e * e; }\n' +
+  'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; return length(q - d * clamp(dot(q, d) / max(dot(d, d), 0.0001), 0.0, 1.0)); }\n' +
+  'void post(inout vec3 o, vec2 p, float z, float gone, float gate) {\n' +
+  '  if (z < 0.3 || z > 28.0) return;\n' +
+  '  float q = 1.0 / z, a = u_road.y * min(1.0, 5.5 / max(1.0, z)) * (z < 1.0 ? clamp((z - 0.3) / 0.45, 0.0, 1.0) : 1.0) * (1.0 - gone * u_road.w);\n' +
+  '  if (u_mode > 2.5) a = u_beam.x;\n' +
+  '  a *= gate;\n' +
+  '  if (a <= 0.003) return;\n' +
+  '  float w = max(1.6, 13.0 * q), y0 = 262.0 + 149.5 * q, y1 = 262.0 + 361.0 * q;\n' +
+  '  vec3 c = mix(COPPER, u_mode > 2.5 ? RED : u_c, 0.5 + 0.5 * step(960.0, p.x));\n' +
+  '  float d = min(seg(p, vec2(960.0 - 411.5 * q, y0), vec2(960.0 - 491.6 * q, y1)), seg(p, vec2(960.0 + 411.5 * q, y0), vec2(960.0 + 491.6 * q, y1)));\n' +
+  '  o += c * a * cube(d / (w * 3.4 + 8.0)) + mix(c, HOT, u_beam.y) * a * clamp(w * 0.5 - d + 0.5, 0.0, 1.0);\n' +
+  '}\n' +
+  'void lane(inout vec3 o, vec2 p, float z) {\n' +
+  '  if (z + 0.75 < 0.55 || z > 26.0) return;\n' +
+  '  float a = 1.0 / max(0.5, z), b = 1.0 / max(0.5, z + 0.75), y0 = 262.0 + 360.0 * b, y1 = 262.0 + 360.0 * a;\n' +
+  '  float d = seg(p, vec2(960.0, y0), vec2(960.0, y1)), w = mix(7.0 * b, 7.0 * a, clamp((p.y - y0) / max(y1 - y0, 0.001), 0.0, 1.0));\n' +
+  '  o += vec3(0.91, 0.93, 0.95) * u_road.y * (1.0 - u_road.w) * 0.5 * min(1.0, 7.0 / max(1.0, z)) * clamp(w - d + 0.5, 0.0, 1.0) * step(y0, p.y) * step(p.y, y1);\n' +
+  '}\n' +
+  'void mark(inout vec3 o, vec2 p) {\n' +
+  '  vec2 q = p - vec2(960.0 - floor(u_cell.z * 0.5), 282.0), r = (q - vec2(u_cell.z * 0.5, 22.0)) * 0.25 + u_soft.zw * 0.5;\n' +
+  '  float ink = u_cell.z > 0.0 ? u_glow.y : 0.78 * u_greetingAlpha;\n' +
+  '  if (ink > 0.0 && r.x > 0.5 && r.y > 0.5 && r.x < u_soft.z - 0.5 && r.y < u_soft.w - 0.5)\n' +
+  '    o += (vec3(0.9569, 0.9686, 0.9804) * art(q) + COPPER * 0.5 * texture2D(u_atlas, (u_soft.xy + r) * u_px).r) * ink;\n' +
+  '}\n' +
+  'void main() {\n' +
+  '  vec2 p = u_r.xy + v_uv * u_r.zw;\n' +
+  '  vec3 o = vec3(0.0); float alpha = 0.0;\n' +
+  '  if (u_mode < 0.5) {\n' +
+  '    float X = abs(p.x - 960.0), h = 624.0 - p.y;\n' +
+  '    if (u_glow.z + u_glow.y > 0.0) {\n' +
+  '      o += COPPER * u_glow.z * cube(length(vec2(X / 620.0, h / 330.0)));\n' +
+  '      mark(o, p);\n' +
+  '    }\n' +
+  '    if (o.r > 0.002) o = max(o + grain(p), 0.0);\n' +
+  '  } else {\n' +
+  '    alpha = u_mode < 2.5 ? u_line.w : 0.0;\n' +
+  '    o += COPPER * u_glow.z * cube(length((p - vec2(960.0, 262.0)) / vec2(560.0, 74.0)));\n' +
+  '    o += HOT * u_glow.w * cube(length((p - vec2(960.0, 262.0)) / vec2(120.0, 20.0)));\n' +
+  '    o += EMBER * u_glow.z * cube(length((p - vec2(960.0, 262.0)) / vec2(420.0, 46.0))) * step(2.5, u_mode);\n' +
+  '    if (u_mode < 2.5) {\n' + NIGHT_LANES + NIGHT_POSTS +
+  '      post(o, p, 1.0, 0.0, u_road.z * 0.8);\n' +
+  '    } else {\n' +
+  '      post(o, p, u_road.x, 0.0, 1.0);\n' +
+  '      if (u_beam.w > 0.0) o += (RED * 0.75 * cube(length((p - vec2(960.0, 276.0)) / vec2(68.0, 28.0))) + HOT * cube(length((p - vec2(960.0, 276.0)) / vec2(12.0, 7.0)))) * u_beam.w;\n' +
+  '    }\n' +
+  '    if (u_glow.y > 0.0 && u_mode < 2.5) {\n' +
+  '      float qz = max(u_glow.x, 0.02);\n' +
+  '      mark(o, (p - vec2(960.0, 262.0)) / qz + vec2(960.0, 262.0));\n' +
+  '    }\n' +
+  '    if (o.r > 0.002) o = max(o + grain(p), 0.0);\n' +
+  '  }\n' +
+  '  gl_FragColor = vec4(o, alpha) * u_a;\n}\n');
+
+module.exports = { PANEL, CARD, CARD_M, GFORCE, REVSCALE, HEAT, SIGN, CAR, DARK, PLATE, COVER, BAR, CALL, MEDIA, SHADE, BACKDROP, BACK, VEIL, LIGHT, NIGHT };

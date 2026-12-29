@@ -84,6 +84,7 @@ class Theme {
   constructor(o) {
     this.han = new Han(o.atlas, { log: o.log });            // CJK/kana glyph tiles, on top of the baked atlas
     this.o = Object.assign({}, o, { atlas: this.han.atlas }); this.log = o.log; this.L = new Letters(this.o.atlas);
+    this.style = o.style === 'road' ? 'road' : 'light';      // opening/goodbye style; the lamp shader is fixed at construction
     this.shown = false; this.hiddenAt = null; this.bootAt = -1e9; this.quick = false; this.sweepTill = 0;
     this.all = []; this.G = {}; this.D = {};
     this.rival = null; this.askedAt = -1e9; this.readyAt = 0;   // rival: the name of another theme on the cluster, null until the service has said
@@ -92,6 +93,7 @@ class Theme {
     this.hosted = ''; this.spot = MAP; this.shadeZ = 2; this.shadeRect = null; this.mapper = { at: 0, there: true }; this.map = null; this.mapAt = -1e9; this.message = false; this.messageAt = 0; this.hole = false;
     this.last = { n: null, fast: false, three: false, over: false, rpm: 0, near: 0, fill: -1, dx: 0 }; this.V = null; this.e = new Fade(0); this.open = false; this.up = new Fade(0); this.loud = false; this.beat = false;
     this.play = null; this.warm = null; this.states = new Map(); this.there = 0; this.onAt = 0; this.left = false; this.gearAt = 0; this.kept = null; this.cut = false;      // cut: BMW has taken the screen back in the middle of the welcome. play: the light, { name: 'in' or 'out', at: when it began, 0 while it waits }
+    this.forceGreet = false; this.forcePlay = false;             // one-shot: play the welcome light even when the car is not boarding (Start theme / opening preview)
     this.hintTop = false;                                       // the hint line is currently the top content toast
     this.cardSeen = false;                                      // for the diagnostic log: the last V.card seen (this.card is the layer object below)
     this.cardSong = false; this.cardDrive = false;              // service-driven card motion: the song card owns the glass, and its 25 ms driver is running
@@ -372,7 +374,8 @@ class Theme {
     };
 
     // The animation runs above the panels. The same layer becomes a static backdrop for the greeting.
-    this.lamp = E(G.light, S.LIGHT, light.IN.box, { z: 20, others: 15, cell: 'word', u: { u_soft: A.cells.wordsoft, u_c: C.copper, u_line: [0, 0, 622, 0], u_beam: [0, 1, 5, 0], u_ray: [0, 0, 0, 0], u_glow: [1, 0, 0, 1] } });
+    const roadStyle = this.style === 'road';
+    this.lamp = E(G.light, roadStyle ? S.NIGHT : S.LIGHT, roadStyle ? light.STYLES.road.IN.box : light.IN.box, { z: 20, others: 15, cell: 'word', u: Object.assign({ u_soft: A.cells.wordsoft, u_c: C.copper, u_line: [0, 0, 622, 0], u_beam: [0, 1, 5, 0], u_glow: [1, 0, 0, 1] }, roadStyle ? { u_mode: [0], u_road: [0, 0, 0, 0] } : { u_ray: [0, 0, 0, 0] }) });
     cr.link(this.lamp.ref, 'u_greetingAlpha', G.quiet.value);
 
     const play = (name) => (keys) => { const d = this.D[name]; d.anim = this.cr.animate(d.ref, { property: 'value', keys, interp: 'linear', anim: d.anim }); };
@@ -384,7 +387,8 @@ class Theme {
     if (on === this.shown) return;
     const now = mono(); this.shown = on; this.welcomeUntil = 0;
     if (on) {
-      const short = this.hiddenAt !== null && now - this.hiddenAt < 20000 && !(seated && this.left), grand = !!seated && !short;      // back after a moment: no start-up show
+      const forced = !!this.forceGreet; this.forceGreet = false; this.forcePlay = forced;
+      const short = this.hiddenAt !== null && now - this.hiddenAt < 20000 && !(seated && this.left) && !forced, grand = (!!seated || forced) && !short;      // back after a moment: no start-up show
       if (this.firstShow || (grand && !this.greetReplay)) this.armGreeting();
       this.firstShow = false; this.greetReplay = false;
       this.onAt = now; this.left = this.cut = false; this.play = grand ? { name: 'in', at: 0 } : null;
@@ -427,7 +431,7 @@ class Theme {
    * On iDrive 7 the cluster's own layer animations are unreliable (a new layer's animation can run while hidden or only step);
    * a uniform that is sent each frame is drawn as it is, independent of the display's animation clock. */
   later() { return LATER; }
-  motion(name) { return name === 'in' ? light.IN : light.OUT; }
+  motion(name) { const S = light.of(this.style); return name === 'in' ? S.IN : S.OUT; }
   shine(now, name, lead) {
     const M = this.motion(name), l = this.lamp, g = this.G.light; this.play = { name, at: now + lead, end: now + lead + M.ms };
     this.welcomeUntil = 0; this.brand(false);
@@ -447,13 +451,13 @@ class Theme {
     this.uniform(l, 'u_soft', on ? [0, 0, SOFT_W, SOFT_H] : cells.wordsoft);
     if (on) {
       this.place(this.lamp, 340, 250, 1240, 375); // word and the whole floor halo; the rest of the final frame is transparent
-      this.setLight(light.IN, light.IN.ms);
+      this.setLight(light.IN, light.IN.ms); if (this.style === 'road') this.uniform(this.lamp, 'u_mode', [0]);
     }
   }
   dim(keepBrand) {
     const l = this.lamp, g = this.G.light, bye = this.leaving; this.lightDrive = null; if (!this.play) { if (!this.cardDrive) this.stopPump(); return; }
     this.log.info('theme: ' + (this.play.name === 'out' ? 'goodbye' : 'welcome') + ' light ' + (this.play.at ? 'ended' : 'cancelled'));
-    this.play = null; this.cool();
+    this.play = null; this.forcePlay = false; this.cool();
     this.turn('fire', [0], 0); if (this.D.growL) this.turn('growL', this.D.grow.b, 0);
     if (this.D.road.b[0] !== C.copper[0] || this.D.road.b[1] !== C.copper[1] || this.D.road.b[2] !== C.copper[2]) this.turn('road', C.copper, 200);
     if (keepBrand) this.brand(true);
@@ -489,9 +493,11 @@ class Theme {
   /* The car has been switched off. The driver sees nothing of ours any more once a door is open, so the light says goodbye now.
    * It covers everything, and behind it the map and the music go too. After it the theme comes back quietly, with the drive in
    * numbers, for whoever stays. Not when the theme has only just come */
-  leave(now) {
-    if (this.play || !this.shown || !this.there || now - this.onAt < 12000) return;
-    this.log.info('theme: goodbye light sent');
+  leave(now, manual) {
+    if (!this.shown || !this.there) return;
+    if (manual) { if (this.play && this.play.name === 'out') return; }
+    else if (this.play || now - this.onAt < 12000) return;
+    this.log.info('theme: goodbye light sent' + (manual ? ' (Stop theme)' : ''));
     this.sumVisibleAt = 0; this.sumShown = false;
     if (this.open || this.cardDrive) this.morph(0, true);                // the song card is over; the goodbye fades the glass with the rest
     const off = (names, ms, wait) => names.forEach((n) => this.fade(this.G[n], 0, ms, wait));
@@ -557,7 +563,7 @@ class Theme {
     if (!this.shown) return;
     const G = this.G, L = this.L, now = mono(), us = V.us, u = (what, set, a, b) => L.unit(set, us[what] ? a : b);
     const interrupt = !V.stands || V.message || V.call || V.notice;
-    if (this.greets && interrupt) this.hurry(now);
+    if (this.greets && interrupt && !(this.forcePlay && !V.message && !V.call && !V.notice)) this.hurry(now);      // Start theme / opening preview must play even while the car is moving; a call or BMW message still needs the screen
     this.tick(now);
     if (interrupt || V.sum) this.welcomeUntil = 0;
     const holding = now < this.welcomeUntil;
@@ -868,7 +874,7 @@ class Theme {
     if (t >= d.m.ms) { this.lightDrive = null; return false; }
     return true;
   }
-  setLight(M, t) { const v = M.f(clamp(t, 0, M.ms) / 1000); Object.keys(v).forEach((n) => this.uniform(this.lamp, n, v[n])); }
+  setLight(M, t) { const v = M.f(clamp(t, 0, M.ms) / 1000); Object.keys(v).forEach((n) => { if (this.style === 'road' && n === 'u_ray') return; this.uniform(this.lamp, n, v[n]); }); }
 
   /* the card's glass: it comes up with the song, or a little way with what is wrong with the car */
   lift(on, now) {

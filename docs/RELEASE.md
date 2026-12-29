@@ -1,3 +1,16 @@
+**新版本 0.2.9 — Left card、Night road、音量映射与启动/停止灯效**
+
+- **Left card：** 新增 `Left card` 设置（默认 `all_off`，即 Performance / Chassis / Tyres + Off）；显示 performance、chassis、tyres 三种左侧小卡片，数据来自扭矩/增压、纵横向加速度、转向角、路面坡度和胎压，缺值显示 `--`。Left card 独立于内容页，在迎宾灯、熄火/离车期间隐藏。
+- **右侧滚轮：** `Left card` 不为 Off 时，右侧滚轮优先循环 left card；内容页仍可用 BC 键或设置切换；把 `Left card` 设为 Off 可恢复滚轮切换内容。
+- **音量映射：** 头机 0..57 档映射为 0..100 显示（`round(n * 100 / 57)`），大于 57 的异常值丢弃。
+- **空页提示：** 驻车/熄火时手动 Navigation/Audio 空页恢复显示原因；Auto 保持干净；提示在迎宾灯结束后淡入。暂停媒体仍算音频。
+- **底部 shade：** 欢迎/中性页在迎宾灯结束后显示整层 shade（四边），软化底栏；地图模式保持完整 shade，层数不增加。
+- **Night road：** 恢复 `Opening animation` 设置，提供 `One light`（默认）和 `Night road`；Night road 使用独立 `NIGHT` shader，复用现有 lamp 层，包含迎宾与离场动画。
+- **启动/停止：** 点击 `Start theme` 播放一次迎宾灯；修改 `Opening animation` 时立即预览新动画；点击 `Stop theme` 先播放对应的离场灯，结束后停止并隐藏，不显示结算/中性页。`Stop all`、panic 和错误停止仍立即停止；车辆熄火时的自动离场、总结和中性页流程不变。
+- **Layer：** left-cards 的四组合并使 64 → 57，left card 新增 7 层回到 64 / 64；Night road 不新增 layer。
+- **Beta：** `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随 0.2.9 发布；Night road 已可在正式版中选择。
+- **版本：** App id 仍是 `meridian_cluster`，版本 **0.2.9**；Store 包继续中文构建，原有设置保留。
+
 **新版本 0.2.8 — 默认公制、Sport 显示原厂仪表、熄火收尾与导航页修复**
 
 - **全新安装默认公制：** 四个单位默认 `km/h`、`km`、`°C`、`l/100 km`，选项公制在前；已有保存的单项/整体单位选择保持不变（旧版 `units` 键迁移显式保留原选择）。时钟仍默认 12 小时制，油箱 59 L。
@@ -166,7 +179,7 @@ The car has to be online. You don't need a GitHub account.
 5. **Restart the head unit once, even if nothing asks for it**: **Settings > Restart head unit** in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme.
 6. Open Meridian G22 once. Its page says what works and what is missing.
 
-**Stop theme** on that page gives you BMW's gauges back at once, and the Store removes the app.
+**Stop theme** on that page plays the selected goodbye light, then gives you BMW's gauges back; the Store removes the app.
 
 The [README](https://github.com/XWishM8C/meridian-cluster#readme) explains the page, the settings and what to do when something goes wrong. For another car than the G22 420i, read [Another car](https://github.com/XWishM8C/meridian-cluster#another-car) first. Problems go to [Issues](https://github.com/XWishM8C/meridian-cluster/issues).
 

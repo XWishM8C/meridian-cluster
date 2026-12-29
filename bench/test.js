@@ -70,8 +70,10 @@ test('start: everything an everyday drive shows', async () => { await still({});
 test('start: not on the cluster before the speed comes', async () => { await car({ set: { missing: { speed: true } } }); await app({ restart: true }); await wait(1500); await stays('BMW’s own gauges', (s) => !s.theme, 2500); await car({ set: { missing: {} } }); await reads(DRIVE, 6000); });
 test('start: without screens, as the car starts it', async () => { await app({ restart: true, noScreens: true }); await reads(DRIVE, 9000); await app({ restart: true, noScreens: false }); await reads(DRIVE, 9000); });
 test('start: off in the settings, then the button', async () => {
-  await set({ autostart: 'off' }); await wait(700); await app({ restart: true }); await wait(1500); await stays('BMW’s own gauges', (s) => !s.theme, 2000);
-  await app({ click: 'BTN_TOGGLE' }); await reads(DRIVE); await app({ click: 'BTN_TOGGLE' }); await reads(NOTHING, 1500); await set({ autostart: 'on' }); await app({ click: 'BTN_TOGGLE' }); await reads(DRIVE);
+  await set({ autostart: 'off' }); await wait(700); await app({ restart: true }); await wait(1500); await stays('BMW gauges', (s) => !s.theme, 2000);
+  await app({ click: 'BTN_TOGGLE' }); await until('the greeting light after Start theme', lit, 3000); await reads(DRIVE, 9000);
+  await app({ click: 'BTN_TOGGLE' }); await until('the goodbye light after Stop theme', lit, 2000); await reads(NOTHING, 7000);
+  await set({ autostart: 'on' }); await app({ click: 'BTN_TOGGLE' }); await until('the greeting light after Start theme again', lit, 3000); await reads(DRIVE, 9000);
 });
 
 /* ---------- settings ---------- */
@@ -299,7 +301,7 @@ test('content: the steering-wheel roller, gate release and restart', async () =>
   const checkPage = async (want) => { const got = (await call('GET', '/state')).settings.values.content; if (got !== want) throw new Error('saved page: expected ' + want + ', got ' + got); };
   const ignoredStep = async () => { await step(1); await wait(350); await checkPage('auto'); };
 
-  await app({ wheelGate: true }); await set({ content: 'auto' }); await wait(500); await reads({ wheelHeld: true });
+  await set({ left_cards: 'off' }); await app({ wheelGate: true }); await set({ content: 'auto' }); await wait(500); await reads({ wheelHeld: true });
   await step(1); await reads({ hint: 'Content: Navigation' }); await reads({ map: true }, 9000); await checkPage('nav');
   await press(1); await press(1); await press(0);
   await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
@@ -312,8 +314,8 @@ test('content: the steering-wheel roller, gate release and restart', async () =>
   await app({ wheelGate: true }); await reads({ wheelHeld: true });
   await cr({ lock: 2200 }); await reads({ panel: 'waiting', wheelHeld: false }); await ignoredStep();
   await reads({ panel: 'shown', wheelHeld: true });
-  await app({ click: 'BTN_TOGGLE' }); await reads({ theme: false, wheelHeld: false }); await ignoredStep();
-  await app({ click: 'BTN_TOGGLE' }); await reads({ map: true, wheelHeld: true }, 9000);
+  await app({ click: 'BTN_TOGGLE' }); await until('the goodbye light after Stop theme', lit, 3000); await reads({ theme: false, wheelHeld: false }, 7000); await ignoredStep();
+  await app({ click: 'BTN_TOGGLE' }); await until('the greeting light after Start theme', lit, 3000); await reads({ map: true, wheelHeld: true }, 9000);
   await step(-1); await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
   await app({ wheelGate: false }); await set({ content: 'auto' }); await reads(DRIVE);
 });
@@ -390,12 +392,12 @@ test('map: who asks while its files are being read waits for them', async () => 
 /* ---------- the app's own page ---------- */
 test('page: the phone’s map, with the theme stopped', async () => {
   const says = (t) => ({ 'page.Phone map': t }), OFF = 'comes with the theme';
-  await reads(says(IN_FULL)); await app({ click: 'BTN_TOGGLE' }); await reads(Object.assign({ theme: false, 'page.Theme': 'stopped' }, says(OFF)), 3000);
+  await reads(says(IN_FULL)); await app({ click: 'BTN_TOGGLE' }); await until('the goodbye light after Stop theme', lit, 3000); await reads(Object.assign({ theme: false, 'page.Theme': 'stopped' }, says(OFF)), 7000);
   await stays('Maps on cluster runs all the time', (s) => s.page['Phone map'] === OFF, 8000);                  // longer than one word from it is good for
   await cr({ map: { tool: false } }); await reads(says('Maps on cluster is not running'), 9000); await cr({ map: { tool: true } }); await reads(says(OFF), 4000);
   await set({ autostart: 'off' }); await wait(700); await app({ restart: true }); const s = await until('the page', (x) => x.page.Theme === 'stopped', 9000);
   if (s.page['Phone map'] !== OFF) throw new Error('the first page says: ' + s.page['Phone map']);
-  await set({ autostart: 'on' }); await app({ click: 'BTN_TOGGLE' }); await reads(Object.assign({}, DRIVE, says(IN_FULL)));
+  await set({ autostart: 'on' }); await app({ click: 'BTN_TOGGLE' }); await until('the greeting light after Start theme', lit, 3000); await reads(Object.assign({}, DRIVE, says(IN_FULL)), 9000);
 });
 
 /* ---------- the engine ---------- */
@@ -985,6 +987,68 @@ test('light: the goodbye is cut short', async () => {
 test('light: only for getting in and leaving', async () => {
   await still({}); await app({ restart: true }); const all = await film((s) => !fits(s, DRIVE).length, 9000); if (all.some((e) => lit(e[1]))) throw new Error('a light while driving'); await still(OFF); await stays('no light', (s) => s.theme && !lit(s), 1500); await still(AWAY); await reads(NOTHING, 1000);      // off again before it had been there for long: no goodbye
   await still(SEATED); const back = await film((s) => !fits(s, PARKED).length, 7000); if (back.some((e) => lit(e[1]))) throw new Error('a light though it had been gone for a moment only'); await still({}); await reads(DRIVE);
+});
+
+/* ---------- left card: the small card beside the map ---------- */
+test('left card: settings, readings and independence from the content page', async () => {
+  await set({ left_cards: 'off' }); await reads({ 'on.left.glass': null, 'left.t4': null }, 9000);
+  await set({ left_cards: 'performance' });
+  await reads({ 'on.left.glass': true, 'left.t4': 'PERFORMANCE', 'left.t1': '48 kW', 'left.t2': '280 Nm', 'left.t3': '0.82 bar', 'on.left.car': null, 'on.left.gc': null }, 9000);
+  await set({ content: 'audio' });
+  await reads({ 'on.left.glass': true, 'left.t4': 'PERFORMANCE', 'left.t1': '48 kW' }, 9000);      // independent of the content page
+  await set({ left_cards: 'chassis' });
+  await reads({ 'left.t4': 'SLOPE 2.1%', 'left.t1': 'LAT +0.42g', 'left.t2': 'LONG -0.18g', 'left.t3': 'STEER +12°', 'on.left.car': null, 'on.left.gc': true }, 9000);
+  await set({ left_cards: 'tyres' });
+  await reads({ 'left.t4': 'TYRES', 'left.t2': /^2\.4 bar\s+2\.4 bar$/, 'left.t3': /^2\.7 bar\s+2\.7 bar$/, 'on.left.car': true, 'on.left.gc': null }, 9000);
+  await set({ left_cards: 'off' });
+  await reads({ 'on.left.glass': null, 'left.t4': null, 'left.t1': null, 'on.left.car': null }, 9000);
+  await set({ content: 'auto' }); await reads(DRIVE, 9000);
+});
+test('left card: right roller cycles the card without changing the content page', async () => {
+  const raw = (field, key, v) => car({ raw: [[I.wheel, field, { [key]: v }]] });
+  const step = (d) => raw('statusRotarySteps', 'operationStepsKnurlSteeringWheel', 127 + d);
+  await app({ wheelGate: true }); await set({ left_cards: 'sport' }); await wait(500); await reads({ wheelHeld: true });
+  await reads({ 'left.t4': 'PERFORMANCE' }, 9000);
+  await step(1); await reads({ 'left.t4': 'SLOPE 2.1%' }, 9000);
+  await step(-1); await reads({ 'left.t4': 'PERFORMANCE' }, 9000);
+  const v = await settings(); if (v.content !== 'auto') throw new Error('the roller changed the content page to ' + v.content);
+  await set({ left_cards: 'off' }); await reads({ 'on.left.glass': null }, 9000);
+  await app({ wheelGate: false }); await reads({ wheelHeld: false });
+});
+
+/* ---------- opening animation: One light / Night road, and Start / Stop ---------- */
+const roadMode = (s, m) => !!(s.lamp && s.lamp.values.u_mode && s.lamp.values.u_mode[0] === m);
+test('opening: Night road is its own shader and still reaches the welcome page', async () => {
+  await coldEntrance(NO_SOURCE, { opening: 'road' });
+  await until('night road light', lit, 9000);
+  const sc = await call('GET', '/scene');
+  if (!sc.scene.items.some((l) => l.fs && /night road/.test(l.fs))) throw new Error('Night road shader is not in the scene');
+  const frames = await film((s) => s.on.brand && /^Welcome! /.test(s['big.title'] || ''), 9000);
+  if (!frames.some(([, s]) => roadMode(s, 2))) throw new Error('Night road did not play');
+  await stays('welcome after Night road', (s) => s.on.brand && /^Welcome! /.test(s['big.title'] || ''), 2500);
+  if ((await settings()).opening !== 'road') throw new Error('Night road setting was not kept');
+  await still({}); await reads(DRIVE, 9000);
+});
+test('opening: changing the animation previews the new one immediately', async () => {
+  await app({ saved: Object.assign({}, BASE_SAVED, { opening: 'light' }), restart: true }); await reads(DRIVE, 9000);
+  await set({ opening: 'road' });
+  await until('night road preview', (s) => lit(s) && roadMode(s, 2), 9000);
+  await reads(DRIVE, 9000);
+  await set({ opening: 'light' });
+  await until('one light preview', (s) => lit(s) && !roadMode(s, 2), 9000);
+  await reads(DRIVE, 9000);
+  if ((await settings()).opening !== 'light') throw new Error('One light setting was not kept');
+});
+test('start/stop: Start greets, Stop switches to the goodbye light and ends with nothing behind it', async () => {
+  await set({ autostart: 'off' }); await wait(700); await app({ restart: true }); await wait(1500); await reads({ theme: false }, 3000);
+  await set({ opening: 'road' }); await wait(300);
+  await reads({ theme: false }, 1000);                         // changing the animation while stopped does not auto-start
+  await app({ click: 'BTN_TOGGLE' });
+  await until('road greeting after Start theme', (s) => lit(s) && roadMode(s, 2), 9000);
+  await app({ click: 'BTN_TOGGLE' });
+  await until('road goodbye after Stop theme', (s) => s.theme && lit(s) && roadMode(s, 3), 4000);
+  await reads(NOTHING, 8000);
+  await set({ autostart: 'on' }); await wait(700); await app({ restart: true }); await reads(DRIVE, 9000);
 });
 
 /* ---------- an open door: the cluster takes the screen back for it ---------- */

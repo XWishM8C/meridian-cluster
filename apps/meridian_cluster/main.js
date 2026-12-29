@@ -145,7 +145,12 @@ function engine(c) {
       began.tick(now, feed.isOn(), no, theme.shown && theme.there > 0);
       /* The light plays only where the driver can see it, and the cluster takes its screen back while a door is open. So the
        * goodbye comes with the button, the welcome when the doors are shut, and that one again if a door has cut it short */
-      if (feed.bye && feed.resting()) { feed.bye = false; if (!no && !feed.ajar() && !feed.messages.on()) theme.leave(now); }
+      if (!stopping && feed.bye && feed.resting()) { feed.bye = false; if (!no && !feed.ajar() && !feed.messages.on()) theme.leave(now); }
+      if (stopping) {                                        // Stop theme: play the selected goodbye light, then close; no summary page
+        if (!theme) { finishStop(); return; }
+        if (theme.leaving) { theme.tick(now); if (theme.leaving) return; finishStop(); return; }
+        finishStop(); return;
+      }
       if (theme.leaving && !no && feed.isOff() && !feed.messages.on(theme.play.at)) {
         model.page = pageNow(); model.sumVisibleAt = theme.sumVisibleAt || 0;
         theme.leavingView(model.view(undefined), now);
@@ -173,18 +178,26 @@ function engine(c) {
     }
     if (fails === was) fails = 0; else if (fails > 30) { log.error('theme: stopped after too many errors'); stop(); }
   }
-  let wanted = false, held = false;                          // held: "Stop all" is on, in this app or any other of the kit
-  function start() { wanted = true; if (!held) begin(); label(); }
-  function stop() { wanted = false; end(); label(); }
-  function begin() {
+  let wanted = false, held = false, stopping = false;      // held: "Stop all" is on, in this app or any other of the kit; stopping: the goodbye light of Stop theme is playing
+  function start(forceGreet) { wanted = true; stopping = false; if (!held) begin(forceGreet); label(); }
+  function stop() { wanted = false; stopping = false; end(); label(); }
+  function begin(forceGreet) {
     if (theme) return;
-    fails = 0; why = '-'; theme = new Theme({ app: APP, socket: SOCKET, atlas, log }); media.again(); theme.connect();
+    fails = 0; why = '-'; stopping = false; theme = new Theme({ app: APP, socket: SOCKET, atlas, log, style: set('opening') }); theme.forceGreet = !!forceGreet; media.again(); theme.connect();
     if (input) { input.start(); if (attachedWheel) input.attachWheel(attachedWheel); }
     timer = setInterval(tick, TICK); log.info('theme: started');
   }
+  /* Stop theme: keep the theme alive for its selected goodbye light, then close it. Stop all, errors and process exit still use end() at once. */
+  function stopTheme() {
+    if (!wanted || stopping) return;
+    if (!theme || !theme.shown || !theme.there) { stop(); return; }
+    stopping = true; feed.bye = false; theme.leave(mono(), true);
+    if (!theme.leaving) { stopping = false; stop(); }
+  }
+  function finishStop() { stopping = false; wanted = false; feed.bye = false; end(); label(); }
   function end() {
-    if (!theme) return;
-    clearInterval(timer); timer = null; const t = theme; theme = null; why = 'stopped';
+    if (!theme) { stopping = false; return; }
+    stopping = false; clearInterval(timer); timer = null; const t = theme; theme = null; why = 'stopped';
     if (input) input.stop();
     menuWas = pressWas = false; toastUntil = 0;
     try { t.show(false); } catch (e) { /* the connection is gone */ }
@@ -207,8 +220,8 @@ function engine(c) {
   /* the language setting changed (in the sheet, the HMI screen, Settings history or Stop all's rollback): words, kit
    * chrome and settings labels follow; the button text, the page and the cluster theme's next tick read it anew. A content
    * change from the settings sheet or physical input also shows the toast, but a write of the same setting does not. */
-  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } else if (k === 'content' && pageNow() !== lastPage) announce(); else if (k === 'left_cards') cardAt = 0; });
-  if (c.onPanic) c.onPanic((on) => { held = !!on; if (on) end(); else if (wanted) begin(); label(); });
+  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } else if (k === 'content' && pageNow() !== lastPage) announce(); else if (k === 'left_cards') cardAt = 0; else if (k === 'opening' && wanted && !held && !stopping) { end(); begin(true); label(); } });
+  if (c.onPanic) c.onPanic((on) => { held = !!on; if (on) { stopping = false; end(); } else if (wanted) begin(); label(); });
   function rows() {
     const m = map.now(), us = model.us('speed'), v = feed.speed(), k = us ? 1.609344 : 1, unit = us ? ' mph' : ' km/h', r = feed.report(), rpm = feed.rpm(), next = turns ? turns.view('route').show : null, mapOn = set('map') !== 'off';
     const missing = tr('missing: install Maps on cluster from the Store', '缺失：请在商店安装「Maps on cluster」', '未検出：ストアから「Maps on cluster」をインストールしてください');
@@ -258,7 +271,7 @@ function engine(c) {
     registerNameEditor(ctx, kitSheet.pill);
     attachedWheel = ctx.wheel || null;
     if (input && attachedWheel) input.attachWheel(attachedWheel);
-    ctx.ui.onClick('BTN_TOGGLE', () => { if (wanted) stop(); else start(); });
+    ctx.ui.onClick('BTN_TOGGLE', () => { if (wanted) stopTheme(); else start(true); });
     ctx.ui.onVisible((name, on) => { if (name === 'MAIN' && on) draw().catch(() => {}); });
     ctx.loop('MAIN', 1, draw); label();
   }

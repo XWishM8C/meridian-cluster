@@ -16,14 +16,15 @@ const atlas = require(path.join(A, 'art', 'atlas.json'));
 /* the app makes its layers in a fixed order: the same theme, made here without a connection, gives the names */
 const T = new Theme({ app: 'eyes', socket: '/none', atlas, log: { info() {}, warn() {}, error() {} } });
 const LINES = { speed: T.number, unit: T.unit, cruise: T.cruise, average: T.fuel, oil: T.oil.num, water: T.water.num, flake: T.flake, ready: T.G.ready.layers[0], outside: T.outside, mileage: T.mileage, date: T.date, time: T.time, hint: T.hint,
-  'big.title': T.quiet.title, 'big.sub': T.quiet.sub, 'foot.title': T.foot.title, 'foot.sub': T.foot.sub, 'card.title': T.card.title, 'card.sub': T.card.sub, exit: T.next.exit, road: T.next.road, left: T.next.left, sign: T.note.num };
+  'big.title': T.quiet.title, 'big.sub': T.quiet.sub, 'foot.title': T.foot.title, 'foot.sub': T.foot.sub, 'card.title': T.card.title, 'card.sub': T.card.sub, exit: T.next.exit, road: T.next.road, left: T.next.left, sign: T.note.num,
+  'left.t1': T.lcard.t1, 'left.t2': T.lcard.t2, 'left.t3': T.lcard.t3, 'left.t4': T.lcard.t4 };
 /* layers that hold several things: a name for each of them, from the pieces between two moves of the pen */
 const SEVERAL = [
   [T.limit, (p) => ({ limit: p[0], next: p[1] })], [T.range, (p) => ({ range: p[0] })], [T.trip, (p) => ({ trip: p[1], driving: p[3] })], [T.next.arrow, (p) => ({ arrow: p[0], dist: p[1] })], [T.next.at, (p) => ({ flag: p[0], arrive: p[1] })],
   [T.quiet.times, (p) => (p.length > 1 ? { 'big.at': p[0], 'big.left': p[1] } : { 'big.volume': p[0] })], [T.notice.hot, (p) => ({ low: p[0], gap: p[1] })], [T.notice.calm, (p) => ({ calm: p.join(' ') })], [T.sum, (p) => ({ sum: p.filter((x) => x[0] !== '<').join(', ') })],
   [T.lanes.ways, (p) => { const i = p.indexOf('then'), L = i < 0 ? p : p.slice(0, i); return { lanes: L.length ? L.join(' ').replace(/ ?<lanes> ?/g, ' | ').replace(/<lane(\w+?)(dim)?>/g, (x, w, d) => (d ? w : w.toUpperCase())) : undefined, then: i < 0 ? undefined : p[i + 1].replace(/^<then(\w+)>$/, '$1') }; }]
 ];
-const THINGS = { light: T.lamp, ground: T.ground, veil: T.G.veil.layers[0], sign: T.sign, back: T.scene, 'big.cover': T.quiet.media, 'big.phone': T.quiet.media, 'big.bar': T.quiet.bar, 'foot.cover': T.foot.media, 'foot.phone': T.foot.media, 'foot.bar': T.foot.bar, card: T.card.glass, 'card.cover': T.card.cover, 'card.phone': T.card.phone, 'card.bar': T.card.bar, plate: T.next.plate, note: T.note.car, notice: T.notice.car, lanes: T.lanes.glass, sum: T.dusk };
+const THINGS = { light: T.lamp, ground: T.ground, veil: T.G.veil.layers[0], sign: T.sign, back: T.scene, 'big.cover': T.quiet.media, 'big.phone': T.quiet.media, 'big.bar': T.quiet.bar, 'foot.cover': T.foot.media, 'foot.phone': T.foot.media, 'foot.bar': T.foot.bar, card: T.card.glass, 'card.cover': T.card.cover, 'card.phone': T.card.phone, 'card.bar': T.card.bar, plate: T.next.plate, note: T.note.car, notice: T.notice.car, lanes: T.lanes.glass, sum: T.dusk, 'left.glass': T.lcard.glass, 'left.car': T.lcard.car, 'left.gc': T.lcard.gc };
 const TONES = { ink: '#f4f7fa', soft: '#c6cfd9', dim: '#93a0b0', ice: '#9ad4ff', amber: '#ffb020', red: '#ff5648', green: '#3ddc84', white: '#ffffff', print: '#15191e', frost: '#eaf6ff' };
 const NAMES = {}; Object.keys(atlas.units).forEach((k) => { NAMES[atlas.units[k]] = k; }); Object.keys(atlas.icons).forEach((k) => { NAMES[atlas.icons[k]] = '<' + k + '>'; });
 
