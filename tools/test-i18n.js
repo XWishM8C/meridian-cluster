@@ -108,7 +108,7 @@ const { Theme } = require(path.join(APP, 'theme.js'));
 const log = { info() {}, warn() {}, error() {} };
 const theme = new Theme({ app: 'test-i18n', socket: '/none', atlas, log });
 ok(theme.han.ready && theme.han.has('t29', '夜') && theme.han.has('t29', 'に') && theme.han.has('t29', '駆'), 'Han carries CJK and kana');
-ok(theme.all.length === 64, 'still 64 layers');
+ok(theme.all.length === 63, 'still 63 layers');
 ok(theme.covers('t29', '夜に駆ける') && theme.covers('t29', '你好世界') && !theme.covers('t29', '🔥🔥🔥'), 'covered titles pass; emoji-only still falls back');
 const jp = theme.fit('t35', '夜に駆ける', 321, false);
 ok(jp.w > 0 && [...jp.s].every((c) => c.codePointAt(0) >= 0xe500 && c.codePointAt(0) < 0xf000), 'Japanese title is paged glyph codes');

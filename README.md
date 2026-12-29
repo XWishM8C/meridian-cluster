@@ -37,7 +37,7 @@ Some things show only when they matter: a tire that loses air, an open door, the
 - **限速牌形状：** `Speed limit sign` 可选 `Automatic`（默认）/ `Circle` / `Rectangle`；自动按牌面单位选择；三位数美国牌使用更宽牌面。
 - **熄火立即结算：** 自动熄火后约 600 ms 直接显示行程总结（完整 10 秒），不再先播放离场灯；手动 `Stop theme` 仍播放离场灯。窄条结算与 I-001 黑块排查不在本版。
 - **欢迎页与 Left card：** 欢迎/中性页的黄光在原生 GEAR 区域前自然淡出；Left card 在迎宾灯结束后、熄火/驻车/离车后继续显示；滚轮上下仍只循环 left card。ECO 字符串模式值可自动识别，数字 ECO 值仍取决于车辆 FES。
-- **工程约束：** 仍为 **64 / 64** 图层；没有新增图层或 25 ms pump。配色和欢迎页修复复用现有图层/uniform，限速牌只扩展现有 `SIGN` shader 的 `u_wide`。
+- **工程约束：** 0.3.0 发布时为 **64 / 64** 图层；移除 Chassis 专用 `gc` 层后，当前源码为 **63 / 64**。没有新增图层或 25 ms pump；配色和欢迎页修复复用现有图层/uniform，限速牌只扩展现有 `SIGN` shader 的 `u_wide`。
 
 ## 当前功能
 

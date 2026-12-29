@@ -368,8 +368,7 @@ class Theme {
     this.lcard = {
       glass: E(G.left, S.CARD_M, [203, 45, 512, 240], { z: 10, u: { u_g: [45.7, 45, 366, 150], u_near: [-1], u_c: C.copper } }),
       car: E(G.left, S.CAR, [408, 102, 136, 168], { z: 11, on: false, sx: 0.78, sy: 0.78, px: 0, py: 0, cell: 'car122', u: { u_body: A.cells.body122, u_i: C.soft, u_c: C.amber, u_d: C.ink, u_l: C.white, u_line: [0, 0, 0, 0], u_wheel: [0, 0, 0, 0], u_door: [0, 0, 0, 0], u_lid: [0, 0], u_beat: [1], u_at: [68, 84, 1.22, 0] } }),
-      gc: E(G.left, S.GFORCE, [313, 126, 84, 84], { z: 11, on: false, u: { u_g: [0, 0], u_c: C.copper } }),
-      t1: T(G.left, 't35', [313, 140, 296], C.ink, { z: 12, on: false, max: 64 }),
+        t1: T(G.left, 't35', [313, 140, 296], C.ink, { z: 12, on: false, max: 64 }),
       t2: T(G.left, 't24', [313, 160, 296], C.ink, { z: 12, on: false, max: 128 }),
       t3: T(G.left, 't24', [313, 190, 296], C.ink, { z: 12, on: false, max: 128 }),
       t4: T(G.left, 't22', [313, 120, 296], C.copper, { z: 12, on: false, max: 64 })
@@ -702,22 +701,22 @@ class Theme {
   leftCard(state, d) {
     const L = this.L, K = this.lcard;
     if (!K) return;
-    const hide = () => { this.flag(K.car, false); this.flag(K.gc, false); this.flag(K.t1, false); this.flag(K.t2, false); this.flag(K.t3, false); this.flag(K.t4, false); };
+    const hide = () => { this.flag(K.car, false); this.flag(K.t1, false); this.flag(K.t2, false); this.flag(K.t3, false); this.flag(K.t4, false); };
     if (!state || state === 'off') { hide(); this.fade(this.G.left, 0, 350); return; }
-    d = d || {}; this.uniform(K.glass, 'u_c', this.leftGlassColor || this.navAccent || C.copper); this.uniform(K.gc, 'u_c', this.leftAccent || C.copper);
+    d = d || {}; this.uniform(K.glass, 'u_c', this.leftGlassColor || this.navAccent || C.copper);
     const CL = 313, CT = 102, ink = C.ink, soft = C.soft, dim = C.dim, copper = this.leftAccent || C.copper;
     const txt = (l, x, base, line, color, width) => { this.place(l, x, base - l.base, width, l.r[3]); this.write(l, line); this.tint(l, color); this.flag(l, true); };
     const put = (set, s) => L.put(set, s);
     if (state === 'performance') {
       const p = d.power != null ? Math.round(d.power) : null, tq = d.torque != null ? Math.round(d.torque) : null, b = d.boost != null ? d.boost.toFixed(2) : null;
-      this.flag(K.car, false); this.flag(K.gc, false);
+      this.flag(K.car, false);
       txt(K.t4, CL, CT + 24, put('t22', 'PERFORMANCE'), copper, 296);
       txt(K.t1, CL, CT + 88, put('t35', (p == null ? '--' : String(p)) + ' kW'), ink, 160);
       txt(K.t2, CL + 160, CT + 60, put('t24', (tq == null ? '--' : String(tq)) + ' Nm'), ink, 136);
       txt(K.t3, CL + 160, CT + 94, put('t24', (b == null ? '--' : b) + ' bar'), soft, 136);
     } else if (state === 'tyres') {
       const tv = (i) => { const t = d.tires && d.tires[i]; return t && t.p != null && isFinite(t.p) ? t.p.toFixed(1) + ' bar' : '-- bar'; };
-      this.flag(K.car, true); this.flag(K.gc, false); this.flag(K.t1, false);
+      this.flag(K.car, true); this.flag(K.t1, false);
       txt(K.t4, CL, CT + 22, put('t22', 'TYRES'), copper, 140);
       const row = (a, b) => put('t24', a + ' '.repeat(18) + b);
       txt(K.t2, CL, CT + 50, row(tv(0), tv(1)), ink, 296);
