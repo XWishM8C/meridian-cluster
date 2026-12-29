@@ -103,7 +103,7 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 
 1. **Stop the theme you have now.** Open its app, stop it, and turn off its start with the car. Meridian stays off the screen as long as another theme is on it.
 2. **In the car's settings, set Instrument cluster > Central display area to Map view.**
-3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `qq542697044/meridian-cluster`, pick **Releases**.
+3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `XWishM8C/meridian-cluster`, pick **Releases**.
 4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). To try the experimental animation, also install **Meridian G22 Beta**; it is a separate app and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
 6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; a fresh install defaults to metric units and a 59 l tank, while the clock still starts at 12-hour (set it to 24-hour once if wanted).
@@ -158,7 +158,7 @@ This build is calibrated for one car, a **G22 420i Coupé** with a gasoline engi
 - **The rev counter's red part starts at 6,000 rpm** in this build, and the red zone covers the 6 and 7 labels; the gauge still ends at 7,000. The colors of the oil and water temperature use the values in `vehicle.js`. None of that is a setting; for a diesel or another engine, adjust `redline`, `top`, `cold`, `oil`, `water` and `hot` in [vehicle.js](apps/meridian_cluster/vehicle.js). `model.js` and `shaders.js` read them.
 - **Try it parked first**, and check that BMW's warning lamps still show. The G22 is outside upstream's validated X5 scope; this fork's calibration is an informed starting point, not a BMW specification.
 
-Something is wrong, or it works in your car? Open an [issue](https://github.com/qq542697044/meridian-cluster/issues) with the model, the year and what Meridian's page says. Before you add a photo, look for street names and other private things in it.
+Something is wrong, or it works in your car? Open an [issue](https://github.com/XWishM8C/meridian-cluster/issues) with the model, the year and what Meridian's page says. Before you add a photo, look for street names and other private things in it.
 
 ## On a computer
 
@@ -209,7 +209,7 @@ GitHub runs the static checks and unit tests on every push and pull request, wit
 
 ## Making a release
 
-The Store reads the release named [catalog](https://github.com/qq542697044/meridian-cluster/releases/tag/catalog). It holds the apps' packages, their icons, and one `catalog.json` that names the newest version of each component.
+The Store reads the release named [catalog](https://github.com/XWishM8C/meridian-cluster/releases/tag/catalog). It holds the apps' packages, their icons, and one `catalog.json` that names the newest version of each component.
 
 Every folder under `apps/` with an `app.json` is a component. `tools/release.js` builds all of them by default, and `catalog.json` lists each under its own app id. A publish can replace just one component: the other entries and their packages stay in the catalog.
 
@@ -220,9 +220,9 @@ Every folder under `apps/` with an `app.json` is a component. `tools/release.js`
 5. On GitHub, open **Actions > Release** and press **Run workflow**. Leave the optional component id empty to publish every app, or enter one id to publish only that component. This does the same:
 
 ```bash
-gh workflow run Release -R qq542697044/meridian-cluster
+gh workflow run Release -R XWishM8C/meridian-cluster
 # only the beta
-gh workflow run Release -R qq542697044/meridian-cluster -f id=meridian_cluster_beta
+gh workflow run Release -R XWishM8C/meridian-cluster -f id=meridian_cluster_beta
 ```
 
 It waits for the fast CI run of this commit and uploads only if that run passed. The full bench is not part of this gate. The Store in the car then shows the update.

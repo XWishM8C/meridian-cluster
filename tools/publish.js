@@ -101,6 +101,6 @@ module.exports = { conflict, older, publish };
 if (require.main === module) {
   const v = process.argv, has = (f) => v.indexOf(f) > 0, arg = (f, or) => (has(f) ? v[v.indexOf(f) + 1] : or);
   const ids = (arg('--id', '') || process.env.COMPONENT_ID || '').split(',').map((s) => s.trim()).filter(Boolean);
-  try { publish({ dry: has('--dry-run'), dirty: has('--allow-dirty'), ids, repo: arg('--repo', process.env.GITHUB_REPOSITORY || 'Drake1804/meridian-cluster'), work: path.resolve(arg('--work', path.join(ROOT, 'release', 'work'))) }); }
+  try { publish({ dry: has('--dry-run'), dirty: has('--allow-dirty'), ids, repo: arg('--repo', process.env.GITHUB_REPOSITORY || 'XWishM8C/meridian-cluster'), work: path.resolve(arg('--work', path.join(ROOT, 'release', 'work'))) }); }
   catch (e) { console.error('publish: ' + e.message); process.exitCode = 1; }
 }
