@@ -1,3 +1,9 @@
+**Meridian G22 0.3.2 — Left card 移除 Chassis 底盘页**
+
+- **Left card：** 移除 Chassis（底盘）页，左侧小卡仅保留 Performance 与 Tyres。设置选项为 Off / Performance / Tyres / Performance + Tyres / Performance + Tyres + Off（默认）；滚轮仍只循环所选左卡。
+- **旧设置迁移：** Chassis → Off，Performance + Chassis → Performance，Performance + Chassis + Tyres → Performance + Tyres；默认 `all_off` 变为 Performance / Tyres / Off。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.2**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
+
 **Meridian G22 0.3.1 — 原生挡位显示与设置页本地化修复**
 
 - **欢迎/离场灯：** 修复欢迎灯和手动 `Stop theme` 离场灯期间原生挡位区被黑色遮挡的问题；灯光期间保持 BMW 原生 `SPORT / D` 显示，只在主题真正隐藏、交还原厂仪表时关闭 GEAR 区域。自动熄火的立即结算流程不变。

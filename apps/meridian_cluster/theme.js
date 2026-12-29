@@ -715,16 +715,6 @@ class Theme {
       txt(K.t1, CL, CT + 88, put('t35', (p == null ? '--' : String(p)) + ' kW'), ink, 160);
       txt(K.t2, CL + 160, CT + 60, put('t24', (tq == null ? '--' : String(tq)) + ' Nm'), ink, 136);
       txt(K.t3, CL + 160, CT + 94, put('t24', (b == null ? '--' : b) + ' bar'), soft, 136);
-    } else if (state === 'chassis') {
-      const sg = (v, f) => (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(f);
-      const lat = d.gLat != null ? sg(d.gLat, 2) + 'g' : '--', lon = d.gLong != null ? sg(d.gLong, 2) + 'g' : '--';
-      const st = d.steer != null ? sg(Math.round(d.steer), 0) + '°' : '--', sl = d.slope != null ? d.slope.toFixed(1) + '%' : '--';
-      this.flag(K.car, false); this.flag(K.gc, true);
-      this.uniform(K.gc, 'u_g', [Math.max(-36, Math.min(36, (d.gLat || 0) * 28)), Math.max(-36, Math.min(36, -(d.gLong || 0) * 28))]);
-      txt(K.t1, CL + 96, CT + 51, put('t35', 'LAT ' + lat), ink, 200);
-      txt(K.t2, CL + 96, CT + 77, put('t24', 'LONG ' + lon), ink, 200);
-      txt(K.t3, CL + 96, CT + 101, put('t24', 'STEER ' + st), ink, 200);
-      txt(K.t4, CL + 96, CT + 123, put('t22', 'SLOPE ' + sl), soft, 200);
     } else if (state === 'tyres') {
       const tv = (i) => { const t = d.tires && d.tires[i]; return t && t.p != null && isFinite(t.p) ? t.p.toFixed(1) + ' bar' : '-- bar'; };
       this.flag(K.car, true); this.flag(K.gc, false); this.flag(K.t1, false);

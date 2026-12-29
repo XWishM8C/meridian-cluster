@@ -86,12 +86,9 @@ const SETTINGS = {
   left_cards: { label: ['Left card', '左上角卡片', '左上カード'], options: {
     off: ['Off', '不显示', '非表示'],
     performance: ['Performance', '性能', 'パフォーマンス'],
-    chassis: ['Chassis', '底盘', 'シャシー'],
     tyres: ['Tyres', '胎压', 'タイヤ'],
-    sport: ['Performance + Chassis', '性能 + 底盘', 'パフォーマンス + シャシー'],
     daily: ['Performance + Tyres', '性能 + 胎压', 'パフォーマンス + タイヤ'],
-    all: ['Performance + Chassis + Tyres', '性能 + 底盘 + 胎压', 'パフォーマンス + シャシー + タイヤ'],
-    all_off: ['All three + Off', '三种卡片 + 不显示', '3 種 + 非表示'],
+    all_off: ['Performance + Tyres + Off', '性能 + 胎压 + 不显示', 'パフォーマンス + タイヤ + 非表示'],
   } },
   content: { label: ['Cluster content', '仪表盘内容', 'メーターの表示内容'], options: CONTENT },
   lyrics: { label: ['Live lyrics', '实时歌词', 'ライブ歌詞'], options: {

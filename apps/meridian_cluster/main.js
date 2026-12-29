@@ -74,14 +74,16 @@ function engine(c) {
    * kept across starts. A page whose content is absent falls back to the welcome page in model.js. */
   let input = null, attachedWheel = null, toastUntil = 0, availLast;
   const PAGES = ['auto', 'nav', 'audio'];
-  /* the small left card: which states the right roller cycles through */
+  /* the small left card: which states the right roller cycles through. Chassis is gone; old saved choices
+   * are moved to the nearest remaining batch (chassis -> off, Performance+Chassis -> Performance, all -> Performance+Tyres). */
   const CARD_BATCHES = {
-    off: [], performance: ['performance'], chassis: ['chassis'], tyres: ['tyres'],
-    sport: ['performance', 'chassis'], daily: ['performance', 'tyres'],
-    all: ['performance', 'chassis', 'tyres'], all_off: ['performance', 'chassis', 'tyres', 'off'],
+    off: [], performance: ['performance'], tyres: ['tyres'],
+    daily: ['performance', 'tyres'], all_off: ['performance', 'tyres', 'off'],
   };
+  const CARD_ALIASES = { chassis: 'off', sport: 'performance', all: 'daily' };
   let cardAt = 0;
-  const cards = () => CARD_BATCHES[set('left_cards')] || CARD_BATCHES.all;
+  const oldCards = set('left_cards'); if (CARD_ALIASES[oldCards]) c.settings.set('left_cards', CARD_ALIASES[oldCards]);
+  const cards = () => CARD_BATCHES[CARD_ALIASES[set('left_cards')] || set('left_cards')] || CARD_BATCHES.all_off;
   const cardState = () => { const l = cards(); if (!l.length) return 'off'; if (cardAt >= l.length) cardAt = 0; return l[cardAt]; };
   function stepCard(d) { const l = cards(); if (!l.length) return; cardAt = (cardAt + d + l.length) % l.length; }
   const pageNow = () => { const p = set('content'); return PAGES.indexOf(p) >= 0 ? p : 'auto'; };

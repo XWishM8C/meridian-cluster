@@ -1040,15 +1040,17 @@ test('light: switching off shows the summary, and only getting in or Stop theme 
 
 /* ---------- left card: the small card beside the map ---------- */
 test('left card: settings, readings and independence from the content page', async () => {
+  const schema = (await call('GET', '/state')).settings.schema.find((s) => s.key === 'left_cards');
+  if (!schema || schema.options.some((o) => o[0] === 'chassis' || o[0] === 'sport' || o[0] === 'all')) throw new Error('Chassis is still offered in the left cards: ' + JSON.stringify(schema && schema.options));
   await set({ left_cards: 'off' }); await reads({ 'on.left.glass': null, 'left.t4': null }, 9000);
   await set({ left_cards: 'performance' });
   await reads({ 'on.left.glass': true, 'left.t4': 'PERFORMANCE', 'left.t1': '48 kW', 'left.t2': '280 Nm', 'left.t3': '0.82 bar', 'on.left.car': null, 'on.left.gc': null }, 9000);
   await set({ content: 'audio' });
   await reads({ 'on.left.glass': true, 'left.t4': 'PERFORMANCE', 'left.t1': '48 kW' }, 9000);      // independent of the content page
-  await set({ left_cards: 'chassis' });
-  await reads({ 'left.t4': 'SLOPE 2.1%', 'left.t1': 'LAT +0.42g', 'left.t2': 'LONG -0.18g', 'left.t3': 'STEER +12°', 'on.left.car': null, 'on.left.gc': true }, 9000);
   await set({ left_cards: 'tyres' });
   await reads({ 'left.t4': 'TYRES', 'left.t2': /^2\.4 bar\s+2\.4 bar$/, 'left.t3': /^2\.7 bar\s+2\.7 bar$/, 'on.left.car': true, 'on.left.gc': null }, 9000);
+  await set({ left_cards: 'daily' });
+  await reads({ 'left.t4': 'PERFORMANCE', 'left.t1': '48 kW' }, 9000);
   await set({ left_cards: 'off' });
   await reads({ 'on.left.glass': null, 'left.t4': null, 'left.t1': null, 'on.left.car': null }, 9000);
   await set({ content: 'auto' }); await reads(DRIVE, 9000);
@@ -1056,9 +1058,9 @@ test('left card: settings, readings and independence from the content page', asy
 test('left card: right roller cycles the card without changing the content page', async () => {
   const raw = (field, key, v) => car({ raw: [[I.wheel, field, { [key]: v }]] });
   const step = (d) => raw('statusRotarySteps', 'operationStepsKnurlSteeringWheel', 127 + d);
-  await app({ wheelGate: true }); await set({ left_cards: 'sport' }); await wait(500); await reads({ wheelHeld: true });
+  await app({ wheelGate: true }); await set({ left_cards: 'daily' }); await wait(500); await reads({ wheelHeld: true });
   await reads({ 'left.t4': 'PERFORMANCE' }, 9000);
-  await step(1); await reads({ 'left.t4': 'SLOPE 2.1%' }, 9000);
+  await step(1); await reads({ 'left.t4': 'TYRES' }, 9000);
   await step(-1); await reads({ 'left.t4': 'PERFORMANCE' }, 9000);
   const v = await settings(); if (v.content !== 'auto') throw new Error('the roller changed the content page to ' + v.content);
   await set({ left_cards: 'off' }); await reads({ 'on.left.glass': null }, 9000);
@@ -1069,6 +1071,14 @@ test('left card: stays visible when switched off after a drive', async () => {
   await still({ kmh: 0, rpm: 0, condition: 12 }); await reads({ theme: true, 'on.left.glass': true, 'left.t4': 'PERFORMANCE' }, 9000);
   await still({ kmh: 0, rpm: 0, condition: 5 }); await reads({ theme: true, 'on.left.glass': true, 'left.t4': 'PERFORMANCE' }, 9000);
   await set({ left_cards: 'off' }); await still({}); await reads(DRIVE, 9000);
+});
+test('left card: old Chassis choices migrate on start', async () => {
+  for (const [old, want] of [['chassis', 'off'], ['sport', 'performance'], ['all', 'daily']]) {
+    await app({ saved: Object.assign({}, BASE_SAVED, { left_cards: old }), restart: true });
+    await reads(DRIVE, 9000);
+    const v = await settings(); if (v.left_cards !== want) throw new Error('saved ' + old + ' became ' + v.left_cards + ', not ' + want);
+  }
+  await app({ saved: Object.assign({}, BASE_SAVED), restart: true }); await reads(DRIVE, 9000);
 });
 
 /* ---------- opening animation: One light / Night road, and Start / Stop ---------- */
