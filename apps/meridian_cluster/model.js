@@ -212,7 +212,6 @@ class Model {
     } else if (V.body === 'trip') {
       V.window = mapOn;                                       // the summary is not a selectable page; leave the map host as it was
     }
-    if (rest) V.hint = '';                                    // off/parked never asks for a phone or music
     // The opening animation needs the signature even when the map or music is already ready.
     const rawName = this.o.set('welcome_name');
     if (!this.welcomeName || rawName !== this.rawName) { this.rawName = rawName; this.welcomeName = nameOf(rawName); }
