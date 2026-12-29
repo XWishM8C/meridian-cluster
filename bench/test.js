@@ -62,7 +62,7 @@ const SETTLED = Object.assign({ quiet: (ms) => ms > 1500 }, DRIVE);             
 const NOTHING = { theme: false, holes: '' };
 const METRIC = { unit_speed: 'metric', unit_distance: 'metric', unit_temp: 'metric', unit_fuel: 'metric' };
 const US_UNITS = { unit_speed: 'us', unit_distance: 'us', unit_temp: 'us', unit_fuel: 'us' };      // most checks below read the old US display; fresh-install defaults have their own checks
-const BASE_SAVED = Object.assign({}, US_UNITS, { modes: 'all' });
+const BASE_SAVED = Object.assign({}, US_UNITS, { modes: 'all', left_cards: 'off' });
 const TOOL = Object.assign({}, FRESH); delete TOOL.picture;                              // Maps on cluster as it should be. The car says whether the phone sends a map
 
 /* ---------- the start ---------- */
@@ -642,9 +642,9 @@ test('doors: a low tire and an open door', async () => {
   await still(Object.assign({ open: ['RR'], tires: LOW }, STANDS)); await reads({ 'on.notice': true, low: '31', 'on.note': null }); await still({ open: ['RR'], tires: LOW }); await reads({ calm: 'Door open', low: null }, 9000); await still({});
 });
 test('volume: while somebody turns it', async () => {
-  await still({ volume: 20 }); await app({ restart: true }); await reads(DRIVE, 9000); await stays('how loud it is at the start is no news', (s) => s['foot.sub'] === 'Mira Holt', 1500); await car({ go: { volume: 21 } }); await reads({ 'foot.title': ['Paper Lanterns', 'ink'], 'foot.sub': ['<speaker1>21', 'ink'] }, 900);
-  await car({ go: { volume: 62 } }); await reads({ 'foot.sub': '<speaker2>62' }, 900); await reads({ 'foot.sub': ['Mira Holt', 'dim'] }, 3800); await car({ go: { volume: 0 } }); await reads({ 'foot.sub': '<speaker0>0' }, 900);
-  await still(Object.assign({ volume: 30 }, ALONE_)); await reads({ 'big.title': 'Paper Lanterns', 'big.left': /^[-−]/ }, 9000); await car({ go: { volume: 31 } }); await reads({ 'big.volume': ['<speaker1>31', 'ink'], 'big.sub': 'Mira Holt', 'big.at': null }, 900); await reads({ 'big.volume': null, 'big.left': /^[-−]/ }, 4000);
+  await still({ volume: 11 }); await app({ restart: true }); await reads(DRIVE, 9000); await stays('how loud it is at the start is no news', (s) => s['foot.sub'] === 'Mira Holt', 1500); await car({ go: { volume: 12 } }); await reads({ 'foot.title': ['Paper Lanterns', 'ink'], 'foot.sub': ['<speaker1>21', 'ink'] }, 900);
+  await car({ go: { volume: 35 } }); await reads({ 'foot.sub': '<speaker2>61' }, 900); await car({ go: { volume: 57 } }); await reads({ 'foot.sub': '<speaker2>100' }, 900); await reads({ 'foot.sub': ['Mira Holt', 'dim'] }, 3800); await car({ go: { volume: 0 } }); await reads({ 'foot.sub': '<speaker0>0' }, 900);
+  await still(Object.assign({ volume: 17 }, ALONE_)); await reads({ 'big.title': 'Paper Lanterns', 'big.left': /^[-−]/ }, 9000); await car({ go: { volume: 18 } }); await reads({ 'big.volume': ['<speaker1>32', 'ink'], 'big.sub': 'Mira Holt', 'big.at': null }, 900); await reads({ 'big.volume': null, 'big.left': /^[-−]/ }, 4000);
 });
 const lane = (w, take) => ({ ways: w.split('+'), take: take || '' }), turn = (o) => ({ turn: Object.assign({ type: 'right', road: 'Harbor Ave', exit: '', big: false, d: 200 }, o) });
 test('lanes: which one, and what comes right after', async () => {

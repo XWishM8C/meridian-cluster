@@ -89,13 +89,65 @@ const CARD = make('card', LEAN + OVER + SOFT + SPAN + GRAIN + EDGE + GLOW + 'uni
   '  o.rgb += grain(p) * o.a;\n' +
   '  gl_FragColor = o * u_a;\n}\n');
 
-/* the revs: 14 blocks of 500, frosted where the oil is still too cold for them, red from the G22 420i redline (6,000).
- * u_rpm in thousands, u_lim = how many blocks are free (a fraction while one thaws), u_over: revving into the frost */
-const REVS = make('revs', LEAN + OVER + EASE + SOFT + 'uniform float u_rpm, u_lim, u_over, u_live, u_grow, u_fire;\n' +
+/* pictures from the atlas: u_cell = place and size in it, u_px = one atlas pixel */
+const ART = 'uniform sampler2D u_atlas;\nuniform vec4 u_cell;\nuniform vec2 u_px;\n' +
+  'float art(vec2 p) { return p.x < u_cell.z && p.y < u_cell.w && p.x > 0.0 && p.y > 0.0 ? texture2D(u_atlas, (u_cell.xy + p) * u_px).r : 0.0; }\n';
+
+/* the same closed card, mirrored: the bright edge on the right, leaning like the left panel */
+const CARD_M = make('cardm', LEAN + OVER + SOFT + SPAN + GRAIN + EDGE + GLOW + 'uniform vec3 u_c;\nuniform vec4 u_g;\nuniform float u_near;\n' +
   'void main() {\n' +
-  '  vec2 q = v_uv * u_r.zw - vec2(20.0, 24.0);\n' +
-  '  float s = q.x - q.y * L, b = floor(s / 28.5), l = s - b * 28.5, t = clamp(q.y / 58.0, 0.0, 1.0);\n' +
+  '  vec2 p = v_uv * u_r.zw;\n' +
+  '  float x = (u_g.z + u_g.w * L) - (p.x - u_g.x), y = p.y - u_g.y, w = u_g.z, h = u_g.w, D = h * L, s = x - y * L, ys = y - 10.0, xs = x - ys * L;\n' +
   '  vec4 o = vec4(0.0);\n' +
+  '  over(o, vec3(0.0), 0.665 * (soft((xs - 8.0) * N / 15.0) - soft((xs - w) * N / 15.0)) * (soft(ys / 15.0) - soft((ys - h) / 15.0)));\n' +
+  '  float r = (w - s) * N, b = h - y, d = min(min((s - 8.0) * N, r), min(y, b));\n' +
+  '  if (r < 12.0 && y < 12.0) d = 12.0 - length(vec2(12.0 - r, 12.0 - y));\n' +
+  '  if (r < 7.0 && b < 7.0) d = 7.0 - length(vec2(7.0 - r, 7.0 - b));\n' +
+  '  float c = clamp(d + 0.5, 0.0, 1.0), k = x / (w + D);\n' +
+  '  over(o, k < 0.7 ? mix(vec3(0.0667, 0.0941, 0.1529), vec3(0.0314, 0.0471, 0.0824), max(k, 0.0) / 0.7) : mix(vec3(0.0314, 0.0471, 0.0824), vec3(0.0275, 0.0392, 0.0706), (k - 0.7) / 0.3), 0.95 * c);\n' +
+  '  over(o, u_c, fall(vec2(x - 9.0 - D * 0.5, y - h * 0.5)) * c);\n' +
+  '  over(o, u_c, topline(x, y, w, 9.0));\n' +
+  '  over(o, u_c, bottomline(x, y, w, h, 9.0, D));\n' +
+  '  edge(o, u_c, s, y, h, 9.0, 1.0, 1.0);\n' +
+  '  if (u_near >= 0.0) {\n' +
+  '    float q = (x - 9.0 - (y - 1.4) * L) * N;\n' +
+  '    over(o, vec3(0.2941, 0.5882, 1.0), 0.24 * clamp(q + 0.5, 0.0, 1.0) * clamp((w - 14.0) * u_near * N - q + 0.5, 0.0, 1.0) * span(y, 1.4, 100.4));\n' +
+  '    over(o, vec3(1.0), 0.12 * span(y, 100.0, 101.4) * span(x, 47.03, 35.03 + w));\n' +
+  '  }\n' +
+  '  o.rgb += grain(p) * o.a;\n' +
+  '  gl_FragColor = o * u_a;\n}\n');
+
+/* the small G circle of the chassis card: rings, axes, a copper trail and the dot. u_g: dot position from the centre */
+const GFORCE = make('gforce', OVER + SOFT + 'uniform vec2 u_g;\nuniform vec3 u_c;\n' +
+  'void main() {\n' +
+  '  vec2 c = v_uv * u_r.zw - u_r.zw * 0.5, d = c - u_g;\n' +
+  '  float r = length(c), rd = length(d);\n' +
+  '  vec4 o = vec4(0.0);\n' +
+  '  over(o, vec3(0.62, 0.68, 0.76), 0.25 * (clamp(1.0 - abs(r - 40.0), 0.0, 1.0) + 0.7 * clamp(1.0 - abs(r - 28.0), 0.0, 1.0) + 0.55 * clamp(1.0 - abs(r - 15.0), 0.0, 1.0)));\n' +
+  '  over(o, vec3(0.62, 0.68, 0.76), 0.18 * clamp(1.0 - abs(c.x), 0.0, 1.0) * clamp(40.0 - r, 0.0, 1.0));\n' +
+  '  over(o, vec3(0.62, 0.68, 0.76), 0.18 * clamp(1.0 - abs(c.y), 0.0, 1.0) * clamp(40.0 - r, 0.0, 1.0));\n' +
+  '  over(o, vec3(0.75, 0.8, 0.86), 0.55 * clamp(1.5 - r, 0.0, 1.0));\n' +
+  '  over(o, u_c, 0.34 * soft((9.0 - rd) / 5.0));\n' +
+  '  over(o, vec3(1.0), clamp(3.6 - rd, 0.0, 1.0));\n' +
+  '  gl_FragColor = o * u_a;\n}\n');
+
+/* the revs and the numbers 1 to 7 above them: one layer, [1392, 416, 470, 122]. Above p.y 32 the scale (old y 0..30),
+ * below the rev bar (old y 16..122) */
+const REVSCALE = make('revs', LEAN + OVER + EASE + SOFT + ART + 'uniform float u_rpm, u_lim, u_over, u_live, u_grow, u_fire;\n' +
+  'void main() {\n' +
+  '  vec2 p = v_uv * u_r.zw;\n' +
+  '  vec4 o = vec4(0.0);\n' +
+  '  if (p.y < 31.0) {\n' +
+  '    vec2 ps = p - vec2(45.0, 0.0);\n' +
+  '    float v = floor((ps.x + 3.5) / 57.0) + 1.0, lim = u_lim * 0.5;\n' +
+  '    bool hot = v > ' + HOT_LABEL + ', cold = !hot && lim < ' + COLD_LIMIT + ' && v > lim + 0.01;\n' +
+  '    vec3 c = hot ? vec3(1.0, 0.4588, 0.4078) : cold ? vec3(0.6039, 0.8314, 1.0) : vec3(0.9569, 0.9686, 0.9804);\n' +
+  '    float a = hot || cold ? 0.9 : mix(0.62, 1.0, clamp((u_rpm - v + 0.35) / 0.35, 0.0, 1.0));\n' +
+  '    a *= art(ps) * ease(u_grow * 2.2 - v / 7.0) * u_live;\n' +
+  '    o = vec4(c * a, a);\n' +
+  '  } else {\n' +
+  '    vec2 q = p - vec2(20.0, 40.0);\n' +
+  '  float s = q.x - q.y * L, b = floor(s / 28.5), l = s - b * 28.5, t = clamp(q.y / 58.0, 0.0, 1.0);\n' +
   '  if (b >= 0.0 && b < 14.0) {\n' +
   '    float c = clamp((l - 2.0) * N + 0.5, 0.0, 1.0) * clamp((26.5 - l) * N + 0.5, 0.0, 1.0) * step(0.0, q.y) * step(q.y, 58.0);\n' +
   '    bool hot = b > ' + HOT_BLOCK + ' || u_fire > 0.5;\n' +
@@ -119,22 +171,8 @@ const REVS = make('revs', LEAN + OVER + EASE + SOFT + 'uniform float u_rpm, u_li
   '    over(o, c, 0.8 * (soft((n + 2.82) / 7.0) - soft((n - 2.82) / 7.0)) * (soft(y / 7.0) - soft((y - 74.0) / 7.0)));\n' +
   '    over(o, c, clamp(3.32 - abs(n), 0.0, 1.0) * step(0.0, y) * step(y, 74.0));\n' +
   '  }\n' +
-  '  gl_FragColor = o * u_live * u_a;\n}\n');
-
-/* pictures from the atlas: u_cell = place and size in it, u_px = one atlas pixel */
-const ART = 'uniform sampler2D u_atlas;\nuniform vec4 u_cell;\nuniform vec2 u_px;\n' +
-  'float art(vec2 p) { return p.x < u_cell.z && p.y < u_cell.w && p.x > 0.0 && p.y > 0.0 ? texture2D(u_atlas, (u_cell.xy + p) * u_px).r : 0.0; }\n';
-
-/* the numbers 1 to 7 over the revs */
-const SCALE = make('scale', OVER + EASE + ART + 'uniform float u_rpm, u_lim, u_live, u_grow;\n' +
-  'void main() {\n' +
-  '  vec2 p = v_uv * u_r.zw;\n' +
-  '  float v = floor((p.x + 3.5) / 57.0) + 1.0, lim = u_lim * 0.5;\n' +
-  '  bool hot = v > ' + HOT_LABEL + ', cold = !hot && lim < ' + COLD_LIMIT + ' && v > lim + 0.01;\n' +
-  '  vec3 c = hot ? vec3(1.0, 0.4588, 0.4078) : cold ? vec3(0.6039, 0.8314, 1.0) : vec3(0.9569, 0.9686, 0.9804);\n' +
-  '  float a = hot || cold ? 0.9 : mix(0.62, 1.0, clamp((u_rpm - v + 0.35) / 0.35, 0.0, 1.0));\n' +
-  '  a *= art(p) * ease(u_grow * 2.2 - v / 7.0) * u_live * u_a;\n' +
-  '  gl_FragColor = vec4(c * a, a);\n}\n');
+  '  }\n' +
+  '  gl_FragColor = o * u_a;\n}\n');
 
 /* a temperature: its icon, a scale in three parts (cold, right, hot), a leaning marker. u_z: how bright each part is, u_at: the marker, 0 to 1,
  * u_c: its color and u_i: the icon's */
@@ -241,12 +279,12 @@ const COVER = make('cover', OVER + ROUND + SPAN + 'uniform sampler2D u_tex;\nuni
   '  gl_FragColor = o * u_a;\n}\n');
 
 /* a line, partly filled. u_t: its own colour, u_f: the filled part, u_fill 0 to 1 (below 0: nothing) */
-const BAR = make('bar', OVER + SPAN + 'uniform vec4 u_t, u_f;\nuniform float u_fill;\n' +
+const BAR = make('bar', OVER + SPAN + 'uniform vec4 u_t, u_f;\nuniform float u_fill, u_nub;\n' +
   'void main() {\n' +
   '  float x = v_uv.x * u_r.z;\n' +
   '  vec4 o = vec4(0.0);\n' +
   '  over(o, u_t.rgb, u_t.a);\n' +
-  '  over(o, u_f.rgb, u_f.a * step(0.0, u_fill) * span(x, 0.0, max(u_r.w, u_r.z * clamp(u_fill, 0.0, 1.0))));\n' +
+  '  over(o, u_f.rgb, u_f.a * step(0.0, u_fill) * span(x, 0.0, max(u_nub, u_r.z * clamp(u_fill, 0.0, 1.0))));\n' +
   '  gl_FragColor = o * u_a;\n}\n');
 
 /* a call: the handset on green; a ring runs outwards while it rings (u_ring 1) */
@@ -260,10 +298,41 @@ const CALL = make('call', OVER + ART + 'uniform float u_time, u_rad, u_out, u_ri
   '  over(o, vec3(1.0), art(p + u_cell.zw * 0.5));\n' +
   '  gl_FragColor = o * u_a;\n}\n');
 
+/* cover or call in one layer (u_call 0/1); u_box is the active sub-box inside the layer (ox, oy, w, h) */
+const MEDIA = make('media', OVER + ROUND + SPAN + 'uniform sampler2D u_tex, u_atlas;\nuniform vec4 u_box, u_ccell, u_acell;\nuniform vec2 u_cpx, u_apx;\nuniform float u_call, u_rad, u_out, u_ring, u_pause, u_time;\n' +
+  'void main() {\n' +
+  '  vec2 p = v_uv * u_r.zw;\n' +
+  '  if (p.x < u_box.x || p.y < u_box.y || p.x > u_box.x + u_box.z || p.y > u_box.y + u_box.w) { gl_FragColor = vec4(0.0); return; }\n' +
+  '  vec2 q = p - u_box.xy, z = u_box.zw;\n' +
+  '  vec4 o = vec4(0.0);\n' +
+  '  if (u_call > 0.5) {\n' +
+  '    vec2 c = q - z * 0.5; float r = length(c), k = fract(u_time / 1.4);\n' +
+  '    over(o, vec3(0.2392, 0.8627, 0.5176), u_ring * (1.0 - k) * 0.7 * clamp(2.0 - abs(r - u_out * (0.72 + 0.4 * k)), 0.0, 1.0));\n' +
+  '    over(o, vec3(0.1373, 0.6392, 0.3529), clamp(u_rad - r + 0.5, 0.0, 1.0));\n' +
+  '    vec2 a = c + u_acell.zw * 0.5;\n' +
+  '    float av = a.x < u_acell.z && a.y < u_acell.w && a.x > 0.0 && a.y > 0.0 ? texture2D(u_atlas, (u_acell.xy + a) * u_apx).r : 0.0;\n' +
+  '    over(o, vec3(1.0), av);\n' +
+  '  } else {\n' +
+  '    float d = inside(q - z * 0.5, z * 0.5, u_rad), k = z.x / 44.0;\n' +
+  '    over(o, texture2D(u_tex, (u_ccell.xy + q) * u_cpx).rgb, clamp(d + 0.5, 0.0, 1.0));\n' +
+  '    over(o, vec3(1.0), 0.14 * clamp(1.1 - abs(d - 0.6), 0.0, 1.0));\n' +
+  '    o *= mix(1.0, 0.55, u_pause);\n' +
+  '    over(o, vec3(1.0), u_pause * span(q.y, 13.0 * k, 31.0 * k) * (span(q.x, 15.0 * k, 20.0 * k) + span(q.x, 24.0 * k, 29.0 * k)));\n' +
+  '  }\n' +
+  '  gl_FragColor = o * u_a;\n}\n');
+
 /* the map runs out softly: black at its edge, then in an S to full light. u_ax: the way in (x, y), how far along it the edge
  * is already, and how much further back both ends of a side are: at the top they hang down with the cluster's frame */
-const SHADE = make('shade', 'uniform vec4 u_ax;\n' +
-  'void main() { float x = abs(v_uv.x * 2.0 - 1.0); gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - smoothstep(0.0, 1.0, dot(v_uv, u_ax.xy) + u_ax.z - u_ax.w * x * x * x)) * u_a); }\n');
+const SHADE = make('shade', 'uniform vec4 u_side, u_top;\n' +
+  'float edge(vec2 uv, vec4 a) { float e = abs(uv.x * 2.0 - 1.0); return 1.0 - smoothstep(0.0, 1.0, dot(uv, a.xy) + a.z - a.w * e * e * e); }\n' +
+  'void main() {\n' +
+  '  vec2 uv = v_uv; float wx = u_side.x, bh = u_side.y, th = u_side.z, ah = 0.0, av = 0.0;\n' +
+  '  if (uv.x < wx) ah = edge(vec2(uv.x / wx, uv.y), vec4(1.0, 0.0, 0.0, 0.0));\n' +
+  '  else if (uv.x > 1.0 - wx) ah = edge(vec2((uv.x - 1.0 + wx) / wx, uv.y), vec4(-1.0, 0.0, 1.0, 0.0));\n' +
+  '  if (uv.y > 1.0 - bh) av = edge(vec2(uv.x, (uv.y - 1.0 + bh) / bh), vec4(0.0, -1.0, 1.0, 0.0));\n' +
+  '  else if (uv.y < th) av = edge(vec2(uv.x, uv.y / th), u_top);\n' +
+  '  gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - (1.0 - ah) * (1.0 - av)) * u_a);\n' +
+  '}\n');
 
 /* the blurred cover behind the music. u_one, u_two: the last song's and this one's, or the other way round; u_mix: how much of
  * the second. Its sides run out like the map's (SHADE, sides() in theme.js), only softer, and it is darker behind the text */
@@ -325,4 +394,4 @@ const LIGHT = make('light', ART + SPAN + GRAIN + 'uniform vec4 u_line, u_beam, u
   '  alpha = u_line.w * clamp(d + 1.5 - min(u_line.y, 1.0), 0.0, 1.0);\n' +
   '  gl_FragColor = vec4(o, alpha) * u_a;\n}\n');
 
-module.exports = { PANEL, CARD, REVS, SCALE, HEAT, SIGN, CAR, DARK, PLATE, COVER, BAR, CALL, SHADE, BACKDROP, BACK, VEIL, LIGHT };
+module.exports = { PANEL, CARD, CARD_M, GFORCE, REVSCALE, HEAT, SIGN, CAR, DARK, PLATE, COVER, BAR, CALL, MEDIA, SHADE, BACKDROP, BACK, VEIL, LIGHT };

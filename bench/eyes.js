@@ -23,7 +23,7 @@ const SEVERAL = [
   [T.quiet.times, (p) => (p.length > 1 ? { 'big.at': p[0], 'big.left': p[1] } : { 'big.volume': p[0] })], [T.notice.hot, (p) => ({ low: p[0], gap: p[1] })], [T.notice.calm, (p) => ({ calm: p.join(' ') })], [T.sum, (p) => ({ sum: p.filter((x) => x[0] !== '<').join(', ') })],
   [T.lanes.ways, (p) => { const i = p.indexOf('then'), L = i < 0 ? p : p.slice(0, i); return { lanes: L.length ? L.join(' ').replace(/ ?<lanes> ?/g, ' | ').replace(/<lane(\w+?)(dim)?>/g, (x, w, d) => (d ? w : w.toUpperCase())) : undefined, then: i < 0 ? undefined : p[i + 1].replace(/^<then(\w+)>$/, '$1') }; }]
 ];
-const THINGS = { light: T.lamp, ground: T.ground, veil: T.G.veil.layers[0], sign: T.sign, back: T.scene, 'big.cover': T.quiet.cover, 'big.phone': T.quiet.phone, 'big.bar': T.quiet.bar, 'foot.cover': T.foot.cover, 'foot.phone': T.foot.phone, 'foot.bar': T.foot.bar, card: T.card.glass, 'card.cover': T.card.cover, 'card.phone': T.card.phone, 'card.bar': T.card.bar, plate: T.next.plate, note: T.note.car, notice: T.notice.car, lanes: T.lanes.glass, sum: T.dusk };
+const THINGS = { light: T.lamp, ground: T.ground, veil: T.G.veil.layers[0], sign: T.sign, back: T.scene, 'big.cover': T.quiet.media, 'big.phone': T.quiet.media, 'big.bar': T.quiet.bar, 'foot.cover': T.foot.media, 'foot.phone': T.foot.media, 'foot.bar': T.foot.bar, card: T.card.glass, 'card.cover': T.card.cover, 'card.phone': T.card.phone, 'card.bar': T.card.bar, plate: T.next.plate, note: T.note.car, notice: T.notice.car, lanes: T.lanes.glass, sum: T.dusk };
 const TONES = { ink: '#f4f7fa', soft: '#c6cfd9', dim: '#93a0b0', ice: '#9ad4ff', amber: '#ffb020', red: '#ff5648', green: '#3ddc84', white: '#ffffff', print: '#15191e', frost: '#eaf6ff' };
 const NAMES = {}; Object.keys(atlas.units).forEach((k) => { NAMES[atlas.units[k]] = k; }); Object.keys(atlas.icons).forEach((k) => { NAMES[atlas.icons[k]] = '<' + k + '>'; });
 
@@ -77,17 +77,29 @@ module.exports = function eyes(json, now) {
   };
   Object.keys(LINES).forEach((n) => read(LINES[n], (p) => ({ [n]: p.join('') }))); SEVERAL.forEach((x) => read(x[0], x[1]));
   // the service draws a layer only when all its pictures have come
-  Object.keys(THINGS).forEach((n) => { const l = s.items.get(THINGS[n].ref); if (l && l.visible && l.links.u_a && value(l.links.u_a)[0] > 0.3 && Object.keys(l.binds).every((k) => (s.items.get(l.binds[k]) || {}).version > 0)) see.on[n] = true; });
+  Object.keys(THINGS).forEach((n) => {
+    const l = s.items.get(THINGS[n].ref); if (!l) return;
+    let ok = l.visible && l.links.u_a && value(l.links.u_a)[0] > 0.3 && Object.keys(l.binds).every((k) => (s.items.get(l.binds[k]) || {}).version > 0);
+    if (ok && l.uniforms.u_call && /\.(cover|phone)$/.test(n)) { const c = l.uniforms.u_call.v[0] > 0.5; ok = /\.phone$/.test(n) ? c : !c; }
+    if (ok) see.on[n] = true;
+  });
   const lamp = s.items.get(T.lamp.ref);
   if (see.on.light && lamp.z === 4 && !lamp.others_fps) { see.on.brand = true; delete see.on.light; } // same effect, static behind the welcome text
   Object.keys(T.D).forEach((n) => { const v = value(T.D[n].ref); see.dial[n] = v.length === 1 ? Math.round(v[0] * 1000) / 1000 : v; });
   if (see.dial.next < 0.5) delete see.next;                   // its plate has gone, or has not come
   const h = s.hosting('map'); see.theme = true; see.map = !!(h && h.state === 'live') && !see.on.veil; const H = json.hosts.map; if (see.map) see.window = [H.x, H.y, H.w, H.h].join(); see.holes = Object.keys(json.cutouts).map((k) => json.cutouts[k]).map((c) => [c.x, c.y, c.w, c.h].join()).sort().join(' + ');
-  const soft = T.shade.map((l) => s.items.get(l.ref)).filter((l) => l && l.visible);
-  see.light = (x, y) => soft.reduce((k, l) => {                            // the same sum as the shader's
-    const p = (x - l.x) / l.w, q = (y - l.y) / l.h, a = l.uniforms.u_ax.v, e = Math.abs(p * 2 - 1); if (p < 0 || p > 1 || q < 0 || q > 1) return k;
-    const t = Math.min(1, Math.max(0, p * a[0] + q * a[1] + a[2] - a[3] * e * e * e)); return k * t * t * (3 - 2 * t);
-  }, 1);
+  const sh = s.items.get(T.shade.ref);
+  see.light = (x, y) => {                                                    // the same sum as the shader's
+    if (!sh || !sh.visible) return 1;
+    const p = (x - sh.x) / sh.w, q = (y - sh.y) / sh.h; if (p < 0 || p > 1 || q < 0 || q > 1) return 1;
+    const side = sh.uniforms.u_side.v, top = sh.uniforms.u_top.v, edge = (ux, uy, a) => {
+      const e = Math.abs(ux * 2 - 1), t = Math.min(1, Math.max(0, ux * a[0] + uy * a[1] + a[2] - a[3] * e * e * e)); return t * t * (3 - 2 * t);
+    };
+    const wx = side[0], bh = side[1], th = side[2]; let ah = 1, av = 1;
+    if (p < wx) ah = edge(p / wx, q, [1, 0, 0, 0]); else if (p > 1 - wx) ah = edge((p - 1 + wx) / wx, q, [-1, 0, 1, 0]);
+    if (q > 1 - bh) av = edge(p, (q - 1 + bh) / bh, [0, -1, 1, 0]); else if (q < th) av = edge(p, q / th, top);
+    return ah * av;
+  };
   see.backs = T.backs.reduce((n, ref) => n + (s.items.get(ref) || { version: 0 }).version, 0); see.behind = T.backs[Math.round(see.dial.mix)];
   see.moves = 0; s.items.forEach((i) => { if (i.anims) see.moves += Object.keys(i.anims).length; });
   return see;

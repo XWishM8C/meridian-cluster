@@ -70,7 +70,9 @@
     },
     "de.bmw.infotainment.drivingexcitement.FES": {
       "_optional": "drive mode, for the setting that keeps the theme to some modes",
-      "statusFESVehicleDynamicSwitchHMI": "rs"
+      "statusFESVehicleDynamicSwitchHMI": "rs",
+      "statusActualValueTorque2": "rs",
+      "statusSwitchDriveDynamicSport2": "rs"
     },
     "de.bmw.infotainment.resetlogic.ResetLogic": {
       "_optional": "values are not shown; another theme found that this subscription keeps a black square away",
@@ -154,6 +156,19 @@
       "_instances": "*",
       "name": "rs",
       "number": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS2": {
+      "_optional": "acceleration: chassis card",
+      "statusLongitudinalAccelerationMassCenter": "rs",
+      "statusLateralAccelerationMassCenter": "rs"
+    },
+    "de.bmw.chassis.SteeringAngle": {
+      "_optional": "steering angle: chassis card",
+      "ActualSteeringAngleDriver": "s"
+    },
+    "de.bmw.chassis.VehicleModel": {
+      "_optional": "road slope: chassis card",
+      "LaneSlope": "s"
     }
   },
   "screens": [
@@ -196,6 +211,47 @@
         [
           "en",
           "English"
+        ]
+      ]
+    },
+    {
+      "key": "left_cards",
+      "label": "Left card",
+      "type": "choice",
+      "default": "all_off",
+      "markDefault": true,
+      "options": [
+        [
+          "off",
+          "Off"
+        ],
+        [
+          "performance",
+          "Performance"
+        ],
+        [
+          "chassis",
+          "Chassis"
+        ],
+        [
+          "tyres",
+          "Tyres"
+        ],
+        [
+          "sport",
+          "Performance + Chassis"
+        ],
+        [
+          "daily",
+          "Performance + Tyres"
+        ],
+        [
+          "all",
+          "Performance + Chassis + Tyres"
+        ],
+        [
+          "all_off",
+          "All three + Off (cycle can stop blank)"
         ]
       ]
     },

@@ -63,6 +63,16 @@ const SETTINGS = {
     off: ['Off', '关闭', 'オフ'],
   } },
   tank_l: { label: ['Fuel tank', '油箱容量', '燃料タンク容量'], unit: ['liters', '升', 'リットル'] },
+  left_cards: { label: ['Left card', '左上角卡片', '左上カード'], options: {
+    off: ['Off', '不显示', '非表示'],
+    performance: ['Performance', '性能', 'パフォーマンス'],
+    chassis: ['Chassis', '底盘', 'シャシー'],
+    tyres: ['Tyres', '胎压', 'タイヤ'],
+    sport: ['Performance + Chassis', '性能 + 底盘', 'パフォーマンス + シャシー'],
+    daily: ['Performance + Tyres', '性能 + 胎压', 'パフォーマンス + タイヤ'],
+    all: ['Performance + Chassis + Tyres', '性能 + 底盘 + 胎压', 'パフォーマンス + シャシー + タイヤ'],
+    all_off: ['All three + Off', '三种卡片 + 不显示', '3 種 + 非表示'],
+  } },
   content: { label: ['Cluster content', '仪表盘内容', 'メーターの表示内容'], options: CONTENT },
   wheel: { label: ['Steering-wheel roller', '方向盘滚轮', 'ハンドルのローラー'], options: {
     content: ['Switch content', '切换内容', '内容を切り替え'],

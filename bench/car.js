@@ -18,7 +18,7 @@ const I = {
   guide: 'de.bmw.infotainment.navigation.guiding.Guidance', carplay: 'de.bmw.infotainment.a4a.carplay.CarPlayManager', hmi: 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState',
   player: 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer', call: 'de.bmw.infotainment.connectivity.telephony.ConnectivityAggregator', voice: 'de.bmw.infotainment.connectivity.telephony.VoiceCall',
   tpms: 'de.bmw.infotainment.vehicle.TPMS', doors: 'de.bmw.body.DoorsWindowsRoofMirrors', loud: 'org.genivi.am.commandinterface.CommandControl', lanes: 'de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedModeGuiding',
-  light: 'de.bmw.body.Light', wheel: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton'
+  light: 'de.bmw.body.Light', wheel: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton', cds2: 'de.bmw.infotainment.vehicle.CDS2', steer: 'de.bmw.chassis.SteeringAngle', vmodel: 'de.bmw.chassis.VehicleModel'
 };
 const MPH = 0.44704, MILE = 1609.344;
 const TIRE = ['FLH', 'FRH', 'RLH', 'RRH'], WANT = [2.4, 2.4, 2.7, 2.7], WAYS = { left: 'LEFT', right: 'RIGHT', straight: 'STRAIGHT_ON', slightLeft: 'SLIGHT_LEFT', slightRight: 'SLIGHT_RIGHT', uturn: 'UTURN_LEFT' };
@@ -40,7 +40,7 @@ class Car {
 
   scene(name) { this.frozen = null; this.name = name; this.sim.reset(name); this.resend(); this.running = true; }
   event(name) { if (name === 'song') this.sim.nextSong(); if (name === 'call') this.sim.ring(); if (name === 'warn') this.sim.warn(); if (name === 'pause') this.sim.playing = !this.sim.playing;
-    const o = this.own; if (name === 'tire') o.tires = o.tires[1] < 2.3 ? WANT.slice() : [2.42, 2.14, 2.7, 2.72]; if (name === 'door') o.open = o.open.length ? [] : ['FL']; if (name === 'louder') o.volume = Math.min(100, o.volume + 1); if (name === 'softer') o.volume = Math.max(0, o.volume - 1); if (name === 'off') o.off = !o.off;
+    const o = this.own; if (name === 'tire') o.tires = o.tires[1] < 2.3 ? WANT.slice() : [2.42, 2.14, 2.7, 2.72]; if (name === 'door') o.open = o.open.length ? [] : ['FL']; if (name === 'louder') o.volume = Math.min(57, o.volume + 1); if (name === 'softer') o.volume = Math.max(0, o.volume - 1); if (name === 'off') o.off = !o.off;
   }
   hold(h) { Object.assign(this.sim.held, h); }
   still(t) { const id = this.sent.songId; this.frozen = Object.assign({}, STILL, t); this.resend(); this.sent.songId = id; }      // the head unit writes a cover once per song
@@ -65,7 +65,10 @@ class Car {
       gear: s.pos === 'P' ? 'P' : 'D' + s.gear, condition: this.name === 'cold' && s.since < 1.9 ? 8 : 10, mode: this.mode, blink: s.blink, belt: s.belt > 0,
       turn: guided ? { type: n.turn.type, road: n.turn.road, exit: n.turn.exit, big: n.turn.big, d: n.d } : null, leftM: left, leftS: left / 14.6,
       song: { title: song.title, artist: song.artist, len: song.len, art: song.art, at: s.songAt, radio: !!s.radio }, songNew: s.songNew || 0, playing: s.playing,
-      call: s.call ? { name: s.call.name, t: s.call.t } : null, message: !!s.message, free: !s.guided, near: guided ? n.d : 1e9, big: !!(n.turn && n.turn.big) }, o.off ? { v: 0, kmh: 0, rpm: 0, condition: 5, gear: 'P' } : {});
+      call: s.call ? { name: s.call.name, t: s.call.t } : null, message: !!s.message, free: !s.guided, near: guided ? n.d : 1e9, big: !!(n.turn && n.turn.big),
+      torque: s.stopped || s.rpm < 400 ? 0 : Math.round(140 + 120 * Math.min(1, (s.rpm || 800) / 4500) + 30 * Math.sin(s.s / 35)),
+      boost: s.stopped || s.rpm < 400 ? 0 : Math.max(0, Math.min(1.4, (s.load || 0.2) * 1.1 + 0.15 * Math.sin(s.s / 60))),
+      gLat: Math.sin(s.s / 55) * 0.18, gLong: Math.cos(s.s / 43) * 0.12, steer: Math.round(Math.sin(s.s / 48) * 22), slope: 2.1 + Math.sin(s.s / 260) * 0.6 }, o.off ? { v: 0, kmh: 0, rpm: 0, condition: 5, gear: 'P' } : {});
   }
 
   /* sends a value if it changed and its time has come */
@@ -88,6 +91,12 @@ class Car {
     put('fuel', 1000, I.kombi, 'statusRangeTankStatus', { fluidLevelFuelTank: r(t.fuel * 59), range: r(t.rangeKm), mileageKilometre: Math.floor(t.odoKm) });
     put('average', 5000, I.kombi, 'statusBordcomputerAverage', { consumptionAverage1BC1: r(t.eco * 10), statusUnitOfMeasurementConsumptionBC: 'VERBRAUCH_IN_MPG_US', speedAverage1BC1: 310 });
     put('mode', 300, I.fes, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: t.mode });
+    put('torque', 120, I.fes, 'statusActualValueTorque2', { actualValueTorqueCrankshaft: t.torque == null ? 4095 : Math.round((t.torque + 1023.5) / 0.5) });
+    put('boost', 120, I.fes, 'statusSwitchDriveDynamicSport2', { displayBoostPressure: t.boost == null ? 255 : Math.round(t.boost / 0.01) });
+    put('glong', 100, I.cds2, 'statusLongitudinalAccelerationMassCenter', { longitudinalAccelerationCentreOfGravity: t.gLong == null ? 65535 : Math.round((t.gLong * 9.80665 + 65) / 0.002) });
+    put('glat', 100, I.cds2, 'statusLateralAccelerationMassCenter', { lateralAccelerationCentreOfGravity: t.gLat == null ? 65535 : Math.round((t.gLat * 9.80665 + 65) / 0.002) });
+    put('steer', 100, I.steer, 'ActualSteeringAngleDriver', { actualValueSteeringAngleDriver: t.steer == null ? 0 : (Math.round(t.steer / 0.04395) + 65536) % 65536 });
+    put('slope', 1000, I.vmodel, 'LaneSlope', { actualValueLongitudinalGradientRoadway: t.slope == null ? 0 : (Math.round(t.slope * 100) + 65536) % 65536 });
     const c = t.cruise, code = c ? ((c & 15) << 8) | (c >> 4) : 0;
     put('cruise', 200, I.fasus, 'displayDriverAssistenceSystemLongitudinalGuidance', { activeFunctionDriverAssistenceSystemLDM: c ? 'XCC_AKTIV' : 'KEINE_LAENGSDYNAMIKFUNKTION_AKTIV', displayXCC: c ? (t.cruiseOn === false ? 48 : 56) : 0, displayRequestSpeed: c ? (t.cruiseOn === false ? 6 : 10) : 0, valueRequestSpeed: code });
     const raw = (bar) => (bar === null ? 65535 : r(t.us ? bar / 0.00689476 : bar * 10)), four = (name, a) => { const v = {}; TIRE.forEach((k, i) => { v[name + k] = raw(a[i]); }); return v; };
@@ -151,6 +160,7 @@ class Car {
 /* a still picture's starting point: an everyday drive */
 const STILL = { tires: WANT, want: WANT, open: [], volume: 14, next: 0, wayKm: 412, s: 1500, v: 12.5, kmh: 45, rpm: 1650, oil: 101, water: 95, out: 6, fuel: 0.71, rangeKm: 502, odoKm: 39137, eco: 24.8, limit: 30, cruise: 0, cruiseOn: true, phone: true, map: true, guided: true, app: 'apple',
   gear: 'D5', condition: 10, mode: 'COMFORT', blink: null, belt: false, turn: { type: 'right', road: 'Harbor Ave', exit: '', big: false, d: 128 }, leftM: 13360, leftS: 740,
-  song: { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 0, at: 71, radio: false }, songNew: 0, playing: true, call: null, message: false, free: false, near: 128, big: false };
+  song: { title: 'Paper Lanterns', artist: 'Mira Holt', len: 214, art: 0, at: 71, radio: false }, songNew: 0, playing: true, call: null, message: false, free: false, near: 128, big: false,
+  torque: 280, boost: 0.82, gLat: 0.42, gLong: -0.18, steer: 12, slope: 2.1 };
 
 module.exports = { Car, STILL, I };

@@ -38,6 +38,7 @@ const sides = (r) => {
   const behind = r[1] ? 0 : 36, hang = Math.max(0, Math.round(112 * kx * kx * kx) - r[1]), h = t + hang;
   return [[[r[0], r[1], w, r[3]], [1, 0, 0, 0]], [[r[0] + r[2] - w, r[1], w, r[3]], [-1, 0, 1, 0]], [[r[0], r[1] + r[3] - b, r[2], b], [0, -1, 1, 0]], [[r[0], r[1], r[2], h], [0, h / t, behind / t, (behind + hang) / t]]];
 };
+const shadeOf = (r) => { const s = sides(r); return { u_side: [s[0][0][2] / r[2], s[2][0][3] / r[3], s[3][0][3] / r[3], 0], u_top: s[3][1] }; };
 const GEAR = { x: 1190, y: 660, w: 260, h: 60 };             // BMW's gear and drive mode: never covered
 const MESSAGE = { x: 640, y: 606, w: 540, h: 114 };          // where BMW puts its messages
 const TURN = { x: 1365 + (90 - 404) * LEAN, y: 90, w: 366, h: 150 };       // the card continues the line of the right panel
@@ -50,7 +51,7 @@ const SUM = { gap: 48, y: 306 };                             // the drive in thr
 const ART = [336, 228], COVER = { big: [0, 0, 226, 226], card: [230, 0, 104, 104], foot: [230, 108, 54, 54] };
 
 /* when each group comes after the light has begun (ms). The others come when they would after any start, counted from the first of these */
-const LATER = { glass: 2050, sign: 2400, cruise: 2400, main: 2450, fuel: 2550, range: 2700, oil: 2700, water: 2850, foot: 2700, trip: 2700, mileage: 2900, outside: 3000, note: 3000, flake: 3550, ready: 3550, scene: 3500, veil: 3500, quiet: 3700, hint: 3700, card: 3700, notice: 3700, turn: 3700, lanes: 3700, sum: 3700 };
+const LATER = { left: 3700, glass: 2050, sign: 2400, cruise: 2400, main: 2450, fuel: 2550, range: 2700, oil: 2700, water: 2850, foot: 2700, trip: 2700, mileage: 2900, outside: 3000, note: 3000, flake: 3550, ready: 3550, scene: 3500, veil: 3500, quiet: 3700, hint: 3700, card: 3700, notice: 3700, turn: 3700, lanes: 3700, sum: 3700 };
 const LEAD = 200;                                            // ms between handing the light over and its first glimmer: by then the cluster has all of it
 const WELCOME_HOLD = 1500;                                   // once, measured from a completed entrance, never from a phone update
 const GREET_MS = 10000;                                      // how long a new boarding's Welcome! stays before the neutral MERIDIAN page
@@ -269,7 +270,7 @@ class Theme {
     D('grow', [0]); D('growL', [0]); D('live', [1]); D('over', [0]); D('fire', [0]); D('rpm', [0]); D('lim', [13]); D('engine', of(COLORS.SILVER)); D('road', C.copper); D('pause', [0]); D('song', [-1]); D('near', [0]); D('mix', [0]); D('next', [0]);
     const g = (n, after, o) => this.group(n, after, o);
     g('back', 0); g('veil', 1375, { rest: 1 }); g('glass', 0); g('main', 1500); g('sign', 1500); g('range', 1500); g('fuel', 1500); g('cruise', 1500); g('oil', 1500); g('water', 1500); g('outside', 1500); g('mileage', 1500); g('flake', 1500); g('ready', 1500);
-    g('foot', 1500); g('card', 1500); g('trip', 1500); g('scene', 1500); g('quiet', 1500); g('hint', 1500); g('turn', 1800, { slide: -14 }); g('lanes', 1800, { slide: -12 }); g('note', 1500); g('notice', 1500, { slide: 24 }); g('sum', 0); g('light', 0);
+    g('foot', 1500); g('card', 1500); g('trip', 1500); g('scene', 1500); g('quiet', 1500); g('hint', 1500); g('turn', 1800, { slide: -14 }); g('lanes', 1800, { slide: -12 }); g('note', 1500); g('notice', 1500, { slide: 24 }); g('left', 1500); g('sum', 0); g('light', 0);
     const G = this.G, Y = 595, F = 698, UP = 9;              // baselines of the values: in the panels, on the foot line. UP: beside an icon, with no word over it
 
     // black behind everything, and the map's window with soft sides
@@ -277,15 +278,16 @@ class Theme {
      * instead of loading it again. It is not shown while no layer wants the panel. */
     this.ground = E(G.back, S.BACK, [0, 0, 1920, 720], { klass: 'ambient', exclusive: true, preload: true, u: { u_hole: [GEAR.x, GEAR.y, GEAR.w, GEAR.h], u_open: [1] } });
     this.veil = E(G.veil, S.VEIL, MAP, { z: 1 });
-    this.shade = sides(MAP).map((s) => E(null, S.SHADE, s[0], { z: 2, plain: true, on: false, u: { u_ax: s[1] } }));
+    const sh0 = shadeOf(MAP); this.shade = E(null, S.SHADE, MAP, { z: 2, plain: true, on: false, u: { u_side: sh0.u_side, u_top: sh0.u_top } });
 
     // no map: what plays, large in the middle, and its cover behind it
     this.scene = E(G.scene, S.BACKDROP, MAP, { z: 3, binds: { u_one: this.backs[0], u_two: this.backs[1] }, links: { u_mix: 'mix', u_pause: 'pause' } });
+    const qm = E(G.quiet, S.MEDIA, [607, 168, 226, 226], { z: 5, time: true, binds: { u_tex: this.art, u_atlas: this.atlas }, u: { u_call: [0], u_box: [0, 0, 226, 226], u_rad: [10], u_ccell: COVER.big, u_cpx: [1 / ART[0], 1 / ART[1]], u_acell: this.o.atlas.cells.phone84, u_apx: this.px, u_out: [84], u_ring: [0], u_pause: [0] }, links: { u_pause: 'pause' } });
+    qm.coverBox = [0, 0, 226, 226]; qm.callBox = [27, 27, 172, 172]; qm.coverRad = 10; qm.callRad = 84;
     this.quiet = {
-      cover: E(G.quiet, S.COVER, [607, 168, 226, 226], { z: 5, cover: COVER.big, u: { u_rad: [10] }, links: { u_pause: 'pause' } }),
-      phone: E(G.quiet, S.CALL, [634, 195, 172, 172], { z: 5, time: true, on: false, cell: 'phone84', u: { u_rad: [84], u_out: [84], u_ring: [0] } }),
+      media: qm,
       title: T(G.quiet, 't48', [873, 250, 460], C.ink, { z: 5 }), sub: T(G.quiet, 'a32', [873, 296, 460], C.dim, { z: 5 }),
-      bar: E(G.quiet, S.BAR, [873, 338, 440, 4], { z: 5, u: { u_t: [1, 1, 1, 0.2], u_f: C.copper.concat(1) }, links: { u_fill: 'song' } }),
+      bar: E(G.quiet, S.BAR, [873, 338, 440, 4], { z: 5, u: { u_t: [1, 1, 1, 0.2], u_f: C.copper.concat(1), u_nub: [4] }, links: { u_fill: 'song' } }),
       times: T(G.quiet, 'n25', [873, 378, 460], C.dim, { z: 5, max: 48 })
     };
     this.hint = T(G.hint, 'a27', [660, 520, 600], C.dim, { z: 5, align: 'center' });
@@ -308,8 +310,7 @@ class Theme {
     this.cruise = T(G.cruise, 'n33', [343, 491, 80], C.green, { z: 12, max: 12 });
 
     // right: revs, and the two temperatures that decide how many of them are free
-    E(G.glass, S.REVS, [1392, 432, 470, 106], { z: 12, links: { u_rpm: 'rpm', u_lim: 'lim', u_over: 'over', u_live: 'live', u_grow: 'grow', u_fire: 'fire' } });
-    E(G.glass, S.SCALE, [1437, 416, 392, 30], { z: 12, cell: 'revs', links: { u_rpm: 'rpm', u_lim: 'lim', u_live: 'live', u_grow: 'grow' } });
+    E(G.glass, S.REVSCALE, [1392, 416, 470, 122], { z: 12, cell: 'revs', links: { u_rpm: 'rpm', u_lim: 'lim', u_over: 'over', u_live: 'live', u_grow: 'grow', u_fire: 'fire' } });
     this.flake = T(G.flake, 'b25', [1593, 498, 200], C.frost, { z: 13, max: 12, align: 'center' });
     this.word = T(G.ready, 'n37', [1522, 498, 200], C.green, { z: 13, align: 'center', max: 8 });
     const heat = (group, x, cell) => ({ mark: E(group, S.HEAT, [x - 4, 549, 176, 67], { z: 12, cell, u: { u_c: C.ink, u_i: C.soft, u_z: [0.4, 1, 0.4], u_at: [0.5] } }), num: T(group, 'n37', [x + 54, Y - 7, 160], C.ink, { z: 12, max: 8 }) });
@@ -329,11 +330,14 @@ class Theme {
       hot: T(G.notice, 'n38', [CARD.x + 40, CARD.y + 127, 440], C.amber, { z: 16, max: 48 }), calm: T(G.notice, 'n38', [CARD.x + 40, CARD.y + 127, 440], C.soft, { z: 16, max: 64 })
     };
     // the song on the foot line ...
+    const fm = E(G.foot, S.MEDIA, [640, 644, 66, 66], { z: 14, time: true, on: false, binds: { u_tex: this.art, u_atlas: this.atlas }, u: { u_call: [0], u_box: [6, 6, 54, 54], u_rad: [5], u_ccell: COVER.foot, u_cpx: [1 / ART[0], 1 / ART[1]], u_acell: this.o.atlas.cells.phone25, u_apx: this.px, u_out: [27], u_ring: [0], u_pause: [0] }, links: { u_pause: 'pause' } });
+    fm.coverBox = [6, 6, 54, 54]; fm.callBox = [0, 0, 66, 66]; fm.coverRad = 5; fm.callRad = 24.84;
+    const bm = E(G.foot, S.BAR, [646, 709, 528, 3], { z: 14, u: { u_t: [1, 1, 1, 0.2], u_f: C.copper.concat(1), u_nub: [3] }, links: { u_fill: 'song' } });
+    this.bar = bm; this.barZ = 14;
     this.foot = {
-      cover: E(G.foot, S.COVER, [646, 650, 54, 54], { z: 14, cover: COVER.foot, u: { u_rad: [5] }, links: { u_pause: 'pause' } }),
-      phone: E(G.foot, S.CALL, [640, 644, 66, 66], { z: 14, time: true, on: false, cell: 'phone25', u: { u_rad: [24.84], u_out: [27], u_ring: [0] } }),
+      media: fm,
       title: T(G.foot, 't29', [716, 673, 470], C.ink, { z: 14 }), sub: T(G.foot, 'a24', [716, 700, 470], C.dim, { z: 14 }),
-      bar: E(G.foot, S.BAR, [646, 709, 528, 3], { z: 14, u: { u_t: [1, 1, 1, 0.2], u_f: C.copper.concat(1) }, links: { u_fill: 'song' } })
+      bar: bm
     };
     // ... and the card it grows into. Each part lies where its small twin is and moves up from there ("to"), at its full size
     const part = (l, to, s) => { l.to = to; l.small = s; return l; }, k = { cover: 54 / 104, phone: 0.6455, title: 29 / 35, sub: 24 / 27 };
@@ -343,7 +347,7 @@ class Theme {
       phone: part(E(G.foot, S.CALL, [612, 616, 122, 122], { z: 16, on: false, time: true, cell: 'phone38', sx: k.phone, sy: k.phone, u: { u_rad: [38.48], u_out: [52], u_ring: [0] } }), [83, -47], [k.phone, k.phone]),
       title: part(T(G.foot, 't35', [716, 673, 330], C.ink, { z: 16, on: false, px: 0, py: 49, sx: k.title, sy: k.title }), [114, -59], [k.title, k.title]),
       sub: part(T(G.foot, 'a27', [716, 700, 330], C.dim, { z: 16, on: false, px: 0, py: 34, sx: k.sub, sy: k.sub }), [114, -51], [k.sub, k.sub]),
-      bar: part(E(G.foot, S.BAR, [646, 709, 320, 3], { z: 16, on: false, px: 0, py: 0, sx: 1.65, sy: 1, u: { u_t: [1, 1, 1, 0.2], u_f: C.copper.concat(1) }, links: { u_fill: 'song' } }), [184, -37], [1.65, 1])
+      bar: bm
     };
 
     // the next turn
@@ -355,6 +359,17 @@ class Theme {
     };
     // and the lanes for it, with the turn after that one
     this.lanes = { glass: E(G.lanes, S.CARD, [1262, 200, 482, 158], { z: 10, u: { u_g: [LANES.x - 1262, 45, LANES.w, LANES.h], u_near: [-1] }, links: { u_c: 'engine' } }), ways: T(G.lanes, 'n33', [Math.round(LANES.x), LANES.y + 43, 380], C.ink, { z: 11, max: 192 }) };
+
+    // the small left card: glass, car, G circle and four shared text layers (reused by each card state)
+    this.lcard = {
+      glass: E(G.left, S.CARD_M, [203, 45, 512, 240], { z: 10, u: { u_g: [45.7, 45, 366, 150], u_near: [-1] }, links: { u_c: 'engine' } }),
+      car: E(G.left, S.CAR, [408, 102, 136, 168], { z: 11, on: false, sx: 0.78, sy: 0.78, px: 0, py: 0, cell: 'car122', u: { u_body: A.cells.body122, u_i: C.soft, u_c: C.amber, u_d: C.ink, u_l: C.white, u_line: [0, 0, 0, 0], u_wheel: [0, 0, 0, 0], u_door: [0, 0, 0, 0], u_lid: [0, 0], u_beat: [1], u_at: [68, 84, 1.22, 0] } }),
+      gc: E(G.left, S.GFORCE, [313, 126, 84, 84], { z: 11, on: false, u: { u_g: [0, 0], u_c: C.copper } }),
+      t1: T(G.left, 't35', [313, 140, 296], C.ink, { z: 12, on: false, max: 64 }),
+      t2: T(G.left, 't24', [313, 160, 296], C.ink, { z: 12, on: false, max: 128 }),
+      t3: T(G.left, 't24', [313, 190, 296], C.ink, { z: 12, on: false, max: 128 }),
+      t4: T(G.left, 't22', [313, 120, 296], C.copper, { z: 12, on: false, max: 64 })
+    };
 
     // The animation runs above the panels. The same layer becomes a static backdrop for the greeting.
     this.lamp = E(G.light, S.LIGHT, light.IN.box, { z: 20, others: 15, cell: 'word', u: { u_soft: A.cells.wordsoft, u_c: C.copper, u_line: [0, 0, 622, 0], u_beam: [0, 1, 5, 0], u_ray: [0, 0, 0, 0], u_glow: [1, 0, 0, 1] } });
@@ -481,7 +496,7 @@ class Theme {
     if (this.open || this.cardDrive) this.morph(0, true);                // the song card is over; the goodbye fades the glass with the rest
     const off = (names, ms, wait) => names.forEach((n) => this.fade(this.G[n], 0, ms, wait));
     this.bootAt = -1e9; this.quick = false; this.shine(now, 'out', 60);
-    off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum'], 500, 60); off(['glass'], 320, 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950); this.gear(0, 60, 500);
+    off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60); off(['glass'], 320, 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950); this.gear(0, 60, 500);
   }
   /* While the goodbye light plays: in its last moments reveal the drive summary (or the neutral page) under it, so the
    * two are one continuous sequence instead of a cut. The summary's visible time is counted from play.end. */
@@ -549,7 +564,7 @@ class Theme {
     if ((this.greets || holding) && !V.call && !V.notice && !V.message) {
       // Mask only what the driver sees. Keep the requested host and picture size live behind the veil;
       // after the hold use the newest view, not a queued song or a stale navigation choice.
-      V = Object.assign({}, V, { body: V.sum ? 'trip' : 'welcome', map: false, song: null, card: false, turn: null, hint: '' });
+      V = Object.assign({}, V, { body: V.sum ? 'trip' : 'welcome', map: false, song: null, card: false, turn: null, hint: '', left: V.left, cards: V.cards });
     }
     /* Welcome! <name> belongs to a new boarding for ten seconds, while no content has been shown
      * and the car has not moved. Everything after that is the neutral MERIDIAN page until the
@@ -572,8 +587,8 @@ class Theme {
     const moving = now - this.mapAt < 1100, late = moving && !V.map ? 550 : 0;                   // what was there leaves first, then the map comes; and the other way round
     this.fade(G.back, 1, 200); this.fade(G.glass, 1, 0); this.fade(G.main, 1, 500);
     const to = V.size ? spot(V.size) : this.spot, fits = same(to, this.spot);                     // another size: the window changes behind the veil
-    this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy; this.shade.forEach((l) => this.flag(l, !veiled));
-    if (!fits && veiled) { this.spot = to; sides(to).forEach((s, i) => { this.place(this.shade[i], s[0][0], s[0][1], s[0][2], s[0][3]); this.uniform(this.shade[i], 'u_ax', s[1]); }); }
+    this.fade(G.veil, V.map && fits ? 0 : 1, fromGreeting ? 400 : fits ? 825 : 350, V.map && fits && !fromGreeting ? 275 : 0); const veiled = G.veil.goal === 1 && !G.veil.busy; this.flag(this.shade, !veiled);
+    if (!fits && veiled) { this.spot = to; this.place(this.shade, to[0], to[1], to[2], to[3]); const su = shadeOf(to); this.uniform(this.shade, 'u_side', su.u_side); this.uniform(this.shade, 'u_top', su.u_top); }
     this.window(V.window);
 
     // left panel
@@ -642,6 +657,7 @@ class Theme {
     if (who && (foot || quiet)) this.song(V, foot, quiet); if (V.sum) this.drive(V.sum, us); this.fade(G.sum, V.sum ? 1 : 0, 500);
 
     if (V.turn) this.route(V.turn); this.fade(G.turn, V.turn ? 1 : 0, 350); this.fade(G.lanes, V.turn && (V.turn.lanes || V.turn.then) ? 1 : 0, 350);
+    this.leftCard(V.left && V.left !== 'off' && !this.play && !V.rest && !V.switchedOff ? V.left : 'off', V.cards);
     this.V = V; this.quick = false;
   }
 
@@ -668,6 +684,45 @@ class Theme {
     if (on) this.cr.host('panel', { target: 'map', x: r[0], y: r[1], w: r[2], h: r[3], layout: this.o.app + '/wide', shown: true }); else { this.cr.unhost('map'); this.live = false; }
   }
 
+  mediaMode(l, call) { this.uniform(l, 'u_call', [call ? 1 : 0]); this.uniform(l, 'u_box', call ? l.callBox : l.coverBox); this.uniform(l, 'u_rad', [call ? l.callRad : l.coverRad]); }
+  /* the small left card; all three cards share its glass, car, G circle and four text layers */
+  leftCard(state, d) {
+    const L = this.L, K = this.lcard;
+    if (!K) return;
+    const hide = () => { this.flag(K.car, false); this.flag(K.gc, false); this.flag(K.t1, false); this.flag(K.t2, false); this.flag(K.t3, false); this.flag(K.t4, false); };
+    if (!state || state === 'off') { hide(); this.fade(this.G.left, 0, 350); return; }
+    d = d || {};
+    const CL = 313, CT = 102, ink = C.ink, soft = C.soft, dim = C.dim, copper = C.copper;
+    const txt = (l, x, base, line, color, width) => { this.place(l, x, base - l.base, width, l.r[3]); this.write(l, line); this.tint(l, color); this.flag(l, true); };
+    const put = (set, s) => L.put(set, s);
+    if (state === 'performance') {
+      const p = d.power != null ? Math.round(d.power) : null, tq = d.torque != null ? Math.round(d.torque) : null, b = d.boost != null ? d.boost.toFixed(2) : null;
+      this.flag(K.car, false); this.flag(K.gc, false);
+      txt(K.t4, CL, CT + 24, put('t22', 'PERFORMANCE'), copper, 296);
+      txt(K.t1, CL, CT + 88, put('t35', (p == null ? '--' : String(p)) + ' kW'), ink, 160);
+      txt(K.t2, CL + 160, CT + 60, put('t24', (tq == null ? '--' : String(tq)) + ' Nm'), ink, 136);
+      txt(K.t3, CL + 160, CT + 94, put('t24', (b == null ? '--' : b) + ' bar'), soft, 136);
+    } else if (state === 'chassis') {
+      const sg = (v, f) => (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(f);
+      const lat = d.gLat != null ? sg(d.gLat, 2) + 'g' : '--', lon = d.gLong != null ? sg(d.gLong, 2) + 'g' : '--';
+      const st = d.steer != null ? sg(Math.round(d.steer), 0) + '°' : '--', sl = d.slope != null ? d.slope.toFixed(1) + '%' : '--';
+      this.flag(K.car, false); this.flag(K.gc, true);
+      this.uniform(K.gc, 'u_g', [Math.max(-36, Math.min(36, (d.gLat || 0) * 28)), Math.max(-36, Math.min(36, -(d.gLong || 0) * 28))]);
+      txt(K.t1, CL + 96, CT + 51, put('t35', 'LAT ' + lat), ink, 200);
+      txt(K.t2, CL + 96, CT + 77, put('t24', 'LONG ' + lon), ink, 200);
+      txt(K.t3, CL + 96, CT + 101, put('t24', 'STEER ' + st), ink, 200);
+      txt(K.t4, CL + 96, CT + 123, put('t22', 'SLOPE ' + sl), soft, 200);
+    } else if (state === 'tyres') {
+      const tv = (i) => { const t = d.tires && d.tires[i]; return t && t.p != null && isFinite(t.p) ? t.p.toFixed(1) + ' bar' : '-- bar'; };
+      this.flag(K.car, true); this.flag(K.gc, false); this.flag(K.t1, false);
+      txt(K.t4, CL, CT + 22, put('t22', 'TYRES'), copper, 140);
+      const row = (a, b) => put('t24', a + ' '.repeat(18) + b);
+      txt(K.t2, CL, CT + 50, row(tv(0), tv(1)), ink, 296);
+      txt(K.t3, CL, CT + 102, row(tv(2), tv(3)), ink, 296);
+    } else { hide(); this.fade(this.G.left, 0, 350); return; }
+    this.fade(this.G.left, 1, 350);
+  }
+
   /* Match the logo's baseline, wide face and optical center. The subtitle has its own smaller
    * cut of Saira; neither a long name nor its tracking can push it away from center. */
   greeting(text) {
@@ -678,7 +733,7 @@ class Theme {
       c = this.greetCache = { text: key, title: title, sub: sub, width: sub.w + (Array.from(sub.s).length - 1) * spacing };
     }
     const title = c.title, sub = c.sub;
-    this.flag(Q.cover, false); this.flag(Q.phone, false); this.flag(Q.bar, false); this.flag(Q.times, false);
+    this.flag(Q.media, false); this.flag(Q.bar, false); this.flag(Q.times, false);
     this.track(Q.title, title.spacing, 'center'); this.place(Q.title, 960 - MARK_WIDTH / 2, 322 - Q.title.base, MARK_WIDTH);
     this.write(Q.title, title.line); this.tint(Q.title, PEARL);
     if (this.haloName !== key) {
@@ -701,20 +756,21 @@ class Theme {
     // while somebody turns the volume, it stands where the artist does, and the line under the song is its level
     const level = (font, set) => L.icon('speaker' + font + (V.volume === 0 ? 0 : V.volume > 33 ? 2 : 1)) + L.put(set, V.volume);
     const lines = (w, a, b, room, ring, v) => {
-      this.write(w.title, this.fit(a, title, room, false).s); this.write(w.sub, loud && v ? level(v[0], v[1]) : this.fit(b, sub, room, false).s); if (v) { this.tint(w.sub, loud ? C.ink : C.dim); if (began) this.appear(w.sub); } this.tint(w.title, ink); this.uniform(w.bar, 'u_f', copper); this.uniform(w.phone, 'u_ring', [ring && call && call.ring ? 1 : 0]);
+      this.write(w.title, this.fit(a, title, room, false).s); this.write(w.sub, loud && v ? level(v[0], v[1]) : this.fit(b, sub, room, false).s); if (v) { this.tint(w.sub, loud ? C.ink : C.dim); if (began) this.appear(w.sub); } this.tint(w.title, ink); this.uniform(w.bar, 'u_f', copper); const ringL = w.phone || w.media; if (ringL) this.uniform(ringL, 'u_ring', [ring && call && call.ring ? 1 : 0]);
     };
     if (foot) {
       lines(this.foot, 't29', 'a24', 459, true, ['T4', 'v25']); lines(this.card, 't35', 'a27', 321, true, ['T3', 'v28']); this.uniform(this.foot.bar, 'u_t', line);
       const small = !this.open, K = this.card, F = this.foot;
-      this.flag(F.cover, small && !call); this.flag(F.phone, small && call); this.flag(F.title, small); this.flag(F.sub, small); this.flag(F.bar, small);
-      this.flag(K.cover, !small && !call); this.flag(K.phone, !small && call); this.flag(K.title, !small); this.flag(K.sub, !small); this.flag(K.bar, !small && !call);
+      this.flag(F.media, small); this.mediaMode(F.media, !!call); this.flag(F.title, small); this.flag(F.sub, small);
+      this.flag(K.cover, !small && !call); this.flag(K.phone, !small && call); this.flag(K.title, !small); this.flag(K.sub, !small);
+      this.flag(this.bar, small || !call);
     }
     if (quiet) {
       const Q = this.quiet, narrow = !!V.turn, room = narrow ? 390 : 440, d = bar ? 0 : 22;
       this.track(Q.title, 0); this.track(Q.sub, 0); lines(Q, 't48', 'a32', room, false);
       const w = bar ? room : Math.min(room, Math.max(this.fit('t48', title, room, false).w, this.fit('a32', call ? tr('Incoming call', '来电', '着信') : sub, room, false).w)), x = Math.round((narrow ? 940 : 960) - (266 + w) / 2), tx = x + 266;
-      this.place(Q.cover, x, 168); this.place(Q.phone, x + 27, 195); this.place(Q.title, tx, 250 + d - Q.title.base, 460); this.place(Q.sub, tx, 296 + d - Q.sub.base, 460); this.place(Q.bar, tx, bar ? 338 : 346, bar ? w : Math.max(w, 260), 4); this.place(Q.times, tx, (bar ? 378 : 390) - Q.times.base);
-      this.flag(Q.cover, !call); this.flag(Q.phone, call); this.flag(Q.bar, bar || loud); this.flag(Q.times, bar || loud);
+      this.place(Q.media, x, 168); this.mediaMode(Q.media, !!call); this.place(Q.title, tx, 250 + d - Q.title.base, 460); this.place(Q.sub, tx, 296 + d - Q.sub.base, 460); this.place(Q.bar, tx, bar ? 338 : 346, bar ? w : Math.max(w, 260), 4); this.place(Q.times, tx, (bar ? 378 : 390) - Q.times.base);
+      this.flag(Q.media, true); this.flag(Q.bar, bar || loud); this.flag(Q.times, bar || loud);
       const grey = this.back.on ? C.soft : C.dim; this.tint(Q.sub, grey); this.tint(Q.times, loud ? C.ink : grey); if (began) this.appear(Q.times);      // lighter where the cover is behind them
       if (loud) this.write(Q.times, level('N', 'n33')); else if (bar) this.write(Q.times, L.line([[0, 'n25', L.put('n25', mmss(s.at))], [Math.round(w), 'n25', L.put('n25', '-' + mmss(s.len - s.at)), 'right']]));
     }
@@ -757,11 +813,14 @@ class Theme {
   /* the card's parts at the point p between the small song line (0) and the open card (1) */
   cardPoseLayers(p) {
     Object.keys(this.card).forEach((n) => {
-      if (n === 'glass') return;
+      if (n === 'glass' || n === 'bar') return;
       const l = this.card[n], o = { x: r4(l.r[0] + l.to[0] * p), y: r4(l.r[1] + l.to[1] * p) };
       if (l.small) { o.sx = r4(l.small[0] + (1 - l.small[0]) * p); o.sy = r4(l.small[1] + (1 - l.small[1]) * p); }
       this.cr.set(l.ref, o);
     });
+    const b = this.bar, x = r4(646 + 184 * p), y = r4(709 - 37 * p), w = r4(528 - 208 * p);
+    this.place(b, x, y, w, 3); this.uniform(b, 'u_nub', [p > 0 ? 3 * (1.65 - 0.65 * p) : 3]);
+    const z = p > 0 ? 16 : 14; if (this.barZ !== z) { this.barZ = z; this.cr.set(b.ref, { z: z }); }
   }
   /* the song card's glass and its parts, at p; the glass is shown before its brightness is set, and the whole thing is
    * hidden again at 0. Notice cards keep lift()/fade() while they own the glass. */
