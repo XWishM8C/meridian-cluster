@@ -62,7 +62,7 @@ const SETTLED = Object.assign({ quiet: (ms) => ms > 1500 }, DRIVE);             
 const NOTHING = { theme: false, holes: '' };
 const METRIC = { unit_speed: 'metric', unit_distance: 'metric', unit_temp: 'metric', unit_fuel: 'metric' };
 const US_UNITS = { unit_speed: 'us', unit_distance: 'us', unit_temp: 'us', unit_fuel: 'us' };      // most checks below read the old US display; fresh-install defaults have their own checks
-const BASE_SAVED = Object.assign({}, US_UNITS, { modes: 'all' });
+const BASE_SAVED = Object.assign({}, US_UNITS, { modes: 'all', left_cards: 'off' });
 const TOOL = Object.assign({}, FRESH); delete TOOL.picture;                              // Maps on cluster as it should be. The car says whether the phone sends a map
 
 /* ---------- the start ---------- */

@@ -152,6 +152,12 @@ class Model {
     V.outside = out === null ? null : { num: deg(out), icy: out <= 3 }; V.time = t.time; V.date = t.date;
     V.trip = [far(F.trip.km), String(Math.floor(F.trip.ms / 60000))];
     V.message = on('messages') && F.messages.on(since); V.stands = F.standing();
+    // the small left card: power, torque, boost; G, steering, slope; tyre pressures (bar)
+    V.cards = {
+      power: c.torque != null && rpm != null ? Math.max(0, c.torque * rpm / 9549) : null, torque: c.torque != null ? c.torque : null, boost: c.boost != null ? c.boost : null,
+      gLat: c.gLat != null ? c.gLat : null, gLong: c.gLong != null ? c.gLong : null, steer: c.steer != null ? c.steer : null, slope: c.slope != null ? c.slope : null,
+      tires: c.tires ? c.tires.map((p, i) => ({ p: p, want: c.wanted ? c.wanted[i] : null })) : null
+    };
 
     // the phone's map. `map` is an on/off switch; a saved old "nav" is treated as on.
     const page = this.page || 'auto', map = this.o.map(), mapOn = this.o.set('map') !== 'off', routing = !!(this.o.nav.routing && this.o.nav.routing());

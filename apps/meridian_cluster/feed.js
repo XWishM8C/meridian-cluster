@@ -13,6 +13,7 @@ const { mono } = require('./motion');
 const { Messages } = require('./messages');
 
 const CDS = 'de.bmw.infotainment.vehicle.CDS', V2 = 'de.bmw.infotainment.vehicle.Vehicle2', KOMBI = 'de.bmw.infotainment.KombiIF';
+const FES = 'de.bmw.infotainment.drivingexcitement.FES', CDS2 = 'de.bmw.infotainment.vehicle.CDS2', STEER = 'de.bmw.chassis.SteeringAngle', VMODEL = 'de.bmw.chassis.VehicleModel';
 
 /* ---------- reading one value ---------- */
 const num = (v) => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && isFinite(n) ? n : null; };
@@ -102,14 +103,21 @@ const read = {
     const s = num(get(v, 'travelTime')); let m = null;
     ['distance', 'remainingDistance', 'distanceToDestination', 'formattedDistance'].some((k) => { const d = get(v, k); m = num(d); ['value', 'distance', 'rawDistance'].forEach((q) => { if (m === null) m = num(get(d, q)); }); return m !== null; });
     return { s: s === null || s <= 0 || s > 345600 ? null : s, m: m === null || m <= 0 || m > 2e7 ? null : m };
-  }
+  },
+  /* left card values: torque, boost, acceleration, steering and slope */
+  torque: (v) => { const n = num(get(v, 'actualValueTorqueCrankshaft')); return n === null || n >= 4095 ? null : n * 0.5 - 1023.5; },
+  boost: (v) => { const n = num(get(v, 'displayBoostPressure')); return n === null || n < 0 || n >= 255 ? null : n * 0.01; },
+  gLong: (v) => { const n = num(get(v, 'longitudinalAccelerationCentreOfGravity')); return n === null || n >= 65535 ? null : (n * 0.002 - 65) / 9.80665; },
+  gLat: (v) => { const n = num(get(v, 'lateralAccelerationCentreOfGravity')); return n === null || n >= 65535 ? null : (n * 0.002 - 65) / 9.80665; },
+  steer: (v) => { let n = num(get(v, 'actualValueSteeringAngleDriver')); if (n === null) return null; if (n >= 32768) n -= 65536; const deg = n * 0.04395; return deg < -900 || deg > 900 ? null : deg; },
+  slope: (v) => { let n = num(get(v, 'actualValueLongitudinalGradientRoadway')); if (n === null) return null; if (n >= 32768) n -= 65536; const pct = n / 100; return pct < -30 || pct > 30 ? null : pct; }
 };
 
 /* ---------- all of it, kept up to date ---------- */
 class Feed {
   constructor(o) {
     this.o = o; this.log = o.log; this.subs = []; this.stopped = false; this.said = {}; this.lines = {};
-    this.car = { kmh: null, rpm: null, oil: null, water: null, outside: null, condition: null, stage: null, liters: null, rangeKm: null, mileage: null, average: null, way: null, tires: null, wanted: null, doors: [], sport: null, cruise: null, limit: null, next: null, goal: { s: null, m: null, at: 0 } };
+    this.car = { kmh: null, rpm: null, oil: null, water: null, outside: null, condition: null, stage: null, liters: null, rangeKm: null, mileage: null, average: null, way: null, tires: null, wanted: null, doors: [], sport: null, cruise: null, limit: null, next: null, goal: { s: null, m: null, at: 0 }, torque: null, boost: null, gLat: null, gLong: null, steer: null, slope: null };
     this.at = { kmh: 0, rpm: 0 }; this.limitTill = 0; this.next = { n: null, till: 0 }; this.class_ = { n: null, key: '', at: 0, done: false, sum: 0 }; this.classUs = null;      // classUs: whether the car's speed classes are mph, once the camera has shown it
     this.trip = { km: 0, ms: 0, idle: 0, from: null }; this.rough = 0;      // from: the trip computer when this drive began. rough: how far its rounding can be off
     this.volume = { n: null, at: -1e9 };                     // at: when somebody turned it
@@ -164,10 +172,20 @@ class Feed {
       const n = read.volume(v), was = this.volume; if (n !== null && n !== was.n) this.volume = { n, at: was.n === null ? -1e9 : now() };
     } }, () => { this.volume = { n: null, at: -1e9 }; });
     watch('gear', 'de.bmw.infrastructure.VehicleInformation', '1', { statusGearboxDrive: (v) => { c.stage = read.stage(v); } }, () => { c.stage = null; });
-    watch('mode', 'de.bmw.infotainment.drivingexcitement.FES', '1', { statusFESVehicleDynamicSwitchHMI: (v) => {
-      const m = read.mode(v); this.few('mode', get(v, 'actualValueModeDrivingExperience'));
-      if (m !== this.modeSeen) { this.modeSeen = m; this.modeAt = now(); }
-    } }, () => { this.modeSeen = null; c.sport = null; });
+    watch('mode', FES, '1', {
+      statusFESVehicleDynamicSwitchHMI: (v) => {
+        const m = read.mode(v); this.few('mode', get(v, 'actualValueModeDrivingExperience'));
+        if (m !== this.modeSeen) { this.modeSeen = m; this.modeAt = now(); }
+      },
+      statusActualValueTorque2: (v) => { this.few('torque', v); c.torque = read.torque(v); },
+      statusSwitchDriveDynamicSport2: (v) => { this.few('boost', v); c.boost = read.boost(v); }
+    }, () => { this.modeSeen = null; c.sport = null; c.torque = null; c.boost = null; });
+    watch('accel', CDS2, '1', {
+      statusLongitudinalAccelerationMassCenter: (v) => { c.gLong = read.gLong(v); },
+      statusLateralAccelerationMassCenter: (v) => { c.gLat = read.gLat(v); }
+    }, () => { c.gLong = null; c.gLat = null; });
+    watch('steer', STEER, '1', { ActualSteeringAngleDriver: (v) => { c.steer = read.steer(v); } }, () => { c.steer = null; });
+    watch('slope', VMODEL, '1', { LaneSlope: (v) => { c.slope = read.slope(v); } }, () => { c.slope = null; });
     watch('cruise', 'de.bmw.infotainment.fasus.FASuS', '1', { displayDriverAssistenceSystemLongitudinalGuidance: (v) => {
       this.few('cruise', v); const was = c.cruise; c.cruise = read.cruise(v);
       if (!was || !c.cruise || was.set !== c.cruise.set || was.on !== c.cruise.on) this.steady = null;
