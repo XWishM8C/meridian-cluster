@@ -1,14 +1,15 @@
 # v0.3.0 修改计划
 
-状态：**已合入 main（`2553c2e`）；本地发布准备完成；未推送、未发布**  
+状态：**已合入 main 并推送；v0.3.0 已通过 Release 工作流发布；Beta 保持 0.2.7**
+
 基线：`main` `54be226`（正式版 `meridian_cluster` 0.2.9；v0.2.9 已发布），合入提交 `2553c2e`  
 工作分支：`feature/v0.3.0`，独立工作树 `C:\mgu\meridian-v030`  
 借鉴来源：`C:\mgu\Meridian-CN-beta-0.2.14-Source`（`meridian_tc`，基于 upstream 0.1.15）  
 分析依据：`C:\mgu\Meridian-v0.3.0-CN-beta-0.2.14-借鉴分析.md`
 
-用户确认后已合入 main；本阶段完成发布前本地验证和构建，**未推送、未打 tag、未触发 Release**。实际发布需要用户明确确认。
+用户确认后已合入 main、完成本地发布验证并推送；Release 工作流 `52552558221` 已发布正式版 `meridian_cluster` 0.3.0（仅正式组件；Beta 保持 0.2.7）。首次 Release 运行 `52552217769` 因 CI 的 kit 字体覆盖检查失败而跳过发布；补齐新描述所需字形后，push CI 全通过，第二次 Release 成功。
 
-本地发布前验证：快速 CI 的 8 项工具检查通过；`test-release.js` 只在 Windows `gh` stand-in 编译处因本机没有 `gcc` 停止，`test-install.js` 在 Windows 的 `mgu-deploy` 存储测量处失败（需 Linux CI 复核）；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`，catalog 为 0.3.0 / 0.2.7。
+本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
 已实现决定（与初稿的差异）：
 
