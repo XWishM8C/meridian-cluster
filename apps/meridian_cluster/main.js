@@ -61,7 +61,9 @@ function engine(c) {
   /* the language chosen in the settings: the app's own words, the kit's built-in chrome and the settings' labels and
    * option texts all follow it. Applied before anything is drawn or said, and again whenever the setting changes. */
   function picked() {
-    const code = setLanguage(set('language'));                 // words.js: 'auto' -> the language the package was built with
+    /* Temporary workaround: the car's GPU CJK font path is unreliable, so stay on English
+     * regardless of the old saved language; the language setting is hidden. */
+    const code = setLanguage('en');
     try { kitSheet.setLanguage(code); } catch (e) { /* a kit without the runtime language helper */ }
     localizeSettings(c.settings.schema);                       // labels/options by key and value, for the sheet and the HMI
     return code;

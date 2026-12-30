@@ -669,7 +669,9 @@ function wireSettings(ctx) {
             // every app's last row: its log as QR codes (qrlog.js), for an issue sent without SSH
             // (listSheet.word: this function is also cut out of here and run on its own by kit/tools/hu-stub.js, which
             //  passes listSheet but not word)
-            const qrRow = { label: listSheet.word('QR log', '二维码日志', 'QR ログ'), value: listSheet.word('The app\'s log as codes to photograph', '把应用日志做成可拍照的二维码', 'アプリのログを撮影できる QR コードにします'), open: () => qrLogSheet({ file: LOG_FILE, app: SPEC.id, version: SPEC.version }) };
+            // Getters: the row above QR (Settings history) and this one must follow a runtime language change
+            // instead of keeping the language the app started in (which left them blank after switching to English).
+            const qrRow = { get label() { return listSheet.word('QR log', '二维码日志', 'QR ログ'); }, get value() { return listSheet.word('The app\'s log as codes to photograph', '把应用日志做成可拍照的二维码', 'アプリのログを撮影できる QR コードにします'); }, open: () => qrLogSheet({ file: LOG_FILE, app: SPEC.id, version: SPEC.version }) };
             // (the kit's own rows: Stop all at the top, Settings history before the QR log; ctx.kitFirstRows / kitRows)
             const sh = listSheet(settings, null, { version: SPEC.version, first: ctx.kitFirstRows,
                 extra: () => settingsRows.concat(ctx.kitRows ? ctx.kitRows() : [], [qrRow]) });

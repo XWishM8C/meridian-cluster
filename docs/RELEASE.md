@@ -1,3 +1,10 @@
+**Meridian G22 0.3.6 — 临时英文模式与设置页英文审核**
+
+- **临时固定英文：** 中文/日文字形问题尚未解决。本版隐藏语言设置项（kit 与 HMI 都不可见），默认语言改为英文，旧保存语言一次性重置；app 与 kit 启动时强制英文。
+- **设置页英文审核：** kit 设置页 26 行（Stop all、22 个可见设置、Welcome name、Settings history、QR log）标签/值均可显示；`Settings history` 在 `QR log` 正上方。
+- **二维码上方设置项：** `Settings history`、`Stop all`、`QR log` 的 label/value 改为动态读取，修复从中文启动后切英文时 `Settings history` 仍按中文绘制而空白的问题。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.6**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
+
 **Meridian G22 0.3.5 — 回退 Renderer 优先级**
 
 - **回退 0.3.4：** 0.3.4 优先连接新版 Renderer（`/run/mgu-render/render.sock`）的改动在目标车机上不可用；本版改回优先旧的 `/run/mgu-renderd/renderd.sock`，功能等同 0.3.3。
