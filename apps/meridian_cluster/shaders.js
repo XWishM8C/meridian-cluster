@@ -133,7 +133,8 @@ const GFORCE = make('gforce', OVER + SOFT + 'uniform vec2 u_g;\nuniform vec3 u_c
 
 /* the revs and the numbers 1 to 7 above them: one layer, [1392, 416, 470, 122]. Above p.y 32 the scale (old y 0..30),
  * below the rev bar (old y 16..122) */
-const REVSCALE = make('revs', LEAN + OVER + EASE + SOFT + ART + 'uniform float u_rpm, u_lim, u_over, u_live, u_grow, u_fire;\n' +
+const REVSCALE = make('revs', LEAN + OVER + EASE + SOFT + ART + 'uniform float u_rpm, u_lim, u_over, u_live, u_grow, u_fire, u_redline;\n' +
+  'float revFire(float v) { float i = v * 2.0 - 1.0; return 0.2 + 1.15 * (1.0 - pow(1.0 - i / 14.0, 1.65)); }\n' +
   'void main() {\n' +
   '  vec2 p = v_uv * u_r.zw;\n' +
   '  vec4 o = vec4(0.0);\n' +
@@ -144,6 +145,7 @@ const REVSCALE = make('revs', LEAN + OVER + EASE + SOFT + ART + 'uniform float u
   '    vec3 c = hot ? vec3(1.0, 0.4588, 0.4078) : cold ? vec3(0.6039, 0.8314, 1.0) : vec3(0.9569, 0.9686, 0.9804);\n' +
   '    float a = hot || cold ? 0.9 : mix(0.62, 1.0, clamp((u_rpm - v + 0.35) / 0.35, 0.0, 1.0));\n' +
   '    a *= art(ps) * ease(u_grow * 2.2 - v / 7.0) * u_live;\n' +
+  '    if (u_redline >= 0.0) a *= clamp((u_redline - revFire(v)) / 0.05, 0.0, 1.0);\n' +
   '    o = vec4(c * a, a);\n' +
   '  } else {\n' +
   '    vec2 q = p - vec2(20.0, 40.0);\n' +

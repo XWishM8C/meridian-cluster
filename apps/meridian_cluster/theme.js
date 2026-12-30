@@ -70,6 +70,9 @@ const bend = (k, wait) => { const a = k[0][1], b = k[k.length - 1][1], ms = k[k.
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const redAt = (t, a, b) => clamp((t - a) / (b - a), 0, 1), redSoft = (k) => inOut(clamp(k, 0, 1)), redGlide = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2);
 const REDC = [1, 0.2745, 0.2196], mixC = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+/* Red line goodbye: the panels stay lit red while the blocks start to go, then dim exactly as the
+ * prototype's sum over the blocks that have already left. */
+const redDim = (t) => { let sum = 0; for (let i = 1; i < 14; i++) { const last = 0.85 + 1.75 * Math.pow((13 - i) / 13, 1.35); sum += 1 - redAt(t, last - 0.03, last + 0.16); } return Math.pow(sum / 13, 1.25); };
 
 /* Another theme on the same screen, from the service's list of layers: an app with four or more of them there. '' if there is
  * none. Maps on cluster only brings the picture into our window; an app with a layer or two is a small addition, not a theme */
@@ -319,7 +322,7 @@ class Theme {
     this.cruise = T(G.cruise, 'n33', [343, 491, 80], C.green, { z: 12, max: 12 });
 
     // right: revs, and the two temperatures that decide how many of them are free
-    this.revLayer = E(G.glass, S.REVSCALE, [1392, 416, 470, 122], { z: 12, cell: 'revs', links: { u_rpm: 'rpm', u_lim: 'lim', u_over: 'over', u_live: 'live', u_grow: 'grow', u_fire: 'fire' } });
+    this.revLayer = E(G.glass, S.REVSCALE, [1392, 416, 470, 122], { z: 12, cell: 'revs', u: { u_redline: [-1] }, links: { u_rpm: 'rpm', u_lim: 'lim', u_over: 'over', u_live: 'live', u_grow: 'grow', u_fire: 'fire' } });
     this.flake = T(G.flake, 'b25', [1593, 498, 200], C.frost, { z: 13, max: 12, align: 'center' });
     this.word = T(G.ready, 'n37', [1522, 498, 200], C.green, { z: 13, align: 'center', max: 8 });
     const heat = (group, x, cell) => ({ mark: E(group, S.HEAT, [x - 4, 549, 176, 67], { z: 12, cell, u: { u_c: C.ink, u_i: C.soft, u_z: [0.4, 1, 0.4], u_at: [0.5] } }), num: T(group, 'n37', [x + 54, Y - 7, 160], C.ink, { z: 12, max: 8 }) });
@@ -536,7 +539,16 @@ class Theme {
     if (this.open || this.cardDrive) this.morph(0, true);                // the song card is over; the goodbye fades the glass with the rest
     const off = (names, ms, wait) => names.forEach((n) => this.fade(this.G[n], 0, ms, wait));
     this.bootAt = -1e9; this.quick = false; this.shine(now, 'out', 60);
-    off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60); off(['glass'], this.style === 'red' ? 3200 : this.style === 'road' ? 280 : 320, this.style === 'red' ? 0 : this.style === 'road' ? 2140 : 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950);
+    off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60);
+    if (this.style === 'red') {
+      // First the cards are still there and turn red (apply, hot 0...0.45); only when the blocks
+      // begin to leave does the big glass dim, with the prototype's exact sum.
+      const g = this.G.glass, ms = light.STYLES.red.OUT.ms, keys = [];
+      for (let m = 0; m <= ms; m += 25) keys.push([m, r4(redDim(m / 1000))]);
+      g.goal = 0; g.fade.a = 1; g.fade.b = 0; g.fade.t = now; g.fade.ms = ms; g.busy = true;
+      g.anim = this.cr.animate(g.value, { property: 'value', keys, interp: 'linear', anim: g.anim });
+    } else off(['glass'], this.style === 'road' ? 280 : 320, this.style === 'road' ? 2140 : 560);
+    off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950);
   }
   /* the goodbye is over at once: the car is started again */
   stay() { this.dim(); }
@@ -921,7 +933,7 @@ class Theme {
     if (t >= d.m.ms) { this.lightDrive = null; return false; }
     return true;
   }
-  setLight(M, t) { const v = M.f(clamp(t, 0, M.ms) / 1000); Object.keys(v).forEach((n) => { if (this.style === 'road' && n === 'u_ray') return; this.uniform(this.lamp, n, v[n]); }); }
+  setLight(M, t) { const v = M.f(clamp(t, 0, M.ms) / 1000); Object.keys(v).forEach((n) => { if (this.style === 'road' && n === 'u_ray') return; this.uniform(this.lamp, n, v[n]); }); if (this.style === 'red') this.uniform(this.revLayer, 'u_redline', [this.play && this.play.name === 'in' ? clamp(t, 0, M.ms) / 1000 : -1]); }
 
   /* the card's glass: it comes up with the song, or a little way with what is wrong with the car */
   lift(on, now) {

@@ -1280,6 +1280,8 @@ test('opening: Red line is its own shader and still reaches the welcome page', a
   const l = layers.filter((i) => i.fs && i.fs.indexOf('// red line') >= 0)[0];
   if (!l) throw new Error('Red line shader is not on screen');
   if (!l.uniforms.u_red || l.uniforms.u_red.v[0] <= 0 || !l.uniforms.u_rcell) throw new Error('Red line uniforms missing');
+  const revs = layers.filter((i) => i.fs && i.fs.indexOf('// revs') >= 0)[0];
+  if (!revs || !revs.uniforms.u_redline || revs.uniforms.u_redline.v[0] <= 0) throw new Error('normal rev labels are not following the Red line fire schedule');
   await wait(900);
   const later = await call('GET', '/scene'), panels = later.scene.items.filter((i) => i.type === 'layer' && i.fs && i.fs.indexOf('// panel') >= 0);
   if (panels.length !== 2 || !panels.every((p) => p.visible)) throw new Error('Red line panels are not visible during the sweep: ' + JSON.stringify(panels.map((p) => [p.ref, p.visible, p.opacity, p.links])));
