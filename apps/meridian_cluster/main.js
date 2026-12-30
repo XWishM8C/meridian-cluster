@@ -76,18 +76,12 @@ function engine(c) {
    * kept across starts. A page whose content is absent falls back to the welcome page in model.js. */
   let input = null, attachedWheel = null, toastUntil = 0, availLast;
   const PAGES = ['auto', 'nav', 'audio'];
-  /* the small left card: which states the right roller cycles through. Chassis is gone; old saved choices
-   * are moved to the nearest remaining batch (chassis -> off, Performance+Chassis -> Performance, all -> Performance+Tyres). */
-  const CARD_BATCHES = {
-    off: [], performance: ['performance'], tyres: ['tyres'],
-    daily: ['performance', 'tyres'], all_off: ['performance', 'tyres', 'off'],
-  };
-  const CARD_ALIASES = { chassis: 'off', sport: 'performance', all: 'daily' };
+  /* the small left card: the steering-wheel roller cycles Off -> Performance -> Tyres -> Off. There is no
+   * setting for it; every start begins with no card, and the two cards are never shown together. */
+  const CARD_STATES = ['off', 'performance', 'tyres'];
   let cardAt = 0;
-  const oldCards = set('left_cards'); if (CARD_ALIASES[oldCards]) c.settings.set('left_cards', CARD_ALIASES[oldCards]);
-  const cards = () => CARD_BATCHES[CARD_ALIASES[set('left_cards')] || set('left_cards')] || CARD_BATCHES.all_off;
-  const cardState = () => { const l = cards(); if (!l.length) return 'off'; if (cardAt >= l.length) cardAt = 0; return l[cardAt]; };
-  function stepCard(d) { const l = cards(); if (!l.length) return; cardAt = (cardAt + d + l.length) % l.length; }
+  const cardState = () => CARD_STATES[cardAt] || 'off';
+  function stepCard(d) { cardAt = (cardAt + d + CARD_STATES.length) % CARD_STATES.length; }
   const pageNow = () => { const p = set('content'); return PAGES.indexOf(p) >= 0 ? p : 'auto'; };
   const pageVisible = () => !!(theme && theme.shown && theme.there > 0);
   let lastPage = pageNow();
@@ -108,7 +102,7 @@ function engine(c) {
     menuWas = !!ev.menu;
     pressWas = !!ev.press;
     if (!input || !pageVisible() || set('wheel') !== 'content') return;
-    if (ev.steps && cards().some((c) => c !== 'off')) { stepCard(ev.steps < 0 ? -1 : 1); return; }
+    if (ev.steps) { stepCard(ev.steps < 0 ? -1 : 1); return; }
     if (!input.held || input.available() !== true) return;
     if (menuDown) setPage('auto');
     if (pressDown) stepPage(1);
@@ -220,7 +214,7 @@ function engine(c) {
   /* the language setting changed (in the sheet, the HMI screen, Settings history or Stop all's rollback): words, kit
    * chrome and settings labels follow; the button text, the page and the cluster theme's next tick read it anew. A content
    * change from the settings sheet or physical input also shows the toast, but a write of the same setting does not. */
-  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } else if (k === 'content' && pageNow() !== lastPage) announce(); else if (k === 'left_cards') cardAt = 0; else if (k === 'opening' && wanted && !held && !stopping) { end(); begin(true); label(); } });
+  c.settings.onChange((k) => { if (k === 'language') { picked(); label(); } else if (k === 'content' && pageNow() !== lastPage) announce(); else if (k === 'opening' && wanted && !held && !stopping) { end(); begin(true); label(); } });
   if (c.onPanic) c.onPanic((on) => { held = !!on; if (on) { stopping = false; end(); } else if (wanted) begin(); label(); });
   function rows() {
     const m = map.now(), us = model.us('speed'), v = feed.speed(), k = us ? 1.609344 : 1, unit = us ? ' mph' : ' km/h', r = feed.report(), rpm = feed.rpm(), next = turns ? turns.view('route').show : null, mapOn = set('map') !== 'off';

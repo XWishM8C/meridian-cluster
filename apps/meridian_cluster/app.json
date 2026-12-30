@@ -2,7 +2,7 @@
   "id": "meridian_cluster",
   "title": "Meridian G22",
   "description": "A map-first gauge cluster theme calibrated for the BMW G22 420i (B48, 184 PS / 135 kW, 6,000 rpm redline, 59 L tank). It brings the phone's map, speed and revs, oil and water temperature, turn cards, song and call cards, left-hand Performance/Tyres cards, and the welcome/goodbye light to the cluster. Version 0.3.0 adds drive-mode colour palettes with a blue-left/red-right Sport layout, live lyrics, selectable lower-left distance, circle or rectangle speed-limit signs, and an immediate trip summary. Needs the cluster renderer and Maps on cluster.",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "vendor": "custom",
   "license": "GPL-3.0-or-later",
   "loggingId": "OAMR",
@@ -230,35 +230,6 @@
         [
           "road",
           "Night road"
-        ]
-      ]
-    },
-    {
-      "key": "left_cards",
-      "label": "Left card",
-      "type": "choice",
-      "default": "all_off",
-      "markDefault": true,
-      "options": [
-        [
-          "off",
-          "Off"
-        ],
-        [
-          "performance",
-          "Performance"
-        ],
-        [
-          "tyres",
-          "Tyres"
-        ],
-        [
-          "daily",
-          "Performance + Tyres"
-        ],
-        [
-          "all_off",
-          "Performance + Tyres + Off (cycle can stop blank)"
         ]
       ]
     },
@@ -514,7 +485,8 @@
       "key": "clock",
       "label": "Clock",
       "type": "choice",
-      "default": "12h",
+      "default": "24h",
+      "reset": 1,
       "markDefault": true,
       "options": [
         [
@@ -586,7 +558,8 @@
       "key": "cold",
       "label": "Rev limit while the oil is cold",
       "type": "choice",
-      "default": "on",
+      "default": "off",
+      "reset": 1,
       "markDefault": true,
       "options": [
         [

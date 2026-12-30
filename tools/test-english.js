@@ -18,8 +18,11 @@ const lang = app.settings.find((s) => s.key === 'language');
 ok(lang && lang.hidden === true, 'the language setting is hidden');
 ok(lang.default === 'en' && lang.reset, 'the default is English and old saved languages are reset once');
 const visible = app.settings.filter((s) => !s.hidden);
-ok(visible.length === 22, '22 visible settings (no language row)');
+ok(visible.length === 21, '21 visible settings (no language or left_cards row)');
 ok(!visible.some((s) => s.key === 'language'), 'language is not offered');
+ok(!app.settings.some((s) => s.key === 'left_cards'), 'the left_cards setting is gone');
+ok(app.settings.find((s) => s.key === 'cold').default === 'off' && app.settings.find((s) => s.key === 'cold').reset, 'cold-engine rev limit defaults off and resets once');
+ok(app.settings.find((s) => s.key === 'clock').default === '24h' && app.settings.find((s) => s.key === 'clock').reset, '24-hour clock is the default and resets once');
 
 const schema = JSON.parse(JSON.stringify(visible));
 sheet.setLanguage('en');
@@ -45,7 +48,7 @@ const extra = [
 ];
 const sh = sheet.listSheet(settings, null, { version: app.version, first: kr.first, extra: () => extra });
 const rows = sh.rows();
-ok(rows.length === 26, '26 rows: Stop all, 22 settings, Welcome name, Settings history, QR log');
+ok(rows.length === 25, '25 rows: Stop all, 21 settings, Welcome name, Settings history, QR log');
 ok(rows[0].label === 'Stop all' && rows[rows.length - 1].label === 'QR log', 'first and last rows');
 ok(rows[rows.length - 2].label === 'Settings history', 'Settings history is directly above QR log');
 ok(rows.some((r) => r.label === 'Settings history'), 'Settings history is shown in English');
@@ -58,4 +61,4 @@ sheet.setLanguage('en');
 ok(kr.first()[0].label === 'Stop all' && kr.rows()[0].label === 'Settings history', 'and they return to English');
 ok(sh.rows()[sh.rows().length - 2].label === 'Settings history', 'the settings sheet row follows too');
 
-console.log('english: ' + checks + ' checks passed (hidden language, English default, 26 English rows, live kit labels)');
+console.log('english: ' + checks + ' checks passed (hidden language, English default, 25 English rows, live kit labels)');

@@ -14,9 +14,17 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
-**当前版本：0.3.6** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
+**当前版本：0.3.7** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
 
 `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。Store 发布包使用简体中文；源码与 bench 保持英文。
+
+## 0.3.7 左卡与默认值
+
+- **移除 `Left card` 设置项**：左卡固定为三个状态，启动默认不显示；滚轮向上 `不显示 → 性能 → 胎压 → 不显示`，向下反向循环；性能与胎压不会同时显示。旧保存的 `left_cards` 值不再读取。
+- **内容页按键保持不变**：滚轮上下不再操作集群内容页；滚轮按下仍切换 `Auto → Navigation → Audio → Auto`，菜单键返回 `Auto`，BC 键仍可切换内容页。
+- **默认值：** `Rev limit while the oil is cold` 默认关闭，`Clock` 默认 24 小时制；两项都带一次性重置，旧保存的 `on` / `12h` 会升级为新默认值一次。
+- **英文模式继续：** 0.3.6 的临时英文模式保持不变（语言设置隐藏、默认英文）。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.7**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
 
 ## 0.3.6 临时英文模式
 
@@ -128,11 +136,11 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 1. **Stop the theme you have now.** Open its app, stop it, and turn off its start with the car. Meridian stays off the screen as long as another theme is on it.
 2. **In the car's settings, set Instrument cluster > Central display area to Map view.**
 3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `XWishM8C/meridian-cluster`, pick **Releases**.
-4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.6 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
+4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.7 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
-6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; a fresh install defaults to metric units and a 59 l tank, while the clock still starts at 12-hour (set it to 24-hour once if wanted).
+6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; a fresh install defaults to metric units, a 59 l tank and a 24-hour clock.
 
-A fresh install defaults to the target car's metric units (km/h, km, °C, l/100 km); existing saved choices are kept. The clock still defaults to 12-hour, set it to 24-hour once if wanted. The `Phone map` setting is an on/off switch (default On); `Phone map = Off` disables the map window everywhere. With **Cluster content = Navigation**, the map is shown as soon as the phone map is available, even before a route starts; with Auto, a live route beats audio, and audio beats a map without a route. By default (`Show the theme in`: every mode except Sport) Sport mode shows BMW's own Sport instrument cluster instead of Meridian.
+A fresh install defaults to the target car's metric units (km/h, km, °C, l/100 km); existing saved choices are kept apart from the one-time new defaults for the clock (24-hour) and the cold-engine rev limit (off). The `Phone map` setting is an on/off switch (default On); `Phone map = Off` disables the map window everywhere. With **Cluster content = Navigation**, the map is shown as soon as the phone map is available, even before a route starts; with Auto, a live route beats audio, and audio beats a map without a route. By default (`Show the theme in`: every mode except Sport) Sport mode shows BMW's own Sport instrument cluster instead of Meridian.
 
 To take it off again: **Stop theme** on its page plays the selected goodbye light, then stops and gives you BMW's gauges back; the Store removes the app.
 
@@ -168,10 +176,10 @@ The branch `main` works as a source too. The car then builds the app itself, whi
 | Temperature in | Celsius, Fahrenheit |
 | Fuel use in | l/100 km, mpg |
 | Speed shown | as BMW shows it, true speed |
-| Clock | 12-hour, 24-hour |
+| Clock | 24-hour (default), 12-hour |
 | Phone map | on, off |
 | Turn card | on, off |
-| Rev limit while the oil is cold | on, off |
+| Rev limit while the oil is cold | off (default), on |
 | Room for BMW's messages | on, off |
 | Fuel tank | 59 liters (G22 420i), or any size from 35 to 90 |
 
@@ -265,7 +273,7 @@ node tools/publish.js --dry-run --id meridian_cluster_beta
 
 ## Beta app
 
-`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.6 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
+`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.7 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
 
 Its package is built and published like the official app. The component id is `meridian_cluster_beta`; see [docs/RELEASE-meridian_cluster_beta.md](docs/RELEASE-meridian_cluster_beta.md) for its release text.
 

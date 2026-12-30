@@ -36,6 +36,8 @@ const call = (method, p, o) => new Promise((ok, no) => {
 const pixels = (ref) => new Promise((ok, no) => { http.get({ host: '127.0.0.1', port: PORT, path: '/px/' + ref }, (res) => { const b = []; res.on('data', (d) => b.push(d)); res.on('end', () => ok(Buffer.concat(b))); }).on('error', no); });
 const car = (o) => call('POST', '/car', o), cr = (o) => call('POST', '/cr', o), app = (o) => call('POST', '/app', o), set = (o) => app({ set: o });
 const still = (o) => car({ still: Object.assign({ kmh: 45, rpm: 1650 }, o) });
+const wheelRaw = (field, key, v) => car({ raw: [[I.wheel, field, { [key]: v }]] });
+const wheelStep = (d) => wheelRaw('statusRotarySteps', 'operationStepsKnurlSteeringWheel', 127 + d);
 const look = async () => { const r = await call('GET', '/scene'), see = eyes(r.scene, r.now); see.app = r.app; see.page = r.page; see.shown = r.map.shows; see.made = r.map.made.join(); see.quiet = r.quiet; see.panel = r.panel; see.wheelHeld = r.wheelHeld; see.pixelAt = r.pixelAt; see.lamp = eyes.lamp(r.scene); see.stats = r.stats; see.refused = r.refused; return see; };
 const show = (s) => { const c = Object.assign({}, s); ['alpha', 'wide', 'stats', 'refused', 'app', 'moves', 'lamp'].forEach((k) => delete c[k]); return JSON.stringify(c); };
 
@@ -62,7 +64,7 @@ const SETTLED = Object.assign({ quiet: (ms) => ms > 1500 }, DRIVE);             
 const NOTHING = { theme: false, holes: '' };
 const METRIC = { unit_speed: 'metric', unit_distance: 'metric', unit_temp: 'metric', unit_fuel: 'metric' };
 const US_UNITS = { unit_speed: 'us', unit_distance: 'us', unit_temp: 'us', unit_fuel: 'us' };      // most checks below read the old US display; fresh-install defaults have their own checks
-const BASE_SAVED = Object.assign({}, US_UNITS, { modes: 'all', left_cards: 'off' });
+const BASE_SAVED = Object.assign({}, US_UNITS, { modes: 'all' });
 const TOOL = Object.assign({}, FRESH); delete TOOL.picture;                              // Maps on cluster as it should be. The car says whether the phone sends a map
 
 /* ---------- the start ---------- */
@@ -129,10 +131,12 @@ test('modes: a fresh install hides in Sport and shows in other modes', async () 
   await still({ mode: 'COMFORT' }); await reads(DRIVE, 9000);
 });
 test('settings: true speed or as BMW shows it', async () => { await set({ speed: 'true' }); await reads({ speed: '28' }); await set({ speed: 'bmw' }); await reads({ speed: '30' }); });
-test('settings: 24-hour clock', async () => {
+test('settings: 24-hour clock is the default; 12-hour is selectable', async () => {
   // the right hour, not only two digits: before midnight 11:59 has those as well. The arrival is 12 minutes away
-  const hour = (...min) => (t) => min.some((m) => { const h = new Date(Date.now() + m * 60000).getHours(); return new RegExp('^' + (h < 10 ? '0' : '') + h + ':\\d\\d$').test(t); });
-  await set({ clock: '24h' }); await reads({ time: hour(0), arrive: hour(11, 13) });
+  const hour24 = (...min) => (t) => min.some((m) => { const h = new Date(Date.now() + m * 60000).getHours(); return new RegExp('^' + (h < 10 ? '0' : '') + h + ':\\d\\d$').test(t); });
+  const hour12 = (...min) => (t) => min.some((m) => { const h = new Date(Date.now() + m * 60000).getHours() % 12 || 12; return new RegExp('^' + h + ':\\d\\d$').test(t); });
+  await reads({ time: hour24(0), arrive: hour24(11, 13) });
+  await set({ clock: '12h' }); await reads({ time: hour12(0), arrive: hour12(11, 13) });
 });
 test('settings: no map', async () => {
   await set({ map: 'off' }); await reads({ map: false, hosted: false, 'big.title': 'Paper Lanterns', 'foot.title': null, trip: / mi$/, average: '24.8 mpg', hint: null, dist: '400 ft' });
@@ -148,8 +152,10 @@ test('settings: phone map is an on/off switch, and a saved "nav" is on', async (
   if ((await settings()).map !== 'nav') throw new Error('the old saved value should be kept, and read as on');
 });
 test('settings: no turn card', async () => { await set({ turns: 'off' }); await reads({ dist: null, road: null, arrive: null, arrow: null, map: true }); await set({ turns: 'on' }); await reads(DRIVE); });
-test('settings: no rev limit in the cold', async () => {
-  await still({ oil: 20, water: 24 }); await reads({ 'dial.lim': 7, flake: '<flake>', oil: ['68°F', 'ice'], water: ['75°F', 'ice'] }); await set({ cold: 'off' }); await reads({ 'dial.lim': 12, flake: null, oil: ['68°F', 'ice'] }, 9000); await set({ cold: 'on' }); await reads({ 'dial.lim': 7, flake: '<flake>' }, 9000);
+test('settings: no rev limit in the cold by default', async () => {
+  await still({ oil: 20, water: 24 }); await reads({ 'dial.lim': 12, flake: null, oil: ['68°F', 'ice'], water: ['75°F', 'ice'] }, 9000);
+  await set({ cold: 'on' }); await reads({ 'dial.lim': 7, flake: '<flake>' }, 9000);
+  await set({ cold: 'off' }); await reads({ 'dial.lim': 12, flake: null, oil: ['68°F', 'ice'] }, 9000);
 });
 test('settings: no room for BMW’s messages', async () => {
   await still({ message: true }); await reads({ holes: HOLE + ' + ' + BOX, 'foot.title': null }); await still({ message: false }); await reads({ holes: HOLE, 'foot.title': 'Paper Lanterns' });
@@ -161,7 +167,7 @@ test('settings: only in Sport, only outside Sport', async () => {
 });
 test('theme colors: copper, Sport red and ECO blue, fixed or following the drive mode', async () => {
   const copper = [0.8392, 0.5961, 0.4157], red = [1, 0.2196, 0.2196], blue = [0, 0.6588, 1];
-  await set({ palette: 'copper', modes: 'all', left_cards: 'off' }); await still({ mode: 'COMFORT' }); await reads({ 'dial.road': copper }, 9000);
+  await set({ palette: 'copper', modes: 'all' }); await still({ mode: 'COMFORT' }); await reads({ 'dial.road': copper }, 9000);
   await set({ palette: 'mode' }); await still({ mode: 'SPORT_DYNAMIC' }); await reads({ 'dial.road': red, 'dial.navAccent': red }, 9000);
   await still({ mode: 'ECOPRO' }); await reads({ 'dial.road': blue, 'dial.navAccent': blue }, 9000);
   await still({ mode: 'COMFORT' }); await reads({ 'dial.road': copper, 'dial.navAccent': copper }, 9000);
@@ -172,7 +178,8 @@ test('theme colors: copper, Sport red and ECO blue, fixed or following the drive
 });
 test('theme colors: Sport puts the left card and left panel in blue, the right cards in red', async () => {
   const blue = [0, 0.6588, 1], red = [1, 0.2196, 0.2196];
-  await set({ palette: 'mode', modes: 'all', left_cards: 'performance' }); await still({ mode: 'SPORT_DYNAMIC' });
+  await app({ restart: true }); await app({ wheelGate: true }); await wait(500); await reads({ wheelHeld: true }, 9000); await wheelStep(1);
+  await set({ palette: 'mode', modes: 'all' }); await still({ mode: 'SPORT_DYNAMIC' });
   await reads({ 'left.t4': 'PERFORMANCE', 'dial.road': red, 'dial.navAccent': red, 'dial.engine': red }, 9000);
   const raw = await call('GET', '/scene'), layers = raw.scene.items.filter((i) => i.type === 'layer');
   const at = (x, y, w, h) => layers.find((i) => i.x === x && i.y === y && i.w === w && i.h === h);
@@ -180,7 +187,7 @@ test('theme colors: Sport puts the left card and left panel in blue, the right c
   const same = (a, b) => a && a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 0.005);
   const leftPanel = at(0, 404, 585, 260), leftCard = at(203, 45, 512, 240);
   if (!same(uc(leftPanel), blue) || !same(uc(leftCard), blue)) throw new Error('sport left card colors: ' + JSON.stringify({ leftPanel: uc(leftPanel), leftCard: uc(leftCard), blue }));
-  await set({ palette: 'copper', left_cards: 'off' }); await still({ mode: 'COMFORT' }); await reads(DRIVE, 9000);
+  await app({ restart: true }); await app({ wheelGate: false }); await set({ palette: 'copper' }); await still({ mode: 'COMFORT' }); await reads(DRIVE, 9000);
 });
 
 const LARGE_MUSIC = Object.assign({}, CLOSED, { map: false, hosted: false, 'big.title': 'Paper Lanterns', 'big.sub': 'Mira Holt', 'on.big.cover': true, 'on.big.bar': true, 'card.title': null, speed: '30', 'dial.live': 1 });
@@ -324,11 +331,15 @@ test('content: the steering-wheel roller, gate release and restart', async () =>
   const checkPage = async (want) => { const got = (await call('GET', '/state')).settings.values.content; if (got !== want) throw new Error('saved page: expected ' + want + ', got ' + got); };
   const ignoredStep = async () => { await step(1); await wait(350); await checkPage('auto'); };
 
-  await set({ left_cards: 'off' }); await app({ wheelGate: true }); await set({ content: 'auto' }); await wait(500); await reads({ wheelHeld: true });
-  await step(1); await reads({ hint: 'Content: Navigation' }); await reads({ map: true }, 9000); await checkPage('nav');
+  await app({ wheelGate: true }); await set({ content: 'auto' }); await wait(500); await reads({ wheelHeld: true });
+  // the roller's steps now cycle the left card (Off -> Performance -> Tyres); the press and menu still switch the content page
+  await step(1); await reads({ 'left.t4': 'PERFORMANCE' }, 9000); await wait(700);
+  await press(1); await press(1); await press(0);
+  await reads({ hint: 'Content: Navigation' }); await reads({ map: true }, 9000); await checkPage('nav');
   await press(1); await press(1); await press(0);
   await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
-  await step(-1); await reads({ hint: 'Content: Navigation', hosted: true }); await checkPage('nav');
+  await press(1); await press(1); await press(0);
+  await reads({ hint: 'Content: Auto' }); await checkPage('auto');
   await menu(1); await menu(0); await reads({ hint: 'Content: Auto' }); await checkPage('auto');
 
   await set({ wheel: 'native' }); await reads({ wheelHeld: false }); await ignoredStep();
@@ -339,8 +350,9 @@ test('content: the steering-wheel roller, gate release and restart', async () =>
   await reads({ panel: 'shown', wheelHeld: true });
   await app({ click: 'BTN_TOGGLE' }); await until('the goodbye light after Stop theme', lit, 3000); await reads({ holes: HOLE }, 1000); await reads({ theme: false, wheelHeld: false }, 7000); await ignoredStep();
   await app({ click: 'BTN_TOGGLE' }); await until('the greeting light after Start theme', lit, 3000); await reads({ map: true, wheelHeld: true }, 9000);
-  await step(-1); await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
-  await app({ wheelGate: false }); await set({ content: 'auto' }); await reads(DRIVE);
+  await press(1); await press(1); await press(0); await press(1); await press(1); await press(0);
+  await reads(Object.assign({ hint: 'Content: Audio' }, LARGE_MUSIC)); await checkPage('audio');
+  await app({ restart: true }); await app({ wheelGate: false }); await set({ content: 'auto' }); await reads(DRIVE);
 });
 
 /* ---------- the phone's map ---------- */
@@ -425,6 +437,7 @@ test('page: the phone’s map, with the theme stopped', async () => {
 
 /* ---------- the engine ---------- */
 test('engine: cold, and too many revs for it', async () => {
+  await set({ cold: 'on' });
   await still({ oil: 20, water: 24, rpm: 2400 }); await reads({ 'dial.lim': 7, 'dial.over': 0, 'dial.rpm': (v) => Math.abs(v - 2.4) < 0.02, oil: ['68°F', 'ice'], flake: '<flake>' });
   await still({ oil: 20, water: 24, rpm: 4200 }); await reads({ 'dial.over': 1, oil: ['68°F', 'amber'], flake: null }); await still({ oil: 20, water: 24, rpm: 2400 }); await reads({ 'dial.over': 0, oil: ['68°F', 'ice'], flake: '<flake>' });
   await still({ oil: -12, water: -12 }); await reads({ 'dial.lim': 6, oil: ['10°F', 'ice'] }); await still({ oil: 81 }); await reads({ 'dial.lim': 12, flake: null, oil: ['178°F', 'ink'] }, 12000);
@@ -882,6 +895,7 @@ test('off: no summary shows the neutral page, with no goodbye light', async () =
 /* ---------- somebody gets in ---------- */
 const AWAY = { kmh: 0, rpm: 0, condition: 3 }, SEATED = { kmh: 0, rpm: 0, condition: 5 }, leave = async () => { await still(AWAY); await reads(NOTHING, 5000); await wait(600); };
 test('in: the theme comes, and stays when the car is started', async () => {
+  await set({ cold: 'on' });
   await leave(); await still(SEATED); await stays('BMW’s own gauges, for a moment', (s) => !s.theme, 1500); await reads(Object.assign({ map: true }, PARKED), 9000); await stays('the theme, with OFF', (s) => !fits(s, PARKED).length, 3000); await still(Object.assign({}, SEATED, { oil: 14, water: 14 })); await reads({ ready: ['OFF', 'soft'], oil: ['57°F', 'ice'], 'dial.lim': 6, flake: null }, 6000);          // a cold engine: the frosted part, but no snowflake beside OFF
   await still({ kmh: 0, rpm: 0, condition: 7 }); await stays('the theme, ignition on', (s) => s.theme && s.speed === '0', 1500); await still({ kmh: 0, rpm: 650, condition: 8 }); await stays('the theme, starting', (s) => s.theme && s.speed === '0', 1500);
   await still({ kmh: 0, rpm: 650 }); await reads({ theme: true, ready: null, 'dial.live': 1 }); await still({}); await reads(DRIVE);
@@ -1096,44 +1110,45 @@ test('light: switching off shows the summary, and only getting in or Stop theme 
 });
 
 /* ---------- left card: the small card beside the map ---------- */
-test('left card: settings, readings and independence from the content page', async () => {
+test('left card: no setting, starts off, readings and independence from the content page', async () => {
   const schema = (await call('GET', '/state')).settings.schema.find((s) => s.key === 'left_cards');
-  if (!schema || schema.options.some((o) => o[0] === 'chassis' || o[0] === 'sport' || o[0] === 'all')) throw new Error('Chassis is still offered in the left cards: ' + JSON.stringify(schema && schema.options));
-  await set({ left_cards: 'off' }); await reads({ 'on.left.glass': null, 'left.t4': null }, 9000);
-  await set({ left_cards: 'performance' });
+  if (schema) throw new Error('left_cards is still offered in the settings');
+  await app({ restart: true }); await app({ wheelGate: true }); await wait(500); await reads({ wheelHeld: true }, 9000);
+  await reads({ 'on.left.glass': null, 'left.t4': null }, 9000);
+  await wheelStep(1);
   await reads({ 'on.left.glass': true, 'left.t4': 'PERFORMANCE', 'left.t1': '48 kW', 'left.t2': '280 Nm', 'left.t3': '0.82 bar', 'on.left.car': null, 'on.left.gc': null }, 9000);
   await set({ content: 'audio' });
   await reads({ 'on.left.glass': true, 'left.t4': 'PERFORMANCE', 'left.t1': '48 kW' }, 9000);      // independent of the content page
-  await set({ left_cards: 'tyres' });
+  await wheelStep(1);
   await reads({ 'left.t4': 'TYRES', 'left.t2': /^2\.4 bar\s+2\.4 bar$/, 'left.t3': /^2\.7 bar\s+2\.7 bar$/, 'on.left.car': true, 'on.left.gc': null }, 9000);
-  await set({ left_cards: 'daily' });
-  await reads({ 'left.t4': 'PERFORMANCE', 'left.t1': '48 kW' }, 9000);
-  await set({ left_cards: 'off' });
+  await wheelStep(1);
   await reads({ 'on.left.glass': null, 'left.t4': null, 'left.t1': null, 'on.left.car': null }, 9000);
-  await set({ content: 'auto' }); await reads(DRIVE, 9000);
+  await set({ content: 'auto' }); await app({ wheelGate: false }); await reads(DRIVE, 9000);
 });
-test('left card: right roller cycles the card without changing the content page', async () => {
-  const raw = (field, key, v) => car({ raw: [[I.wheel, field, { [key]: v }]] });
-  const step = (d) => raw('statusRotarySteps', 'operationStepsKnurlSteeringWheel', 127 + d);
-  await app({ wheelGate: true }); await set({ left_cards: 'daily' }); await wait(500); await reads({ wheelHeld: true });
-  await reads({ 'left.t4': 'PERFORMANCE' }, 9000);
-  await step(1); await reads({ 'left.t4': 'TYRES' }, 9000);
-  await step(-1); await reads({ 'left.t4': 'PERFORMANCE' }, 9000);
+test('left card: right roller starts blank and cycles Off -> Performance -> Tyres without changing the content page', async () => {
+  await app({ restart: true }); await app({ wheelGate: true }); await wait(500); await reads({ wheelHeld: true }, 9000);
+  await reads({ 'left.t4': null }, 9000);
+  await wheelStep(1); await reads({ 'left.t4': 'PERFORMANCE' }, 9000);
+  await wheelStep(1); await reads({ 'left.t4': 'TYRES' }, 9000);
+  await wheelStep(-1); await reads({ 'left.t4': 'PERFORMANCE' }, 9000);
+  await wheelStep(-1); await reads({ 'left.t4': null }, 9000);
   const v = await settings(); if (v.content !== 'auto') throw new Error('the roller changed the content page to ' + v.content);
-  await set({ left_cards: 'off' }); await reads({ 'on.left.glass': null }, 9000);
   await app({ wheelGate: false }); await reads({ wheelHeld: false });
 });
-test('left card: stays visible when switched off after a drive', async () => {
-  await set({ left_cards: 'performance' }); await still({ kmh: 0, rpm: 0 }); await reads({ ready: ['READY', 'green'] });
+test('left card: stays visible while the engine stops, then cycles off', async () => {
+  await app({ restart: true }); await app({ wheelGate: true }); await wait(500); await reads({ wheelHeld: true }, 9000);
+  await wheelStep(1);
+  await still({ kmh: 0, rpm: 0 }); await reads({ ready: ['READY', 'green'] });
   await still({ kmh: 0, rpm: 0, condition: 12 }); await reads({ theme: true, 'on.left.glass': true, 'left.t4': 'PERFORMANCE' }, 9000);
   await still({ kmh: 0, rpm: 0, condition: 5 }); await reads({ theme: true, 'on.left.glass': true, 'left.t4': 'PERFORMANCE' }, 9000);
-  await set({ left_cards: 'off' }); await still({}); await reads(DRIVE, 9000);
+  await wheelStep(1); await wheelStep(1);
+  await reads({ 'on.left.glass': null, 'left.t4': null }, 9000);
+  await still({}); await app({ wheelGate: false }); await reads(DRIVE, 9000);
 });
-test('left card: old Chassis choices migrate on start', async () => {
-  for (const [old, want] of [['chassis', 'off'], ['sport', 'performance'], ['all', 'daily']]) {
+test('left card: old saved left_cards values are ignored and start blank', async () => {
+  for (const old of ['performance', 'tyres', 'daily', 'all_off', 'chassis']) {
     await app({ saved: Object.assign({}, BASE_SAVED, { left_cards: old }), restart: true });
-    await reads(DRIVE, 9000);
-    const v = await settings(); if (v.left_cards !== want) throw new Error('saved ' + old + ' became ' + v.left_cards + ', not ' + want);
+    await reads({ 'on.left.glass': null, 'left.t4': null }, 9000);
   }
   await app({ saved: Object.assign({}, BASE_SAVED), restart: true }); await reads(DRIVE, 9000);
 });
