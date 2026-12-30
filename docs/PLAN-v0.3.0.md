@@ -21,6 +21,8 @@
 
 0.3.6 临时英文模式（提交 `c00f608`）：中文/日文字形问题尚未定位解决（外部开发者版本也出现，怀疑车机 GPU 字体路径）。临时隐藏语言设置项（kit/HMI 都不显示），默认语言改为 `en` 并一次性重置旧保存值，app 与 kit 强制英文；同时 `Stop all` / `Settings history` / `QR log` 的 label/value 改为动态读取，修复从中文启动再切英文后二维码上方 `Settings history` 仍按中文绘制而空白的问题。英文设置页审核通过：26 行（Stop all、22 个可见设置、Welcome name、Settings history、QR log）；新增 `tools/test-english.js` 12 checks。Release 运行 `52674034567` 已发布 **0.3.6**；Beta 仍 `0.2.7`。
 
+0.3.7 左卡与默认值（提交 `195952d`）：移除 `left_cards` 设置项；左卡固定为不显示 / 性能 / 胎压，启动不显示，滚轮上下双向循环，两张卡不叠加，旧保存值忽略。集群内容页仍由滚轮按下向前切、菜单键回 Auto、BC 切换，滚轮上下不操作内容页。`cold` 默认关闭、`clock` 默认 24 小时制，并一次性重置旧保存值。英文模式保持。Release 运行 `52685491365` 已发布 **0.3.7**（`meridian_cluster@0.3.7.tgz`）；Beta 仍 `0.2.7`。验证：左卡/cold/clock/内容滚轮相关 9 项、test-english 15、test-input 67、CI 通过；完整 bench 重跑遇到 Windows 临时文件 rename EPERM 中断，不是应用断言失败。
+
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
 已实现决定（与初稿的差异）：
