@@ -50,10 +50,11 @@ function leave(t) {
 function roadIn(t) {
   const u = at(t, 0.1, 2.45), p = 1 - Math.pow(1 - u, 2.7), left = 30 * (1 - p), dock = pulse(t, 2.42, 0.3), dawn = soft(at(t, 0, 0.5));
   const wz = 1 + 13 * Math.pow(1 - at(t, 0.7, 2.6), 2.4);
+  const last = t < 2.46 ? 1 - at(t, 2.42, 2.58) : 0;       // the last moving post stays until the docking pair takes over
   return {
     u_mode: [2],
     u_line: [TOP, LOW, WING, 1 - soft(at(t, 2.15, 2.75))],
-    u_beam: [0, 0.55 * (1 - p) + 0.12, EDGE, 0],
+    u_beam: [0, 0.55 * (1 - p) + 0.12, EDGE, last],
     u_ray: [0, 0, 0, 0],
     u_glow: [1 / Math.max(wz, 0.2), 0.95 * soft(at(t, 0.8, 1.7)) * (1 - soft(at(t, 3.2, 3.9))), 0.34 * dawn * (1 - soft(at(t, 2.0, 3.0))), 0.5 * dawn * (1 - soft(at(t, 1.2, 2.2)))],
     u_road: [left, dawn, dock, p]

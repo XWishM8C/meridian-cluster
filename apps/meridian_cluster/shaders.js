@@ -400,7 +400,7 @@ const LIGHT = make('light', ART + SPAN + GRAIN + 'uniform vec4 u_line, u_beam, u
  * It replaces the one-light shader only when the opening style is 'road' (theme.js chooses it at start). */
 const NIGHT_POSTS = (() => {
   let s = '';
-  for (let i = 5; i >= 0; i--) s += '  post(o, p, 1.0 - ' + i.toFixed(1) + ' * 3.3 + u_road.x, ' + (i ? '0.0' : '1.0') + ', 1.0);\n';
+  for (let i = 5; i >= 0; i--) s += '  post(o, p, 1.0 - ' + i.toFixed(1) + ' * 3.3 + u_road.x, 0.0, ' + (i ? '1.0' : 'u_beam.w') + ', u_beam.y);\n';
   return s;
 })();
 const NIGHT_LANES = (() => {
@@ -412,16 +412,16 @@ const NIGHT = make('night road', ART + GRAIN + 'uniform vec4 u_line, u_beam, u_g
   'const vec3 COPPER = vec3(0.8392, 0.5961, 0.4157), HOT = vec3(1.0, 0.9529, 0.8941), RED = vec3(1.0, 0.2745, 0.2196), EMBER = vec3(0.8784, 0.1333, 0.0863);\n' +
   'float cube(float e) { e = max(0.0, 1.0 - e); return e * e * e; }\n' +
   'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; return length(q - d * clamp(dot(q, d) / max(dot(d, d), 0.0001), 0.0, 1.0)); }\n' +
-  'void post(inout vec3 o, vec2 p, float z, float gone, float gate) {\n' +
+  'void post(inout vec3 o, vec2 p, float z, float gone, float gate, float hot) {\n' +
   '  if (z < 0.3 || z > 28.0) return;\n' +
   '  float q = 1.0 / z, a = u_road.y * min(1.0, 5.5 / max(1.0, z)) * (z < 1.0 ? clamp((z - 0.3) / 0.45, 0.0, 1.0) : 1.0) * (1.0 - gone * u_road.w);\n' +
   '  if (u_mode > 2.5) a = u_beam.x;\n' +
   '  a *= gate;\n' +
   '  if (a <= 0.003) return;\n' +
-  '  float w = max(1.6, 13.0 * q), y0 = 262.0 + 149.5 * q, y1 = 262.0 + 361.0 * q;\n' +
-  '  vec3 c = mix(COPPER, u_mode > 2.5 ? RED : u_c, 0.5 + 0.5 * step(960.0, p.x));\n' +
+  '  float w = max(1.6, 13.0 * q), y0 = 262.0 + 142.0 * q, y1 = 262.0 + 361.0 * q;\n' +
+  '  vec3 c = u_mode > 2.5 ? mix(COPPER, RED, u_road.z) : mix(COPPER, u_c, 0.5 + 0.5 * step(960.0, p.x));\n' +
   '  float d = min(seg(p, vec2(960.0 - 411.5 * q, y0), vec2(960.0 - 491.6 * q, y1)), seg(p, vec2(960.0 + 411.5 * q, y0), vec2(960.0 + 491.6 * q, y1)));\n' +
-  '  o += c * a * cube(d / (w * 3.4 + 8.0)) + mix(c, HOT, u_beam.y) * a * clamp(w * 0.5 - d + 0.5, 0.0, 1.0);\n' +
+  '  o += c * a * cube(d / (w * 3.4 + 8.0)) + mix(c, HOT, hot) * a * clamp(w * 0.5 - d + 0.5, 0.0, 1.0);\n' +
   '}\n' +
   'void lane(inout vec3 o, vec2 p, float z) {\n' +
   '  if (z + 0.75 < 0.55 || z > 26.0) return;\n' +
@@ -451,9 +451,9 @@ const NIGHT = make('night road', ART + GRAIN + 'uniform vec4 u_line, u_beam, u_g
   '    o += HOT * u_glow.w * cube(length((p - vec2(960.0, 262.0)) / vec2(120.0, 20.0)));\n' +
   '    o += EMBER * u_glow.z * cube(length((p - vec2(960.0, 262.0)) / vec2(420.0, 46.0))) * step(2.5, u_mode);\n' +
   '    if (u_mode < 2.5) {\n' + NIGHT_LANES + NIGHT_POSTS +
-  '      post(o, p, 1.0, 0.0, u_road.z * 0.8);\n' +
+  '      post(o, p, 1.0, 0.0, u_road.z * 0.8, 0.6);\n' +
   '    } else {\n' +
-  '      post(o, p, u_road.x, 0.0, 1.0);\n' +
+  '      post(o, p, u_road.x, 0.0, 1.0, 0.25);\n' +
   '      if (u_beam.w > 0.0) o += (RED * 0.75 * cube(length((p - vec2(960.0, 276.0)) / vec2(68.0, 28.0))) + HOT * cube(length((p - vec2(960.0, 276.0)) / vec2(12.0, 7.0)))) * u_beam.w;\n' +
   '    }\n' +
   '    if (u_glow.y > 0.0 && u_mode < 2.5) {\n' +

@@ -86,6 +86,11 @@ module.exports = function eyes(json, now) {
   });
   const lamp = s.items.get(T.lamp.ref);
   if (see.on.light && lamp.z === 4 && !lamp.others_fps) { see.on.brand = true; delete see.on.light; } // same effect, static behind the welcome text
+  // The neutral MERIDIAN page draws the baked word cell in the lamp (NIGHT mode 0 / LIGHT word
+  // branch) instead of the native quiet title. It is still the visible big title to a driver.
+  if (see.on.brand && lamp.uniforms.u_cell && lamp.uniforms.u_cell.v[2] > 0 && lamp.uniforms.u_glow && lamp.uniforms.u_glow.v[1] > 0) {
+    see['big.title'] = 'MERIDIAN'; see.color['big.title'] = 'ink'; see.alpha['big.title'] = 1;
+  }
   Object.keys(T.D).forEach((n) => { const v = value(T.D[n].ref); see.dial[n] = v.length === 1 ? Math.round(v[0] * 1000) / 1000 : v; });
   if (see.dial.next < 0.5) delete see.next;                   // its plate has gone, or has not come
   const h = s.hosting('map'); see.theme = true; see.map = !!(h && h.state === 'live') && !see.on.veil; const H = json.hosts.map; if (see.map) see.window = [H.x, H.y, H.w, H.h].join(); see.holes = Object.keys(json.cutouts).map((k) => json.cutouts[k]).map((c) => [c.x, c.y, c.w, c.h].join()).sort().join(' + ');

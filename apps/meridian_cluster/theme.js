@@ -100,7 +100,7 @@ class Theme {
     this.cardSeen = false;                                      // for the diagnostic log: the last V.card seen (this.card is the layer object below)
     this.cardSong = false; this.cardDrive = false;              // service-driven card motion: the song card owns the glass, and its 25 ms driver is running
     this.lightDrive = null; this.pump = null;                   // service-driven light motion, and the one interval that moves card and light
-    this.branding = false; this.welcomeUntil = 0;
+    this.branding = false; this.brandBaked = false; this.welcomeUntil = 0;
     /* The welcome page has two texts: Welcome! <name> for a new boarding, then MERIDIAN. A KOMBI
      * lock or warning must not start that greeting again; only a new boarding, or the first
      * welcome page after the app starts, arms it. */
@@ -442,10 +442,25 @@ class Theme {
   }
   // Keep the floor lit while changing the sampled lettering. In the idle state the text layer
   // draws the personalized face; this layer draws its quarter-resolution halo only.
-  brand(on) {
-    if (this.branding === on) return;
+  brand(on, baked) {
     const l = this.lamp, cells = this.o.atlas.cells;
-    this.branding = on; this.cr.set(l.ref, { z: on ? 4 : 20, others_fps: on ? 0 : 15 });
+    const wantBaked = !!(on && (baked === undefined ? this.brandBaked : baked));
+    if (this.branding === on && this.brandBaked === wantBaked) return;
+    this.branding = on; this.brandBaked = wantBaked;
+    this.cr.set(l.ref, { z: on ? 4 : 20, others_fps: on ? 0 : 15 });
+    if (wantBaked) {
+      // The neutral MERIDIAN page uses the opening animation's baked 54 px word cell, not the
+      // smaller dynamic T1 layout. Mode 0 of NIGHT keeps the face and its wordsoft halo lit.
+      this.cr.bind(l.ref, 'u_atlas', this.atlas);
+      this.uniform(l, 'u_px', this.px);
+      this.uniform(l, 'u_cell', cells.word);
+      this.uniform(l, 'u_soft', cells.wordsoft);
+      this.place(l, 340, 250, 1240, 410);
+      this.setLight(light.IN, light.IN.ms);
+      this.uniform(l, 'u_glow', [0, 0.95, 0, 0]);
+      if (this.style === 'road') this.uniform(l, 'u_mode', [0]);
+      return;
+    }
     this.cr.bind(l.ref, 'u_atlas', on ? this.signatureHalo : this.atlas);
     this.uniform(l, 'u_px', on ? [1 / SOFT_W, 1 / SOFT_H] : this.px);
     this.uniform(l, 'u_cell', on ? [0, 0, 0, 0] : cells.word);
@@ -549,6 +564,10 @@ class Theme {
     if (!this.shown) return;
     const G = this.G, L = this.L, now = mono(), us = V.us, u = (what, set, a, b) => L.unit(set, us[what] ? a : b);
     const interrupt = !V.stands || V.message || V.call || V.notice;
+    // The engine-side light also tints the right-hand road posts. Resolve it before a new
+    // welcome light starts, and keep u_c live while that opening is playing.
+    this.lampColor = of(V.lamp || V.light);
+    if (this.play && this.play.name === 'in') this.uniform(this.lamp, 'u_c', this.lampColor);
     if (this.greets && interrupt && !(this.forcePlay && !V.message && !V.call && !V.notice)) this.hurry(now);      // Start theme / opening preview must play even while the car is moving; a call or BMW message still needs the screen
     this.tick(now);
     if (interrupt || V.sum) this.welcomeUntil = 0;
@@ -625,7 +644,6 @@ class Theme {
     if (V.oil) this.write(this.oil.num, L.put('n37', V.oil.num) + u('temp', 'n37', '°F', '°C')); if (V.water) this.write(this.water.num, L.put('n37', V.water.num) + u('temp', 'n37', '°F', '°C'));
     this.heat(this.oil, V.oil, this.last.over); this.heat(this.water, V.water, false); this.fade(G.oil, V.oil ? 1 : 0, 500); this.fade(G.water, V.water ? 1 : 0, 500);
     const light = of(V.light), e = this.D.engine.b; if (!this.V || light.some((v, i) => Math.abs(v - e[i]) > 0.012)) this.turn('engine', light, this.V ? 1500 : 0);
-    this.lampColor = of(V.lamp || V.light);
     const free = this.D.lim.b[0]; if (V.free !== free) this.turn('lim', [V.free], this.V ? 900 * Math.min(2, Math.abs(V.free - free)) : 0, true);
     this.turn('live', [V.off && !this.sweepTill ? 0.4 : 1], 400); if (V.word) { const word = getLanguage() === 'en' ? V.word : tr(V.word === 'OFF' ? 'OFF' : 'READY', V.word === 'OFF' ? '关闭' : '就绪', V.word === 'OFF' ? 'オフ' : '準備完了'); this.write(this.word, this.part('n37', word)); this.tint(this.word, V.word === 'OFF' ? C.soft : C.green); } this.fade(G.ready, V.word ? 1 : 0, 400); this.frost(V);
 
@@ -639,7 +657,8 @@ class Theme {
     const who = V.call || V.song, audioBody = V.body === 'audio';
     const foot = !!(V.map && who && !V.message && !V.notice), music = !!(audioBody && who), quiet = music && !V.sum, card = foot && V.card;
     const welcome = V.body === 'welcome' && !this.play;
-    if (welcome) { this.brand(true); this.greeting(this.greetNow ? 'Welcome! ' + V.welcomeName : 'MERIDIAN'); }
+    if (welcome) { const text = this.greetNow ? 'Welcome! ' + V.welcomeName : 'MERIDIAN'; this.brand(true, text === 'MERIDIAN'); this.greeting(text); }
+    else this.flag(this.quiet.title, true);                 // leave the baked brand for the normal quiet title
     if (!this.play) this.fade(G.light, welcome ? 1 : 0, 300);
     // The greeting and the large song use the same text layers. Bring in the new layout softly.
     if (this.V && fromGreeting && quiet && this.V.body === 'welcome') {
@@ -734,13 +753,20 @@ class Theme {
       const title = this.wordmark.layout(key), sub = this.L.fit('a27', 'Enjoy the Great Journey', 560);
       c = this.greetCache = { text: key, title: title, sub: sub, width: sub.w + (Array.from(sub.s).length - 1) * spacing };
     }
-    const title = c.title, sub = c.sub;
+    const title = c.title, sub = c.sub, baked = key === 'MERIDIAN';
     this.flag(Q.media, false); this.flag(Q.bar, false); this.flag(Q.times, false);
-    this.track(Q.title, title.spacing, 'center'); this.place(Q.title, 960 - MARK_WIDTH / 2, 322 - Q.title.base, MARK_WIDTH);
-    this.write(Q.title, title.line); this.tint(Q.title, PEARL);
-    if (this.haloName !== key) {
-      const pixels = this.wordmark.soft(title, this.cr.pixelView(this.atlas));
-      if (this.cr.pixels(this.signatureHalo, null, pixels)) this.haloName = key;
+    if (baked) {
+      // Neutral page in either opening style: the brand uses the baked word cell from the opening
+      // animation (NIGHT mode 0 for Night road, LIGHT's word branch for One light).
+      this.flag(Q.title, false);
+    } else {
+      this.flag(Q.title, true);
+      this.track(Q.title, title.spacing, 'center'); this.place(Q.title, 960 - MARK_WIDTH / 2, 322 - Q.title.base, MARK_WIDTH);
+      this.write(Q.title, title.line); this.tint(Q.title, PEARL);
+      if (this.haloName !== key) {
+        const pixels = this.wordmark.soft(title, this.cr.pixelView(this.atlas));
+        if (this.cr.pixels(this.signatureHalo, null, pixels)) this.haloName = key;
+      }
     }
     this.track(Q.sub, spacing); this.place(Q.sub, Math.round(960 - c.width / 2), 375 - Q.sub.base, Math.ceil(c.width) + 4);
     this.write(Q.sub, sub.s); this.tint(Q.sub, CAPTION);
