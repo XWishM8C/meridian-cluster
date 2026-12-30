@@ -15,6 +15,8 @@
 
 0.3.3 歌词与音频流修复（提交 `55b5606` + `092e07b`）：对照 CN-beta 补 `track.js` 曲目身份、`Scroll long text` 长文字滚动、CarPlay metadata 数字 key 解析；歌词/后到元数据不再重开音乐大卡；封面长时间中断后可恢复；`Unknown`/`未知曲目` 占位标题按无音频流处理；删除 Chassis 专用 `gc` 层，63/64。完整 bench 186/186 通过；Release 运行 `52586483997` 已发布正式版 **0.3.3**（`meridian_cluster@0.3.3.tgz`）；Beta 仍保持 `0.2.7`。
 
+0.3.4 Renderer 与设置修复（提交 `0a3b48f`）：中文/日文设置页空白的根因是旧 GPU 渲染器 `idrive7-renderd` 2.1.20 的共享字形图集容纳不下 0.3.0 后增大的 `cjk`/`ja` 字体（各 1024×1068，3 个 page）；英文小图集与独立 `han.pack` 的仪表不受影响。Meridian 改为优先连接新版 Renderer 0.8.9 的 `/run/mgu-render/render.sock`，旧 socket 仅作回退；旧 `idrive7-renderd` 保留给依赖它的 `idrive7-apps` 应用。同时 `Stop all` / `Settings history` 的 label 改为动态读取，运行时切语言即时更新。Release 运行 `52664702478` 已发布正式版 **0.3.4**（`meridian_cluster@0.3.4.tgz`）；Beta 仍保持 `0.2.7`。
+
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
 已实现决定（与初稿的差异）：
