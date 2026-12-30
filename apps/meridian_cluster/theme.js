@@ -501,6 +501,7 @@ class Theme {
       // starts when the sweep light X has crossed 640 px. The blocks, beam and word are in RED.
       // The normal rev card stays underneath: the red blocks are the unlit card's waking light,
       // and when they fade the ordinary bar is already in place, not a layer that pops in later.
+      this.flag(this.revLayer, true);
       const ms = light.STYLES.red.IN.ms, rk = [], lk = [];
       for (let m = 0; m <= ms; m += 25) {
         const tt = m / 1000, X = 1480 - 1440 * redGlide(redAt(tt, 1.6, 2.35));
@@ -541,8 +542,14 @@ class Theme {
     this.bootAt = -1e9; this.quick = false; this.shine(now, 'out', 60);
     off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60);
     if (this.style === 'red') {
-      // First the cards are still there and turn red (apply, hot 0...0.45); only when the blocks
-      // begin to leave does the big glass dim, with the prototype's exact sum.
+      // The goodbye is driven here, not by apply (main returns before apply while leaving).
+      // 1. Hide the live rev card: its white bar/needle belong to driving, not this goodbye; the
+      //    red blocks and their labels are the only rev animation.
+      this.flag(this.revLayer, false);
+      // 2. Keep both cards whole and turn them red before anything starts fading.
+      this.turn('engine', REDC, 450); this.turn('road', REDC, 450);
+      this.glassL.moves.u_c = this.cr.animate(this.glassL.ref, { property: 'uniform', name: 'u_c', keys: [[0, ...C.copper], [450, ...REDC]], interp: 'linear', anim: this.glassL.moves.u_c });
+      // 3. Only when blocks begin to leave (~0.82 s) do the panels dim, with the prototype sum.
       const g = this.G.glass, ms = light.STYLES.red.OUT.ms, keys = [];
       for (let m = 0; m <= ms; m += 25) keys.push([m, r4(redDim(m / 1000))]);
       g.goal = 0; g.fade.a = 1; g.fade.b = 0; g.fade.t = now; g.fade.ms = ms; g.busy = true;

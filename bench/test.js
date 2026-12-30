@@ -1295,6 +1295,13 @@ test('start/stop: Red line goodbye counts down and ends with nothing behind it',
   await until('red welcome', (s) => s.on.brand, 9000);
   await app({ click: 'BTN_TOGGLE' });
   await until('red goodbye after Stop theme', (s) => s.theme && lit(s) && roadMode(s, 2), 4000);
+  await wait(500);
+  {
+    const raw = await call('GET', '/scene'), ls = raw.scene.items.filter((i) => i.type === 'layer');
+    const revs = ls.filter((i) => i.fs && i.fs.indexOf('// revs') >= 0)[0], panels = ls.filter((i) => i.fs && i.fs.indexOf('// panel') >= 0);
+    if (!revs || revs.visible) throw new Error('the live rev card is still fighting the Red line goodbye');
+    if (panels.length !== 2 || !panels.every((p) => p.visible)) throw new Error('Red line goodbye lost both big cards before it turned them red');
+  }
   await reads(NOTHING, 8000);
   await set({ autostart: 'on' }); await wait(700); await app({ restart: true }); await reads(DRIVE, 9000);
 });
