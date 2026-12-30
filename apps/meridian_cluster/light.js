@@ -73,8 +73,27 @@ function roadOut(t) {
   };
 }
 
+/* Red line: the rev counter wakes first and the light runs left through the car. The shader RED
+ * draws the blocks, the sweep and the words; the theme keeps the panels and HUD in step with it. */
+function redIn(t) {
+  const run = glide(at(t, 1.6, 2.35)), X = mix(1480, 40, run);
+  return {
+    u_mode: [1],
+    u_line: [0, 0, 0, 0], u_beam: [0, 0, 0, 0], u_ray: [0, 0, 0, 0], u_glow: [0, 0, 0, 0],
+    u_red: [t, X, run, 0], u_road: [0, 0, 0, 0]
+  };
+}
+
+function redOut(t) {
+  return {
+    u_mode: [2],
+    u_line: [0, 0, 0, 0], u_beam: [0, 0, 0, 0], u_ray: [0, 0, 0, 0], u_glow: [0, 0, 0, 0],
+    u_red: [t, 0, 0, 0], u_road: [0, 0, 0, 0]
+  };
+}
+
 /* how far a value may be off between two keys */
-const NEAR = { u_line: [0.3, 0.3, 0.3, 0.006], u_beam: [0.008, 0.012, 0.06, 0.006], u_ray: [1.5, 0.006, 1.5, 0.006], u_glow: [0.012, 0.004, 0.0015, 0.01], u_road: [0.4, 0.008, 0.008, 0.008] };
+const NEAR = { u_line: [0.3, 0.3, 0.3, 0.006], u_beam: [0.008, 0.012, 0.06, 0.006], u_ray: [1.5, 0.006, 1.5, 0.006], u_glow: [0.012, 0.004, 0.0015, 0.01], u_road: [0.4, 0.008, 0.008, 0.008], u_red: [0.008, 1.0, 0.008, 0.008] };
 const STEP = 10;
 
 /* { u_line: [[ms, a, b, c, d], ...], ... } of a movement that lasts "ms" */
@@ -98,7 +117,8 @@ const BOX_IN = [100, 130, 1720, 590], BOX_OUT = [100, 0, 1720, 720];
 
 const STYLES = {
   light: { IN: pack(getIn, 4000, BOX_IN), OUT: pack(leave, 3400, BOX_OUT) },
-  road: { IN: pack(roadIn, 4000, [0, 0, 1920, 720]), OUT: pack(roadOut, 4700, [0, 0, 1920, 720]) }
+  road: { IN: pack(roadIn, 4000, [0, 0, 1920, 720]), OUT: pack(roadOut, 4700, [0, 0, 1920, 720]) },
+  red: { IN: pack(redIn, 3800, [0, 0, 1920, 720]), OUT: pack(redOut, 3700, [0, 0, 1920, 720]) }
 };
 const of = (name) => STYLES[name] || STYLES.light;
 const IN = STYLES.light.IN, OUT = STYLES.light.OUT;

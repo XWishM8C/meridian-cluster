@@ -53,6 +53,9 @@ const ART = [336, 228], COVER = { big: [0, 0, 226, 226], card: [230, 0, 104, 104
 
 /* when each group comes after the light has begun (ms). The others come when they would after any start, counted from the first of these */
 const LATER = { left: 3700, glass: 2050, sign: 2400, cruise: 2400, main: 2450, fuel: 2550, range: 2700, oil: 2700, water: 2850, foot: 2700, trip: 2700, mileage: 2900, outside: 3000, note: 3000, flake: 3550, ready: 3550, scene: 3500, veil: 3500, quiet: 3700, hint: 3700, card: 3700, notice: 3700, turn: 3700, lanes: 3700, sum: 3700 };
+/* Red line in the prototype: the left values stay hidden until the light has crossed; the engine
+ * temperature and foot line arrive during the sweep; OFF/READY comes last. */
+const RED_LATER = Object.assign({}, LATER, { glass: 0, main: 3700, sign: 3700, cruise: 3700, fuel: 3700, range: 3700, left: 3700, trip: 3700, oil: 2200, water: 2200, foot: 2400, outside: 2400, mileage: 2400, ready: 2750, flake: 2750, note: 3700, notice: 3700, turn: 3700, lanes: 3700 });
 const LEAD = 200;                                            // ms between handing the light over and its first glimmer: by then the cluster has all of it
 const WELCOME_HOLD = 1500;                                   // once, measured from a completed entrance, never from a phone update
 const GREET_MS = 10000;                                      // how long a new boarding's Welcome! stays before the neutral MERIDIAN page
@@ -65,6 +68,8 @@ const r4 = (v) => Math.round(v * 1e4) / 1e4, fine = (v) => Number(v.toPrecision(
 /* a fade that waits first, in straight pieces: a third of the keys the service would make of it */
 const bend = (k, wait) => { const a = k[0][1], b = k[k.length - 1][1], ms = k[k.length - 1][0] - wait, K = [[0, a]]; for (let i = 0; i <= 10; i++) K.push([wait + Math.round(ms * i / 10), r4(a + (b - a) * inOut(i / 10))]); return K; };
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const redAt = (t, a, b) => clamp((t - a) / (b - a), 0, 1), redSoft = (k) => inOut(clamp(k, 0, 1)), redGlide = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2);
+const REDC = [1, 0.2745, 0.2196], mixC = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 /* Another theme on the same screen, from the service's list of layers: an app with four or more of them there. '' if there is
  * none. Maps on cluster only brings the picture into our window; an app with a layer or two is a small addition, not a theme */
@@ -85,7 +90,7 @@ class Theme {
   constructor(o) {
     this.han = new Han(o.atlas, { log: o.log });            // CJK/kana glyph tiles, on top of the baked atlas
     this.o = Object.assign({}, o, { atlas: this.han.atlas }); this.log = o.log; this.L = new Letters(this.o.atlas);
-    this.style = o.style === 'road' ? 'road' : 'light';      // opening/goodbye style; the lamp shader is fixed at construction
+    this.style = o.style === 'road' || o.style === 'red' ? o.style : 'light';      // opening/goodbye style; the lamp shader is fixed at construction
     this.shown = false; this.hiddenAt = null; this.bootAt = -1e9; this.quick = false; this.sweepTill = 0;
     this.all = []; this.G = {}; this.D = {};
     this.rival = null; this.askedAt = -1e9; this.readyAt = 0;   // rival: the name of another theme on the cluster, null until the service has said
@@ -302,7 +307,7 @@ class Theme {
 
     // the two panels
     this.glassL = E(G.glass, S.PANEL, [0, 404, 585, 260], { z: 8, u: { u_x: [555], u_side: [-1], u_c: C.copper }, links: { u_grow: 'growL' } });
-    E(G.glass, S.PANEL, [1335, 404, 585, 260], { z: 8, u: { u_x: [30], u_side: [1] }, links: { u_c: 'engine', u_grow: 'grow' } });
+    this.glassR = E(G.glass, S.PANEL, [1335, 404, 585, 260], { z: 8, u: { u_x: [30], u_side: [1] }, links: { u_c: 'engine', u_grow: 'grow' } });
 
     // left: speed, cruise control's over the unit both count in, and the limit. Below them how far the fuel goes and how much of it the car takes
     this.number = T(G.main, 'speed', [14, 522, 320], C.ink, { z: 12, align: 'right', max: 4, px: 320, py: 112 });
@@ -314,7 +319,7 @@ class Theme {
     this.cruise = T(G.cruise, 'n33', [343, 491, 80], C.green, { z: 12, max: 12 });
 
     // right: revs, and the two temperatures that decide how many of them are free
-    E(G.glass, S.REVSCALE, [1392, 416, 470, 122], { z: 12, cell: 'revs', links: { u_rpm: 'rpm', u_lim: 'lim', u_over: 'over', u_live: 'live', u_grow: 'grow', u_fire: 'fire' } });
+    this.revLayer = E(G.glass, S.REVSCALE, [1392, 416, 470, 122], { z: 12, cell: 'revs', links: { u_rpm: 'rpm', u_lim: 'lim', u_over: 'over', u_live: 'live', u_grow: 'grow', u_fire: 'fire' } });
     this.flake = T(G.flake, 'b25', [1593, 498, 200], C.frost, { z: 13, max: 12, align: 'center' });
     this.word = T(G.ready, 'n37', [1522, 498, 200], C.green, { z: 13, align: 'center', max: 8 });
     const heat = (group, x, cell) => ({ mark: E(group, S.HEAT, [x - 4, 549, 176, 67], { z: 12, cell, u: { u_c: C.ink, u_i: C.soft, u_z: [0.4, 1, 0.4], u_at: [0.5] } }), num: T(group, 'n37', [x + 54, Y - 7, 160], C.ink, { z: 12, max: 8 }) });
@@ -375,8 +380,8 @@ class Theme {
     };
 
     // The animation runs above the panels. The same layer becomes a static backdrop for the greeting.
-    const roadStyle = this.style === 'road';
-    this.lamp = E(G.light, roadStyle ? S.NIGHT : S.LIGHT, roadStyle ? light.STYLES.road.IN.box : light.IN.box, { z: 20, others: 15, cell: 'word', u: Object.assign({ u_soft: A.cells.wordsoft, u_c: C.copper, u_line: [0, 0, 622, 0], u_beam: [0, 1, 5, 0], u_glow: [1, 0, 0, 1] }, roadStyle ? { u_mode: [0], u_road: [0, 0, 0, 0] } : { u_ray: [0, 0, 0, 0] }) });
+    const roadStyle = this.style === 'road', redStyle = this.style === 'red';
+    this.lamp = E(G.light, roadStyle ? S.NIGHT : redStyle ? S.RED : S.LIGHT, roadStyle ? light.STYLES.road.IN.box : redStyle ? light.STYLES.red.IN.box : light.IN.box, { z: 20, others: 15, cell: 'word', u: Object.assign({ u_soft: A.cells.wordsoft, u_c: C.copper, u_line: [0, 0, 622, 0], u_beam: [0, 1, 5, 0], u_glow: [1, 0, 0, 1] }, roadStyle ? { u_mode: [0], u_road: [0, 0, 0, 0] } : redStyle ? { u_mode: [0], u_red: [0, 0, 0, 0], u_rcell: A.cells.revs } : { u_ray: [0, 0, 0, 0] }) });
     cr.link(this.lamp.ref, 'u_greetingAlpha', G.quiet.value);
 
     const play = (name) => (keys) => { const d = this.D[name]; d.anim = this.cr.animate(d.ref, { property: 'value', keys, interp: 'linear', anim: d.anim }); };
@@ -431,7 +436,7 @@ class Theme {
   /* hands the light over: the light layers are visible first, then the app moves its uniforms every 25 ms.
    * On iDrive 7 the cluster's own layer animations are unreliable (a new layer's animation can run while hidden or only step);
    * a uniform that is sent each frame is drawn as it is, independent of the display's animation clock. */
-  later() { return LATER; }
+  later() { return this.style === 'red' ? RED_LATER : LATER; }
   motion(name) { const S = light.of(this.style); return name === 'in' ? S.IN : S.OUT; }
   shine(now, name, lead) {
     const M = this.motion(name), l = this.lamp, g = this.G.light; this.play = { name, at: now + lead, end: now + lead + M.ms };
@@ -456,9 +461,9 @@ class Theme {
       this.uniform(l, 'u_cell', cells.word);
       this.uniform(l, 'u_soft', cells.wordsoft);
       this.place(l, 340, 250, 1240, 410);
-      this.setLight(light.IN, light.IN.ms);
+      const M = this.motion('in'); this.setLight(M, M.ms);
       this.uniform(l, 'u_glow', [0, 0.95, 0, 0]);
-      if (this.style === 'road') this.uniform(l, 'u_mode', [0]);
+      if (this.style === 'road' || this.style === 'red') this.uniform(l, 'u_mode', [0]);
       return;
     }
     this.cr.bind(l.ref, 'u_atlas', on ? this.signatureHalo : this.atlas);
@@ -467,7 +472,7 @@ class Theme {
     this.uniform(l, 'u_soft', on ? [0, 0, SOFT_W, SOFT_H] : cells.wordsoft);
     if (on) {
       this.place(this.lamp, 340, 250, 1240, 410); // word and the whole floor halo down to the native gear line (660); the rest is transparent
-      this.setLight(light.IN, light.IN.ms); if (this.style === 'road') this.uniform(this.lamp, 'u_mode', [0]);
+      const M = this.motion('in'); this.setLight(M, M.ms); if (this.style === 'road' || this.style === 'red') this.uniform(this.lamp, 'u_mode', [0]);
     }
   }
   dim(keepBrand) {
@@ -478,6 +483,7 @@ class Theme {
     if (this.D.road.b[0] !== this.accent[0] || this.D.road.b[1] !== this.accent[1] || this.D.road.b[2] !== this.accent[2]) this.turn('road', this.accent, 200);
     if (keepBrand) this.brand(true);
     else { g.fade.jump(0); g.goal = 0; this.settle(g); }
+    if (this.style === 'red' && keepBrand) this.flag(this.revLayer, true);
     Object.keys(l.moves).forEach((n) => this.still(l, n)); this.all.forEach((x) => this.see(x));
     if (this.kept) { const k = this.kept; this.kept = null; this.cover(k[0], k[1]); } if (bye && this.shown) this.gear(1);
     if (!this.cardDrive) this.stopPump();
@@ -488,6 +494,19 @@ class Theme {
     this.log.info('theme: welcome light sent');
     this.shine(now, 'in', LEAD); const t = this.play.at, d = this.D.grow, L = this.D.growL, r = this.D.rpm, f = this.D.fire; this.bootAt = t;
     f.b = [0]; this.fix(f);
+    if (this.style === 'red') {
+      // Prototype Red line: the right panel grows while the revs wake alone; the left panel only
+      // starts when the sweep light X has crossed 640 px. The blocks, beam and word are in RED.
+      this.flag(this.revLayer, false);
+      const ms = light.STYLES.red.IN.ms, rk = [], lk = [];
+      for (let m = 0; m <= ms; m += 25) {
+        const tt = m / 1000, X = 1480 - 1440 * redGlide(redAt(tt, 1.6, 2.35));
+        rk.push([m, r4(redSoft(redAt(tt, 0.15, 1.4)))]); lk.push([m, r4(redSoft(redAt(X, 640, 440)))]);
+      }
+      d.a = [0]; d.b = [rk[rk.length - 1][1]]; d.t = t; d.ms = ms; d.linear = true; d.anim = this.cr.animate(d.ref, { property: 'value', keys: rk, interp: 'linear', anim: d.anim });
+      L.a = [0]; L.b = [lk[lk.length - 1][1]]; L.t = t; L.ms = ms; L.linear = true; L.anim = this.cr.animate(L.ref, { property: 'value', keys: lk, interp: 'linear', anim: L.anim });
+      this.sweepTill = 0; this.bootAt = t; return;
+    }
     const keys = [[0, 0], [LEAD + 2450, 0]], S = (k) => k * k * (3 - 2 * k);
     for (let i = 1; i <= 24; i++) keys.push([LEAD + 2450 + i * 50, r4(7 * S(i <= 12 ? i / 12 : 2 - i / 12))]);
     d.a = [0]; d.b = [1]; d.t = t + 2150; d.ms = 450; d.linear = false; d.anim = this.cr.animate(d.ref, { property: 'value', keys: [[0, 0]].concat(bend([[0, 0], [LEAD + 2600, 1]], LEAD + 2150).slice(1)), interp: 'linear', anim: d.anim });
@@ -517,7 +536,8 @@ class Theme {
     if (this.open || this.cardDrive) this.morph(0, true);                // the song card is over; the goodbye fades the glass with the rest
     const off = (names, ms, wait) => names.forEach((n) => this.fade(this.G[n], 0, ms, wait));
     this.bootAt = -1e9; this.quick = false; this.shine(now, 'out', 60);
-    off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60); off(['glass'], 320, 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950);
+    if (this.style === 'red') this.flag(this.revLayer, false);
+    off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60); off(['glass'], this.style === 'red' ? 3200 : this.style === 'road' ? 280 : 320, this.style === 'red' ? 0 : this.style === 'road' ? 2140 : 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950);
   }
   /* the goodbye is over at once: the car is started again */
   stay() { this.dim(); }
@@ -644,6 +664,18 @@ class Theme {
     if (V.oil) this.write(this.oil.num, L.put('n37', V.oil.num) + u('temp', 'n37', '°F', '°C')); if (V.water) this.write(this.water.num, L.put('n37', V.water.num) + u('temp', 'n37', '°F', '°C'));
     this.heat(this.oil, V.oil, this.last.over); this.heat(this.water, V.water, false); this.fade(G.oil, V.oil ? 1 : 0, 500); this.fade(G.water, V.water ? 1 : 0, 500);
     const light = of(V.light), e = this.D.engine.b; if (!this.V || light.some((v, i) => Math.abs(v - e[i]) > 0.012)) this.turn('engine', light, this.V ? 1500 : 0);
+    if (this.style === 'red' && this.play) {
+      const tt = (mono() - this.play.at) / 1000;
+      if (this.play.name === 'in') {
+        const cool = redSoft(redAt(tt, 2.15, 3.1));
+        this.turn('engine', mixC(REDC, light, cool), 0);
+        this.turn('road', mixC(REDC, accent, cool), 0);
+        this.uniform(this.glassL, 'u_c', mixC(REDC, of(V.leftPanel || V.accent || COLORS.COPPER), cool));
+      } else if (this.play.name === 'out') {
+        const red = mixC(of(COLORS.COPPER), REDC, redSoft(redAt(tt, 0, 0.45)));
+        this.turn('engine', red, 0); this.turn('road', red, 0); this.uniform(this.glassL, 'u_c', red);
+      }
+    }
     const free = this.D.lim.b[0]; if (V.free !== free) this.turn('lim', [V.free], this.V ? 900 * Math.min(2, Math.abs(V.free - free)) : 0, true);
     this.turn('live', [V.off && !this.sweepTill ? 0.4 : 1], 400); if (V.word) { const word = getLanguage() === 'en' ? V.word : tr(V.word === 'OFF' ? 'OFF' : 'READY', V.word === 'OFF' ? '关闭' : '就绪', V.word === 'OFF' ? 'オフ' : '準備完了'); this.write(this.word, this.part('n37', word)); this.tint(this.word, V.word === 'OFF' ? C.soft : C.green); } this.fade(G.ready, V.word ? 1 : 0, 400); this.frost(V);
 

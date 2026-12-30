@@ -464,4 +464,93 @@ const NIGHT = make('night road', ART + GRAIN + 'uniform vec4 u_line, u_beam, u_g
   '  }\n' +
   '  gl_FragColor = vec4(o, alpha) * u_a;\n}\n');
 
-module.exports = { PANEL, CARD, CARD_M, GFORCE, REVSCALE, HEAT, SIGN, CAR, DARK, PLATE, COVER, BAR, CALL, MEDIA, SHADE, BACKDROP, BACK, VEIL, LIGHT, NIGHT };
+/* Red line: the rev counter fires alone block by block, the light sweeps left through the car and
+ * the word, then the sweep dies at the left edge. The start is one frame-for-frame port of the
+ * prototype's STYLES.red.getIn; mode 2 is its goodbye. */
+const RED = make('red line', ART + LEAN + SPAN + GRAIN + 'uniform vec4 u_line, u_beam, u_ray, u_glow, u_soft, u_road, u_red, u_rcell;\nuniform vec3 u_c;\nuniform float u_greetingAlpha, u_mode;\n' +
+  'const vec3 COPPER = vec3(0.8392, 0.5961, 0.4157), HOT = vec3(1.0, 0.9529, 0.8941), RED = vec3(1.0, 0.2745, 0.2196), EMBER = vec3(0.8784, 0.1333, 0.0863);\n' +
+  'float cube(float e) { e = max(0.0, 1.0 - e); return e * e * e; }\n' +
+  'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; return length(q - d * clamp(dot(q, d) / max(dot(d, d), 0.0001), 0.0, 1.0)); }\n' +
+  'float atv(float t, float a, float b) { return clamp((t - a) / (b - a), 0.0, 1.0); }\n' +
+  'float sm(float t, float a, float b) { float k = atv(t, a, b); return k * k * (3.0 - 2.0 * k); }\n' +
+  'float pul(float t, float a, float d) { return t < a ? 0.0 : exp(-(t - a) / d); }\n' +
+  'float gl(float k) { return k < 0.5 ? 4.0 * k * k * k : 1.0 - pow(2.0 - 2.0 * k, 3.0) / 2.0; }\n' +
+  'float rat(vec2 p) { return p.x < u_rcell.z && p.y < u_rcell.w && p.x > 0.0 && p.y > 0.0 ? texture2D(u_atlas, (u_rcell.xy + p) * u_px).r : 0.0; }\n' +
+  'void markWord(inout vec3 o, vec2 p, vec3 tint, float ink) {\n' +
+  '  vec2 q = p - vec2(960.0 - floor(u_cell.z * 0.5), 282.0), r = (q - vec2(u_cell.z * 0.5, 22.0)) * 0.25 + u_soft.zw * 0.5;\n' +
+  '  if (ink > 0.0 && r.x > 0.5 && r.y > 0.5 && r.x < u_soft.z - 0.5 && r.y < u_soft.w - 0.5)\n' +
+  '    o += (HOT * art(q) + tint * 0.5 * texture2D(u_atlas, (u_soft.xy + r) * u_px).r) * ink;\n' +
+  '}\n' +
+  'vec2 blockIn(float t, float i) {\n' +
+  '  float n = 14.0 * (1.0 - sm(t, 1.75, 2.75)), full = pul(t, 1.44, 0.3), fire = 0.2 + 1.15 * (1.0 - pow(1.0 - i / 14.0, 1.65));\n' +
+  '  float f = pul(t, fire, 0.13) + full * 0.8;\n' +
+  '  return vec2(atv(t, fire, fire + 0.05) * clamp(n - i, 0.0, 1.0), f);\n' +
+  '}\n' +
+  'vec2 blockOut(float t, float i) {\n' +
+  '  float last = 0.85 + 1.75 * pow((13.0 - i) / 13.0, 1.35), beat = 0.75 + 0.25 * cos((t - 2.6) * 7.0);\n' +
+  '  float lv = atv(t, 0.1 + i * 0.028, 0.18 + i * 0.028) * (i > 0.5 ? 1.0 - atv(t, last, last + 0.07) : 1.0 - sm(t, 2.95, 3.6));\n' +
+  '  return vec2(lv * (i > 0.5 ? 0.92 : mix(0.92, beat, atv(t, 2.5, 2.7))), 0.5 * pul(t, last - 0.09, 0.08) * (i > 0.5 ? 1.0 : 0.0));\n' +
+  '}\n' +
+  'void redBlocks(inout vec3 o, vec2 p, float t, float mode) {\n' +
+  '  float y = p.y - 456.0, s = (p.x - 1412.0) - y * L, tp = clamp(y / 58.0, 0.0, 1.0);\n' +
+  '  for (int k = 0; k < 14; k++) {\n' +
+  '    float i = float(k), l = s - i * 28.5;\n' +
+  '    if (l <= 1.4 || l >= 27.1 || y < 0.0 || y > 58.0) continue;\n' +
+  '    vec2 a = mode < 1.5 ? blockIn(t, i) : blockOut(t, i);\n' +
+  '    if (a.x <= 0.003) continue;\n' +
+  '    vec3 c = mix(mix(EMBER, RED, i / 14.0 * 0.6), HOT, clamp(a.y, 0.0, 1.0) * 0.85);\n' +
+  '    c = mix(c, mix(c, vec3(0.2745, 0.0157, 0.0157), 0.5), tp);\n' +
+  '    float m = clamp((l - 2.0) * N + 0.5, 0.0, 1.0) * clamp((26.5 - l) * N + 0.5, 0.0, 1.0) * span(y, 0.0, 58.0);\n' +
+  '    o += c * clamp(a.x, 0.0, 1.0) * m + RED * 0.22 * clamp(a.x, 0.0, 1.0) * clamp(a.y, 0.0, 1.0) * cube(length(vec2((l - 14.25) / 30.0, (y - 29.0) / 46.0)));\n' +
+  '  }\n' +
+  '  for (int k = 1; k < 8; k++) {\n' +
+  '    float v = float(k), a = mode < 1.5 ? blockIn(t, v * 2.0 - 1.0).x : blockOut(t, v * 2.0 - 1.0).x;\n' +
+  '    if (a <= 0.003) continue;\n' +
+  '    vec2 ps = p - vec2(1437.0, 416.0);\n' +
+  '    if (ps.x >= 25.0 + (v - 1.0) * 57.0 && ps.x < 25.0 + v * 57.0 && ps.y >= 0.0 && ps.y < 30.0)\n' +
+  '      o += vec3(1.0, 0.5412, 0.4863) * clamp(a, 0.0, 1.0) * rat(ps);\n' +
+  '  }\n' +
+  '}\n' +
+  'void main() {\n' +
+  '  vec2 p = u_r.xy + v_uv * u_r.zw;\n' +
+  '  vec3 o = vec3(0.0); float alpha = 0.0;\n' +
+  '  if (u_mode < 0.5) {\n' +
+  '    float X = abs(p.x - 960.0), h = 624.0 - p.y;\n' +
+  '    if (u_glow.z + u_glow.y > 0.0) {\n' +
+  '      o += COPPER * u_glow.z * cube(length(vec2(X / 620.0, h / 330.0)));\n' +
+  '      markWord(o, p, COPPER, u_cell.z > 0.0 ? u_glow.y : 0.78 * u_greetingAlpha);\n' +
+  '    }\n' +
+  '    if (o.r > 0.002) o = max(o + grain(p), 0.0);\n' +
+  '  } else {\n' +
+  '    float t = u_red.x, X = u_red.y, run = u_red.z;\n' +
+  '    if (u_mode < 1.5) {\n' +
+  '      float r = 1.0 - atv(t, 1.6, 2.1), shut = r;\n' +
+  '      if (run < 1.0) {\n' +
+  '        float g = clamp((p.x - (X - 40.0)) / 210.0, 0.0, 1.0);\n' +
+  '        shut = max(shut, 1.0 - g);\n' +
+  '      }\n' +
+  '      alpha = shut;\n' +
+  '      float fll = pul(t, 1.44, 0.3), lh = atv(X, 640.0, 440.0);\n' +
+  '      o += EMBER * ((0.3 * sm(t, 0.2, 1.4) + 0.3 * fll) * (1.0 - sm(t, 1.9, 2.7))) * cube(length((p - vec2(1610.0, 520.0)) / vec2(620.0, 330.0)));\n' +
+  '      o += EMBER * (0.34 * lh * (1.0 - sm(t, 2.15, 3.1))) * cube(length((p - vec2(420.0, 520.0)) / vec2(560.0, 300.0)));\n' +
+  '      redBlocks(o, p, t, 1.0);\n' +
+  '      float a = sin(3.14159265 * clamp(run * 1.04, 0.0, 1.0));\n' +
+  '      if (run > 0.0 && run < 1.0) {\n' +
+  '        o += RED * (0.5 * a) * cube(length((p - vec2(X, 420.0)) / vec2(210.0, 520.0)));\n' +
+  '        float dd = seg(p, vec2(X + 95.0, 60.0), vec2(X - 70.0, 623.0));\n' +
+  '        o += RED * (0.7 * a) * (cube(dd / 8.0) + 0.6 * clamp(2.5 - dd, 0.0, 1.0));\n' +
+  '      }\n' +
+  '      float cool = sm(t, 2.15, 3.1), wa = 0.95 * (1.0 - sm(t, 3.0, 3.7));\n' +
+  '      if (wa > 0.001 && p.x > X + 30.0) markWord(o, p, mix(RED, COPPER, cool), wa);\n' +
+  '      if (o.r > 0.002) o = max(o + grain(p), 0.0);\n' +
+  '    } else {\n' +
+  '      redBlocks(o, p, t, 2.0);\n' +
+  '      float ember = 1.0 - sm(t, 2.95, 3.6), beat = 0.75 + 0.25 * cos((t - 2.6) * 7.0);\n' +
+  '      o += EMBER * (0.42 * ember * beat * atv(t, 2.0, 2.7)) * cube(length((p - vec2(1434.0, 486.0)) / vec2(190.0, 110.0)));\n' +
+  '      if (o.r > 0.002) o = max(o + grain(p), 0.0);\n' +
+  '    }\n' +
+  '  }\n' +
+  '  o += (u_line.xyz + u_beam.xyz + u_ray.xyz + u_road.xyz + u_c) * 0.000001;\n' +
+  '  gl_FragColor = vec4(o, alpha) * u_a;\n}\n');
+
+module.exports = { PANEL, CARD, CARD_M, GFORCE, REVSCALE, HEAT, SIGN, CAR, DARK, PLATE, COVER, BAR, CALL, MEDIA, SHADE, BACKDROP, BACK, VEIL, LIGHT, NIGHT, RED };

@@ -18,6 +18,12 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。Store 发布包使用简体中文；源码与 bench 保持英文。
 
+## feature/redline（分支，未发布）
+
+- **新增 `Opening animation → Red line`（红线）**：`opening` 选项新增 `red`。转速条 14 格按原型 `STYLES.red.getIn` 的 `fire(i)` 时间逐格点亮，随后光带从右向左扫过（`X = 1480 → 40`），右/左面板按原型时刻生长，字标按 X 裁切后显现；离场按 `STYLES.red.bye` 让 14 格逐格熄灭、左右面板变红并收拢。实现为独立的 `RED` shader（`mode 1` 入场、`mode 2` 离场、`mode 0` 中性页字标），未新增 layer（仍为 63 / 64）。
+- **Night road 离场衔接**：左右大面板保留到 2.08s 再淡出到停靠灯柱，随后尾灯按原型变为红色、向后退去；修正此前 `glass` 组在 0.56s 就被隐藏、看起来“所有卡片突然消失”的问题。灯柱/车道线数量、速度、间距不变。
+- **验证**：`opening: Red line`、`start/stop: Red line goodbye`、`start/stop`（Night road 面板保留/淡出检查）、Night road 入场、动画切换、`test-english` 15、`check-es2017`、`check-node8` 通过；App 版本仍为 **0.3.8**，本分支不发布，待确认后合入/发版。
+
 ## 0.3.8 Night road 灯柱与中性页 MERIDIAN
 
 - **灯柱衔接：** Night road 最后一对移动灯柱不再按入场进度提前淡出，而是保持到停靠灯柱接管；停靠灯柱使用原型的 0.6 点亮值，顶部与面板上沿对齐，离场尾灯颜色也按原型统一。灯柱数量、车道线数量、移动速度和间距均未改变。

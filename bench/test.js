@@ -1182,8 +1182,15 @@ test('start/stop: Start greets, Stop switches to the goodbye light and ends with
   await reads({ theme: false }, 1000);                         // changing the animation while stopped does not auto-start
   await app({ click: 'BTN_TOGGLE' });
   await until('road greeting after Start theme', (s) => lit(s) && roadMode(s, 2), 9000);
+  await until('road welcome with its panels', (s) => s.on.brand, 9000);
   await app({ click: 'BTN_TOGGLE' });
   await until('road goodbye after Stop theme', (s) => s.theme && lit(s) && roadMode(s, 3), 4000);
+  await wait(700);                                              // the panels stay while their edges become the docking posts
+  let raw = await call('GET', '/scene'), ps = raw.scene.items.filter((i) => i.type === 'layer' && i.fs && i.fs.indexOf('// panel') >= 0);
+  if (ps.length !== 2 || !ps.every((p) => p.visible)) throw new Error('Night road goodbyes lost its panels before the posts dock');
+  await wait(1900);                                             // prototype: panels fade 2.08-2.36 s and the tails recede after 2.35 s
+  raw = await call('GET', '/scene'); ps = raw.scene.items.filter((i) => i.type === 'layer' && i.fs && i.fs.indexOf('// panel') >= 0);
+  if (ps.some((p) => p.visible)) throw new Error('Night road panels were still visible after the edges faded');
   await reads(NOTHING, 8000);
   await set({ autostart: 'on' }); await wait(700); await app({ restart: true }); await reads(DRIVE, 9000);
 });
@@ -1264,6 +1271,31 @@ test('nonsense from the car, in every signal', async () => {
   const L = spec.interfaces || spec.signals, raw = []; Object.keys(L).forEach((i) => { const f = Object.keys(L[i]).filter((k) => k[0] !== '_').concat(L[i]._broadcasts || []); f.forEach((k) => junk.forEach((v) => raw.push([i, k, v]))); });
   await car({ raw }); await wait(3000); await car({ raw: raw.reverse() }); await wait(3000); const s = await look(); if (s.app !== 'running') throw new Error('the app ended'); await app({ restart: true }); await reads(DRIVE, 9000);
 }, { lines: /./, after: 'nonsense' });
+
+test('opening: Red line is its own shader and still reaches the welcome page', async () => {
+  await coldEntrance(NO_SOURCE, { opening: 'red' });
+  await until('opening light', lit, 9000);
+  await wait(1300);
+  const raw = await call('GET', '/scene'), layers = raw.scene.items.filter((i) => i.type === 'layer');
+  const l = layers.filter((i) => i.fs && i.fs.indexOf('// red line') >= 0)[0];
+  if (!l) throw new Error('Red line shader is not on screen');
+  if (!l.uniforms.u_red || l.uniforms.u_red.v[0] <= 0 || !l.uniforms.u_rcell) throw new Error('Red line uniforms missing');
+  await wait(900);
+  const later = await call('GET', '/scene'), panels = later.scene.items.filter((i) => i.type === 'layer' && i.fs && i.fs.indexOf('// panel') >= 0);
+  if (panels.length !== 2 || !panels.every((p) => p.visible)) throw new Error('Red line panels are not visible during the sweep: ' + JSON.stringify(panels.map((p) => [p.ref, p.visible, p.opacity, p.links])));
+  await reads({ theme: true, map: false }, 9000);
+});
+
+test('start/stop: Red line goodbye counts down and ends with nothing behind it', async () => {
+  await set({ autostart: 'off' }); await wait(700); await app({ restart: true }); await wait(1500); await reads({ theme: false }, 3000);
+  await set({ opening: 'red' }); await wait(300); await app({ click: 'BTN_TOGGLE' });
+  await until('red greeting after Start theme', (s) => lit(s) && roadMode(s, 1), 9000);
+  await until('red welcome', (s) => s.on.brand, 9000);
+  await app({ click: 'BTN_TOGGLE' });
+  await until('red goodbye after Stop theme', (s) => s.theme && lit(s) && roadMode(s, 2), 4000);
+  await reads(NOTHING, 8000);
+  await set({ autostart: 'on' }); await wait(700); await app({ restart: true }); await reads(DRIVE, 9000);
+});
 
 /* ---------- run ---------- */
 (async () => {
