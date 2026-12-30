@@ -1,3 +1,11 @@
+**Meridian G22 0.3.9 — Red line 开场与 Night road 离场衔接**
+
+- **Red line：** `Opening animation` 新增 `Red line`；14 格转速条按原型 `fire(i)` 逐格点亮，光带从右向左扫过，左右面板按原型时刻生长；标准转速卡保留在红色转速块下方，1–7 数字按同一 `revFire` 时序显示；离场时隐藏实时转速卡，左右大卡先变为红色，0.82s 后按原型 `dim`（已离开转速块求和 `^1.25`）淡出。
+- **Night road 离场：** 左右大面板保留到 2.08s 再淡出到停靠灯柱，随后尾灯按原型变红、后退；修正此前 `glass` 在 0.56s 就被隐藏、所有卡片突然消失的问题。
+- **Bench 主题开关：** bench 顶部新增主题 Start/Stop 开关，可直接测试开场与离场；状态由 `theme: started/stopped` 日志同步。
+- **Loss guard 检查：** 切换开场重建主题的首个统计约 3.95 MB/s（三种开场一致）；稳定动画阶段 Red line 约 8.7–21.4 KB/s；无新增 layer / 定时器；`RED` 5,895 字符，低于 0.2.4 重型开场约 9,300 字符；无 refused / error / loss guard 日志。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.9**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
+
 **Meridian G22 0.3.8 — Night road 灯柱与中性页 MERIDIAN**
 
 - **Night road 灯柱：** 修复最后一对移动灯柱被提前淡出导致与侧边脱节；停靠灯柱使用 0.6 的点亮值、顶部与面板上沿对齐；离场尾灯颜色按原型统一。灯柱 6 对、车道线 18 条、移动速度与间距保持不变。

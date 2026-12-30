@@ -14,18 +14,20 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
-**当前版本：0.3.8** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
+**当前版本：0.3.9** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
 
 `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。Store 发布包使用简体中文；源码与 bench 保持英文。
 
-## feature/redline（分支，未发布）
+## 0.3.9 Red line 与 Night road 离场
 
 - **新增 `Opening animation → Red line`（红线）**：`opening` 选项新增 `red`。转速条 14 格按原型 `STYLES.red.getIn` 的 `fire(i)` 时间逐格点亮，随后光带从右向左扫过（`X = 1480 → 40`），右/左面板按原型时刻生长，字标按 X 裁切后显现；离场按 `STYLES.red.bye` 让 14 格逐格熄灭、左右面板变红并收拢。实现为独立的 `RED` shader（`mode 1` 入场、`mode 2` 离场、`mode 0` 中性页字标），未新增 layer（仍为 63 / 64）。
   - **入场**：标准转速卡在红色转速块下方保持可见；红色块是这张未点亮卡片的“苏醒光”，淡出时普通转速条已经就位，不会再在动画结尾突然弹出。标准转速卡上的 1–7 数字按同一 `revFire` 时序点亮（`u_redline` 只在 Red line 入场时启用），与转速格同步。
   - **离场**：隐藏实时标准转速卡（白色格子、指针），只保留红色转速块与数字，避免实时转速与离场倒计时互相打架；大卡在 0–0.45s 从铜色变为红色并保持完整，0.82s 后转速块开始离开时，大卡才按原型 `dim`（对已离开转速块求和 `^1.25`）逐渐淡出。
 - **Night road 离场衔接**：左右大面板保留到 2.08s 再淡出到停靠灯柱，随后尾灯按原型变为红色、向后退去；修正此前 `glass` 组在 0.56s 就被隐藏、看起来“所有卡片突然消失”的问题。灯柱/车道线数量、速度、间距不变。
 - **Bench 主题开关**：bench 顶部新增「主题：关/开」开关，直接触发车机的 Start theme / Stop theme。关闭时点击播放开场，开启时点击播放离场；状态由 `theme: started/stopped` 日志同步，自动启动、门控和离场结束都会自动回到关。
-- **验证**：`opening: Red line`、`start/stop: Red line goodbye`、`start/stop`（Night road 面板保留/淡出检查）、Night road 入场、动画切换、`test-english` 15、`check-es2017`、`check-node8` 通过；App 版本仍为 **0.3.8**，本分支不发布，待确认后合入/发版。
+- **Loss guard 检查**：切换开场动画会重建主题，第一次统计约有 3.95 MB/s 的瞬时峰值，One light / Night road / Red line 一致，不是 Red line 单独引入；动画稳定阶段 Red line 约 8.7–21.4 KB/s（One light 6.4–13.6、Night road 6.9–14.6），消息量没有增加，日志无 refused / error / loss guard。`RED` shader 5,895 字符，仅比 0.3.8 的 Night road（5,112）多约 783 字符，远低于 0.2.4 触发 loss guard 的重型开场（约 9,300 字符）；没有新增 layer 或定时器。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.9**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
+- **验证**：`opening: Red line`、`start/stop: Red line goodbye`、`start/stop`（Night road 面板保留/淡出检查）、Night road 入场、动画切换、`start: everything an everyday drive shows`、`test-english` 15、`check-es2017`、`check-node8` 通过。
 
 ## 0.3.8 Night road 灯柱与中性页 MERIDIAN
 
@@ -152,7 +154,7 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 1. **Stop the theme you have now.** Open its app, stop it, and turn off its start with the car. Meridian stays off the screen as long as another theme is on it.
 2. **In the car's settings, set Instrument cluster > Central display area to Map view.**
 3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `XWishM8C/meridian-cluster`, pick **Releases**.
-4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.8 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
+4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.9 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
 6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; a fresh install defaults to metric units, a 59 l tank and a 24-hour clock.
 
@@ -289,7 +291,7 @@ node tools/publish.js --dry-run --id meridian_cluster_beta
 
 ## Beta app
 
-`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.8 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
+`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.9 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
 
 Its package is built and published like the official app. The component id is `meridian_cluster_beta`; see [docs/RELEASE-meridian_cluster_beta.md](docs/RELEASE-meridian_cluster_beta.md) for its release text.
 
