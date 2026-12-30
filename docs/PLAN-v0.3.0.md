@@ -19,6 +19,8 @@
 
 0.3.5 Renderer 优先级回退（提交 `6abe184` + `3115bc6`）：0.3.4 的新版 Renderer 优先 socket 在目标车机上不可用。已回退 0.3.4 全部改动（包括 socket 顺序与运行时标签），恢复为旧 `/run/mgu-renderd/renderd.sock` 优先、功能等同 0.3.3；旧 GPU 渲染器继续保留给 `idrive7-apps`。Release 运行 `52671597543` 已发布正式版 **0.3.5**（`meridian_cluster@0.3.5.tgz`）；Beta 仍保持 `0.2.7`。
 
+0.3.6 临时英文模式（提交 `c00f608`）：中文/日文字形问题尚未定位解决（外部开发者版本也出现，怀疑车机 GPU 字体路径）。临时隐藏语言设置项（kit/HMI 都不显示），默认语言改为 `en` 并一次性重置旧保存值，app 与 kit 强制英文；同时 `Stop all` / `Settings history` / `QR log` 的 label/value 改为动态读取，修复从中文启动再切英文后二维码上方 `Settings history` 仍按中文绘制而空白的问题。英文设置页审核通过：26 行（Stop all、22 个可见设置、Welcome name、Settings history、QR log）；新增 `tools/test-english.js` 12 checks。Release 运行 `52674034567` 已发布 **0.3.6**；Beta 仍 `0.2.7`。
+
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
 已实现决定（与初稿的差异）：
