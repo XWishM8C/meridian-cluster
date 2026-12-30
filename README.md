@@ -14,9 +14,16 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
-**当前版本：0.3.3** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
+**当前版本：0.3.5** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
 
 `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。Store 发布包使用简体中文；源码与 bench 保持英文。
+
+## 0.3.5 回退 Renderer 优先级
+
+- **回退 0.3.4 的 socket 优先级改动：** 0.3.4 让 Meridian 优先连接新版 Renderer（`/run/mgu-render/render.sock`），在目标车机上不可用；0.3.5 恢复为优先连接旧的 `/run/mgu-renderd/renderd.sock`，功能等同 0.3.3。
+- **保留旧 GPU 渲染器：** `idrive7-apps` 的 `app.json` 依赖 `idrive7-renderd`，不要删除旧 GPU 渲染器；旧应用继续使用它。
+- **中文/日文设置页**：本版不包含紧凑字体兜底；旧渲染器上的 CJK 图集问题暂不处理，后续单独修复。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.5**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
 
 ## 0.3.3 歌词与音频流修复
 
@@ -114,7 +121,7 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 1. **Stop the theme you have now.** Open its app, stop it, and turn off its start with the car. Meridian stays off the screen as long as another theme is on it.
 2. **In the car's settings, set Instrument cluster > Central display area to Map view.**
 3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `XWishM8C/meridian-cluster`, pick **Releases**.
-4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.3 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
+4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.5 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
 6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; a fresh install defaults to metric units and a 59 l tank, while the clock still starts at 12-hour (set it to 24-hour once if wanted).
 
@@ -251,7 +258,7 @@ node tools/publish.js --dry-run --id meridian_cluster_beta
 
 ## Beta app
 
-`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.3 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
+`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.5 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
 
 Its package is built and published like the official app. The component id is `meridian_cluster_beta`; see [docs/RELEASE-meridian_cluster_beta.md](docs/RELEASE-meridian_cluster_beta.md) for its release text.
 

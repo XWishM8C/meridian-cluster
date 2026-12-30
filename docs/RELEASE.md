@@ -1,3 +1,9 @@
+**Meridian G22 0.3.5 — 回退 Renderer 优先级**
+
+- **回退 0.3.4：** 0.3.4 优先连接新版 Renderer（`/run/mgu-render/render.sock`）的改动在目标车机上不可用；本版改回优先旧的 `/run/mgu-renderd/renderd.sock`，功能等同 0.3.3。
+- **旧 GPU 渲染器：** 保留 `idrive7-renderd` 2.1.20，`idrive7-apps` 应用继续使用；旧版共享字形图集问题本版不处理，后续单独修复。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.5**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
+
 **Meridian G22 0.3.3 — 歌词/长文字滚动、封面恢复与 CarPlay 空流修复**
 
 - **歌词与曲目身份：** 对照 CN-beta 的 `track_tc.js` 补上独立曲目身份；同一曲目的歌词更新、后到的标题/艺术家元数据不会再被当成新歌，不会反复展开音乐大卡；播放器明确清空当前歌词时立即清除旧行；多行歌词串不再拼接。歌词仍只使用播放器通过 CarPlay 发来的当前行，不联网、不做 LRC 时间轴推算。
