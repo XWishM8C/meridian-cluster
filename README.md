@@ -21,6 +21,7 @@ Some things show only when they matter: a tire that loses air, an open door, the
 ## feature/redline（分支，未发布）
 
 - **新增 `Opening animation → Red line`（红线）**：`opening` 选项新增 `red`。转速条 14 格按原型 `STYLES.red.getIn` 的 `fire(i)` 时间逐格点亮，随后光带从右向左扫过（`X = 1480 → 40`），右/左面板按原型时刻生长，字标按 X 裁切后显现；离场按 `STYLES.red.bye` 让 14 格逐格熄灭、左右面板变红并收拢。实现为独立的 `RED` shader（`mode 1` 入场、`mode 2` 离场、`mode 0` 中性页字标），未新增 layer（仍为 63 / 64）。
+  - 标准转速卡在红色转速块下方保持可见（入场/离场都不再隐藏 `REVSCALE`）：红色块是这张未点亮卡片的“苏醒光”，淡出时普通转速条已经就位，不会再在动画结尾突然弹出。
 - **Night road 离场衔接**：左右大面板保留到 2.08s 再淡出到停靠灯柱，随后尾灯按原型变为红色、向后退去；修正此前 `glass` 组在 0.56s 就被隐藏、看起来“所有卡片突然消失”的问题。灯柱/车道线数量、速度、间距不变。
 - **Bench 主题开关**：bench 顶部新增「主题：关/开」开关，直接触发车机的 Start theme / Stop theme。关闭时点击播放开场，开启时点击播放离场；状态由 `theme: started/stopped` 日志同步，自动启动、门控和离场结束都会自动回到关。
 - **验证**：`opening: Red line`、`start/stop: Red line goodbye`、`start/stop`（Night road 面板保留/淡出检查）、Night road 入场、动画切换、`test-english` 15、`check-es2017`、`check-node8` 通过；App 版本仍为 **0.3.8**，本分支不发布，待确认后合入/发版。

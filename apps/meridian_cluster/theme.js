@@ -483,7 +483,6 @@ class Theme {
     if (this.D.road.b[0] !== this.accent[0] || this.D.road.b[1] !== this.accent[1] || this.D.road.b[2] !== this.accent[2]) this.turn('road', this.accent, 200);
     if (keepBrand) this.brand(true);
     else { g.fade.jump(0); g.goal = 0; this.settle(g); }
-    if (this.style === 'red' && keepBrand) this.flag(this.revLayer, true);
     Object.keys(l.moves).forEach((n) => this.still(l, n)); this.all.forEach((x) => this.see(x));
     if (this.kept) { const k = this.kept; this.kept = null; this.cover(k[0], k[1]); } if (bye && this.shown) this.gear(1);
     if (!this.cardDrive) this.stopPump();
@@ -497,7 +496,8 @@ class Theme {
     if (this.style === 'red') {
       // Prototype Red line: the right panel grows while the revs wake alone; the left panel only
       // starts when the sweep light X has crossed 640 px. The blocks, beam and word are in RED.
-      this.flag(this.revLayer, false);
+      // The normal rev card stays underneath: the red blocks are the unlit card's waking light,
+      // and when they fade the ordinary bar is already in place, not a layer that pops in later.
       const ms = light.STYLES.red.IN.ms, rk = [], lk = [];
       for (let m = 0; m <= ms; m += 25) {
         const tt = m / 1000, X = 1480 - 1440 * redGlide(redAt(tt, 1.6, 2.35));
@@ -536,7 +536,6 @@ class Theme {
     if (this.open || this.cardDrive) this.morph(0, true);                // the song card is over; the goodbye fades the glass with the rest
     const off = (names, ms, wait) => names.forEach((n) => this.fade(this.G[n], 0, ms, wait));
     this.bootAt = -1e9; this.quick = false; this.shine(now, 'out', 60);
-    if (this.style === 'red') this.flag(this.revLayer, false);
     off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60); off(['glass'], this.style === 'red' ? 3200 : this.style === 'road' ? 280 : 320, this.style === 'red' ? 0 : this.style === 'road' ? 2140 : 560); off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950);
   }
   /* the goodbye is over at once: the car is started again */
