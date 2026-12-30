@@ -25,6 +25,8 @@
 
 0.3.8 Night road 灯柱与中性页 MERIDIAN（提交 `d8b39f3`）：Night road 最后一对移动灯柱不再按进度提前淡出，停靠灯柱点亮值 0.6、顶部 142q 对齐面板上沿，离场尾灯颜色统一；灯柱 6 对、车道线 18 条、速度/间距不变。中性页 MERIDIAN 在 Night road 和 One light 下都改用烘焙 54px word 字标（`Q.title` 隐藏）；`Q.title` 仍用于 Welcome! 名字和音频标题，layer 仍为 63/64。右灯柱 `u_c` 在 apply 前按当前发动机温度解析并持续同步：冷机冰蓝、暖机铜色。bench/eyes 识别烘焙字标为 big.title MERIDIAN。验证：定向测试通过，并行 bench 因本机 EPERM/时序抖动未完整通过（失败项单独复跑通过）；CI 与 Release 通过。Release 运行 `52713283312` 已发布 **0.3.8**（`meridian_cluster@0.3.8.tgz`）；Beta 仍 `0.2.7`。
 
+0.3.9 Red line 与 Night road 离场（提交 `1dc2350`、`367723c`）：新增 Red line 开场/离场（独立 RED shader，1–7 数字与 14 格共用 `revFire`，离场隐藏实时转速卡、大卡先变红再按原型 `dim` 淡出）；Night road 离场大卡保留到 2.08s；bench 新增主题开关，修正 24 小时制测试。Loss guard 检查：切换主题首帧约 3.95 MB/s（三种开场一致），稳定动画 Red line 约 8.7–21.4 KB/s，无新增 layer/定时器，RED 5,895 字符（0.2.4 重型开场约 9,300），无 refused/error/loss guard。验证：定向 Red/Night/start 测试、check-es2017/node8、test-english 15、test-i18n 114、CI 通过；本地 test-release 因 Windows 无 gcc 未完成，GitHub CI 通过。Release 运行 `52763906416` 已发布 **0.3.9**（`meridian_cluster@0.3.9.tgz`）；Beta 仍 `0.2.7`。
+
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
 已实现决定（与初稿的差异）：
