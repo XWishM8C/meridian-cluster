@@ -101,7 +101,7 @@ class Theme {
     this.litAt = null; this.trouble = '';                       // since when the cluster is lit, and what the service holds against an app after the cluster went dark
     this.hosted = ''; this.spot = MAP; this.shadeZ = 2; this.shadeRect = null; this.mapper = { at: 0, there: true }; this.map = null; this.mapAt = -1e9; this.message = false; this.messageAt = 0; this.hole = false;
     this.last = { n: null, fast: false, three: false, over: false, rpm: 0, near: 0, fill: -1, dx: 0 }; this.V = null; this.e = new Fade(0); this.open = false; this.up = new Fade(0); this.loud = false; this.beat = false;
-    this.accent = C.copper; this.navAccent = C.copper; this.leftAccent = C.copper; this.leftGlassColor = C.copper; this.lampColor = of(COLORS.SILVER);
+    this.accent = C.copper; this.navAccent = C.copper; this.leftAccent = C.copper; this.leftGlassColor = C.copper; this.leftPanelColor = C.copper; this.palette = null; this.paletteTo = null; this.lampColor = of(COLORS.SILVER);
     this.play = null; this.warm = null; this.states = new Map(); this.there = 0; this.onAt = 0; this.left = false; this.gearAt = 0; this.kept = null; this.cut = false;      // cut: BMW has taken the screen back in the middle of the welcome. play: the light, { name: 'in' or 'out', at: when it began, 0 while it waits }
     this.forceGreet = false; this.forcePlay = false;             // one-shot: play the welcome light even when the car is not boarding (Start theme / opening preview)
     this.hintTop = false;                                       // the hint line is currently the top content toast
@@ -384,7 +384,7 @@ class Theme {
 
     // The animation runs above the panels. The same layer becomes a static backdrop for the greeting.
     const roadStyle = this.style === 'road', redStyle = this.style === 'red';
-    this.lamp = E(G.light, roadStyle ? S.NIGHT : redStyle ? S.RED : S.LIGHT, roadStyle ? light.STYLES.road.IN.box : redStyle ? light.STYLES.red.IN.box : light.IN.box, { z: 20, others: 15, cell: 'word', u: Object.assign({ u_soft: A.cells.wordsoft, u_c: C.copper, u_line: [0, 0, 622, 0], u_beam: [0, 1, 5, 0], u_glow: [1, 0, 0, 1] }, roadStyle ? { u_mode: [0], u_road: [0, 0, 0, 0] } : redStyle ? { u_mode: [0], u_red: [0, 0, 0, 0], u_rcell: A.cells.revs } : { u_ray: [0, 0, 0, 0] }) });
+    this.lamp = E(G.light, roadStyle ? S.NIGHT : redStyle ? S.RED : S.LIGHT, roadStyle ? light.STYLES.road.IN.box : redStyle ? light.STYLES.red.IN.box : light.IN.box, { z: 20, others: 15, cell: 'word', u: Object.assign({ u_soft: A.cells.wordsoft, u_c: C.copper, u_brand: [0], u_line: [0, 0, 622, 0], u_beam: [0, 1, 5, 0], u_glow: [1, 0, 0, 1] }, roadStyle ? { u_mode: [0], u_road: [0, 0, 0, 0] } : redStyle ? { u_mode: [0], u_red: [0, 0, 0, 0], u_rcell: A.cells.revs } : { u_ray: [0, 0, 0, 0] }) });
     cr.link(this.lamp.ref, 'u_greetingAlpha', G.quiet.value);
 
     const play = (name) => (keys) => { const d = this.D[name]; d.anim = this.cr.animate(d.ref, { property: 'value', keys, interp: 'linear', anim: d.anim }); };
@@ -456,6 +456,7 @@ class Theme {
     if (this.branding === on && this.brandBaked === wantBaked) return;
     this.branding = on; this.brandBaked = wantBaked;
     this.cr.set(l.ref, { z: on ? 4 : 20, others_fps: on ? 0 : 15 });
+    this.uniform(l, 'u_brand', [on ? 1 : 0]);
     if (wantBaked) {
       // The neutral MERIDIAN page uses the opening animation's baked 54 px word cell, not the
       // smaller dynamic T1 layout. Mode 0 of NIGHT keeps the face and its wordsoft halo lit.
@@ -465,6 +466,7 @@ class Theme {
       this.uniform(l, 'u_soft', cells.wordsoft);
       this.place(l, 340, 250, 1240, 410);
       const M = this.motion('in'); this.setLight(M, M.ms);
+      this.uniform(l, 'u_c', this.accent);
       this.uniform(l, 'u_glow', [0, 0.95, 0, 0]);
       if (this.style === 'road' || this.style === 'red') this.uniform(l, 'u_mode', [0]);
       return;
@@ -475,7 +477,7 @@ class Theme {
     this.uniform(l, 'u_soft', on ? [0, 0, SOFT_W, SOFT_H] : cells.wordsoft);
     if (on) {
       this.place(this.lamp, 340, 250, 1240, 410); // word and the whole floor halo down to the native gear line (660); the rest is transparent
-      const M = this.motion('in'); this.setLight(M, M.ms); if (this.style === 'road' || this.style === 'red') this.uniform(this.lamp, 'u_mode', [0]);
+      const M = this.motion('in'); this.setLight(M, M.ms); this.uniform(this.lamp, 'u_c', this.accent); if (this.style === 'road' || this.style === 'red') this.uniform(this.lamp, 'u_mode', [0]);
     }
   }
   dim(keepBrand) {
@@ -682,15 +684,34 @@ class Theme {
     if (V.cruise) { const set = V.cruise.num[0] !== '1' && V.cruise.num.length > 2 ? 'n27' : 'n33'; this.write(this.cruise, L.line([[0, set, L.icon('set')], [4, set, L.put(set, V.cruise.num)]])); this.tint(this.cruise, V.cruise.on ? C.green : C.dim); }
     this.fade(G.cruise, V.cruise ? 1 : 0, 300);
 
-    // the accent of the theme: copper by default, or the drive mode's color when the settings ask for it
+    // the accent of the theme: copper by default, or the drive mode's color when the settings ask for it.
+    // The mode switch passes through several modes before feed.js commits it; once it does, fade the
+    // whole palette (panel, left card, bars, dusk and text) over the same time scale as the cards.
     const accent = of(V.accent || COLORS.COPPER), nav = of(V.navColor || V.accent || COLORS.COPPER);
-    this.accent = accent; this.navAccent = nav;
-    this.leftAccent = of(V.leftAccent || V.accent || COLORS.COPPER); this.leftGlassColor = of(V.leftGlass || V.navColor || V.accent || COLORS.COPPER);
-    this.uniform(this.glassL, 'u_c', of(V.leftPanel || V.accent || COLORS.COPPER));
+    const pal = {
+      accent, nav,
+      leftAccent: of(V.leftAccent || V.accent || COLORS.COPPER),
+      leftGlass: of(V.leftGlass || V.navColor || V.accent || COLORS.COPPER),
+      leftPanel: of(V.leftPanel || V.accent || COLORS.COPPER)
+    };
+    if (!this.paletteTo || Object.keys(pal).some((k) => !same(pal[k], this.paletteTo[k]))) {
+      if (this.paletteTo) this.palette = { from: { accent: this.accent, nav: this.navAccent, leftAccent: this.leftAccent, leftGlass: this.leftGlassColor, leftPanel: this.leftPanelColor }, to: pal, t: now, ms: 1200 };
+      this.paletteTo = pal;
+    }
+    let shown = pal;
+    if (this.palette) {
+      const k = inOut(clamp((now - this.palette.t) / this.palette.ms, 0, 1));
+      if (k >= 1) this.palette = null;
+      else shown = { accent: mixC(this.palette.from.accent, this.palette.to.accent, k), nav: mixC(this.palette.from.nav, this.palette.to.nav, k), leftAccent: mixC(this.palette.from.leftAccent, this.palette.to.leftAccent, k), leftGlass: mixC(this.palette.from.leftGlass, this.palette.to.leftGlass, k), leftPanel: mixC(this.palette.from.leftPanel, this.palette.to.leftPanel, k) };
+    }
+    this.accent = shown.accent; this.navAccent = shown.nav;
+    this.leftAccent = shown.leftAccent; this.leftGlassColor = shown.leftGlass; this.leftPanelColor = shown.leftPanel;
+    if (this.branding) this.uniform(this.lamp, 'u_c', this.accent);
+    this.uniform(this.glassL, 'u_c', this.leftPanelColor);
     if (!this.last.fast) this.turn('road', accent, this.V ? 800 : 0);
     this.turn('navAccent', nav, this.V ? (V.navColor === V.light ? 1500 : 800) : 0);
-    this.uniform(this.dusk, 'u_c', accent); if (!V.notice) this.uniform(this.card.glass, 'u_c', accent);
-    this.uniform(this.bar, 'u_f', accent); this.uniform(this.quiet.bar, 'u_f', accent);
+    this.uniform(this.dusk, 'u_c', this.accent); if (!V.notice) this.uniform(this.card.glass, 'u_c', this.accent);
+    this.uniform(this.bar, 'u_f', this.accent); this.uniform(this.quiet.bar, 'u_f', this.accent);
 
     // right panel
     if (V.oil) this.write(this.oil.num, L.put('n37', V.oil.num) + u('temp', 'n37', '°F', '°C')); if (V.water) this.write(this.water.num, L.put('n37', V.water.num) + u('temp', 'n37', '°F', '°C'));
