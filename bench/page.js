@@ -300,6 +300,28 @@
       replayStatus.textContent = '未能播放，请重试。'; line('error', 'Welcome preview: ' + e.message);
     } finally { replay.disabled = false; }
   };
+  /* Start/Stop theme: the same action as the car's Start theme / Stop theme button.
+   * themeOn comes from the app's own "theme: started/stopped" log, so autostart, doors and
+   * the goodbye still take it back to off by themselves. */
+  const themeToggle = $('toggle-theme');
+  let themeIsOn = false;
+  const paintTheme = (on) => {
+    themeIsOn = !!on;
+    themeToggle.textContent = themeIsOn ? '主题：开（点击停止）' : '主题：关（点击启动）';
+    themeToggle.setAttribute('aria-pressed', String(themeIsOn));
+  };
+  async function syncTheme() {
+    try { const s = await (await fetch('/state')).json(); if (s.app === 'running' || !themeIsOn) paintTheme(!!s.themeOn); } catch (e) { /* the app may be restarting */ }
+  }
+  themeToggle.onclick = async () => {
+    if (themeToggle.disabled) return;
+    themeToggle.disabled = true; themeToggle.textContent = '主题切换中…';
+    try { await post('/app', { click: 'BTN_TOGGLE' }); await new Promise((ok) => setTimeout(ok, 300)); await syncTheme(); }
+    catch (e) { line('error', 'Theme toggle: ' + e.message); }
+    finally { themeToggle.disabled = false; if (!themeIsOn) paintTheme(false); }
+  };
+  paintTheme(false); syncTheme(); setInterval(syncTheme, 1000);
+
   function controls() {
     const bar = $('bar'); bar.textContent = '';
     const group = (name, items) => { const d = document.createElement('div'), l = document.createElement('label'); l.textContent = name; d.append(l); items.forEach(([s, f, on]) => { const b = document.createElement('button'); b.textContent = s; if (on) b.className = 'on'; b.onclick = f; d.append(b); }); bar.append(d); };

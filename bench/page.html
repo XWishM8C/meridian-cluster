@@ -14,7 +14,9 @@
   #stage canvas[hidden] { display: none; }
   #preview-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px 0; }
   #replay-welcome { border-color: #b0805d; }
-  #replay-welcome:disabled { opacity: .65; cursor: wait; }
+  #replay-welcome:disabled, #toggle-theme:disabled { opacity: .65; cursor: wait; }
+  #toggle-theme[aria-pressed="true"] { background: #dfe4ea; color: #14161a; border-color: #dfe4ea; }
+  #toggle-theme[aria-pressed="false"] { border-color: #6b7785; }
   #welcome-status { color: #aab4bf; }
   #bar { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 16px; align-items: center; }
   #bar div { display: flex; gap: 6px; align-items: center; }
@@ -43,7 +45,7 @@
 </head>
 <body>
 <div id="stage"><canvas id="under" width="1920" height="720"></canvas><canvas id="app" width="1920" height="720"></canvas><canvas id="proto" width="1920" height="720" hidden></canvas><canvas id="top" width="1920" height="720"></canvas></div>
-<div id="preview-tools" lang="zh-CN"><button type="button" id="replay-welcome">播放开场 → 欢迎页</button><span id="welcome-status" role="status">模拟驻车、无投屏和音频：欢迎语结束后持续显示欢迎页。</span></div>
+<div id="preview-tools" lang="zh-CN"><button type="button" id="replay-welcome">播放开场 → 欢迎页</button><button type="button" id="toggle-theme" aria-pressed="false" title="等同车机上的 Start theme / Stop theme：关闭时启动主题播放开场，开启时停止主题播放离场">主题：关</button><span id="welcome-status" role="status">模拟驻车、无投屏和音频：欢迎语结束后持续显示欢迎页。</span></div>
 <div id="manual" lang="zh-CN">
   <div id="manual-status"></div>
   <div class="mcard">

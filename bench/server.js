@@ -57,7 +57,7 @@ if (process.env.REAL_SERVICE) {
 }
 
 /* ---------- the app ---------- */
-let app = null, appState = 'stopped', settings = null, soft = null, said = {}, load = null, gone = [], noScreens = false, wasOn = 0, node = '', wheelHeld = false;
+let app = null, appState = 'stopped', settings = null, soft = null, said = {}, load = null, gone = [], noScreens = false, wasOn = 0, node = '', wheelHeld = false, themeOn = false;
 function build() {
   const r = spawnSync(PYTHON, ['kit/tools/build.py', '--preview-only', ID], { cwd: ROOT, encoding: 'utf8' });
   fs.rmSync(path.join(ROOT, 'kit', 'tools', '__pycache__'), { recursive: true, force: true });
@@ -68,15 +68,15 @@ function start() {
   if (app) return;
   const env = Object.assign({}, process.env, { HUD_CLUSTER_SOCKET: SOCKET, MERIDIAN_COVERS: COVERS, MERIDIAN_MAP_DIR: MAPDIR, MERIDIAN_MAP_PLAN: path.join(MAPDIR, 'inmem-carplay.plan'), MGU_PANIC_DIR: TMP, REAL_SERVICE: '', BMW_GONE: gone.join(','), NO_SCREENS: noScreens ? '1' : '' });
   const p = fork(path.join(__dirname, 'run-app.js'), [path.join(ROOT, 'dist', ID), path.join(TMP, 'data')], { cwd: TMP, env, execPath: process.env.APP_NODE || process.execPath, stdio: ['ignore', 'inherit', 'inherit', 'ipc'], execArgv: process.env.BENCH_GC ? ['--expose-gc'] : [] });
-  app = p; appState = 'running'; wasOn = Date.now(); said = {};
+  app = p; appState = 'running'; wasOn = Date.now(); said = {}; themeOn = false;
   p.on('message', (m) => {
-    if (m.t === 'log') say(m.l, m.s);
+    if (m.t === 'log') { if (m.s === 'theme: started') themeOn = true; else if (/^theme: stopped/.test(m.s)) themeOn = false; say(m.l, m.s); }
     else if (m.t === 'wheelHeld') wheelHeld = m.on;
     else if (m.t === 'ready') say('info', 'the app runs on Node ' + (node = m.node));
     else if (m.t === 'query') { const v = car.query(); setTimeout(() => { if (p.connected) p.send({ t: 'reply', id: m.id, v }); }, 30); } else if (m.t === 'settings') { settings = { schema: m.schema, values: m.values }; tell('settings', settings); } else if (m.t === 'load') load = m; else if (m.t === 'soft') { soft = m.png; said = m.said; tell('soft', { png: m.png }); }
   });
   p.on('error', (e) => { if (e.code !== 'EPIPE' && e.code !== 'ERR_IPC_CHANNEL_CLOSED') say('error', 'the app: ' + e.message); });      // it ended while something was on its way to it
-  p.on('exit', (code, sig) => { if (app === p) { app = null; wheelHeld = false; } appState = 'ended, code ' + code + (sig ? ' ' + sig : ''); say(code ? 'error' : 'info', 'the app ' + appState); tell('app', { s: appState }); });
+  p.on('exit', (code, sig) => { if (app === p) { app = null; wheelHeld = false; themeOn = false; } appState = 'ended, code ' + code + (sig ? ' ' + sig : ''); say(code ? 'error' : 'info', 'the app ' + appState); tell('app', { s: appState }); });
   car.resend();
 }
 const toApp = (m) => { if (app && app.connected) app.send(m); };
@@ -104,7 +104,7 @@ const json = (res, o) => { res.writeHead(200, { 'content-type': TYPE.json, 'cach
 const body = (req) => new Promise((ok) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => ok(Buffer.concat(b))); });
 const SAVE = [path.join(__dirname, 'shots'), path.join(__dirname, 'covers'), path.join(ROOT, 'apps', ID, 'art')], ICON = path.join(ROOT, 'apps', ID, 'icon.png');
 
-const state = () => ({ app: appState, node, stats, map: render.map, hosting: render.scene.hosting('map'), refused: refused.slice(-60), truth: car.truth, scene: car.name, still: !!car.frozen, settings, gone, down, tmp: TMP, up: app ? Date.now() - wasOn : 0 });
+const state = () => ({ app: appState, node, stats, map: render.map, hosting: render.scene.hosting('map'), refused: refused.slice(-60), truth: car.truth, scene: car.name, still: !!car.frozen, settings, gone, down, tmp: TMP, up: app ? Date.now() - wasOn : 0, themeOn });
 
 const POST = {
   car(o) {                                     // { scene } { event } { hold } { still } { go: like still, but only what changes } { set } { raw: [[interface, field, value], ...] }
