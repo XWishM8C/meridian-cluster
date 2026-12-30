@@ -174,6 +174,7 @@ const REVSCALE = make('revs', LEAN + OVER + EASE + SOFT + ART + 'uniform float u
   '    over(o, c, clamp(3.32 - abs(n), 0.0, 1.0) * step(0.0, y) * step(y, 74.0));\n' +
   '  }\n' +
   '  }\n' +
+  '  if (u_redline >= 0.0) o *= clamp((u_redline - 1.6) / 0.4, 0.0, 1.0);\n' +
   '  gl_FragColor = o * u_a;\n}\n');
 
 /* a temperature: its icon, a scale in three parts (cold, right, hot), a leaning marker. u_z: how bright each part is, u_at: the marker, 0 to 1,
@@ -505,17 +506,19 @@ const RED = make('red line', ART + LEAN + SPAN + GRAIN + 'uniform vec4 u_line, u
   '    float m = clamp((l - 2.0) * N + 0.5, 0.0, 1.0) * clamp((26.5 - l) * N + 0.5, 0.0, 1.0) * span(y, 0.0, 58.0);\n' +
   '    o += c * clamp(a.x, 0.0, 1.0) * m + RED * 0.22 * clamp(a.x, 0.0, 1.0) * clamp(a.y, 0.0, 1.0) * cube(length(vec2((l - 14.25) / 30.0, (y - 29.0) / 46.0)));\n' +
   '  }\n' +
-  '  for (int k = 1; k < 8; k++) {\n' +
-  '    float v = float(k), a = mode < 1.5 ? blockIn(t, v * 2.0 - 1.0).x : blockOut(t, v * 2.0 - 1.0).x;\n' +
-  '    if (a <= 0.003) continue;\n' +
-  '    vec2 ps = p - vec2(1437.0, 416.0);\n' +
-  '    if (ps.x >= 25.0 + (v - 1.0) * 57.0 && ps.x < 25.0 + v * 57.0 && ps.y >= 0.0 && ps.y < 30.0)\n' +
-  '      o += vec3(1.0, 0.5412, 0.4863) * clamp(a, 0.0, 1.0) * rat(ps);\n' +
+  // The label atlas is one strip. Gate each pixel by the number it belongs to before
+  // sampling, exactly as the standard card does. A per-label 57px rectangle would drag the
+  // left half of the next glyph into this number's rectangle even when that number is off.
+  '  vec2 ps = p - vec2(1437.0, 416.0);\n' +
+  '  if (ps.x >= 25.0 && ps.x < 25.0 + 7.0 * 57.0 && ps.y >= 0.0 && ps.y < 30.0) {\n' +
+  '    float v = floor((ps.x + 3.5) / 57.0) + 1.0;\n' +
+  '    float a = mode < 1.5 ? blockIn(t, v * 2.0 - 1.0).x : blockOut(t, v * 2.0 - 1.0).x;\n' +
+  '    o += vec3(1.0, 0.5412, 0.4863) * clamp(a, 0.0, 1.0) * rat(ps);\n' +
   '  }\n' +
   '}\n' +
   'void main() {\n' +
   '  vec2 p = u_r.xy + v_uv * u_r.zw;\n' +
-  '  vec3 o = vec3(0.0); float alpha = 0.0;\n' +
+  '  vec3 o = vec3(0.0);\n' +
   '  if (u_mode < 0.5) {\n' +
   '    float X = abs(p.x - 960.0), h = 624.0 - p.y;\n' +
   '    if (u_glow.z + u_glow.y > 0.0) {\n' +
@@ -526,12 +529,6 @@ const RED = make('red line', ART + LEAN + SPAN + GRAIN + 'uniform vec4 u_line, u
   '  } else {\n' +
   '    float t = u_red.x, X = u_red.y, run = u_red.z;\n' +
   '    if (u_mode < 1.5) {\n' +
-  '      float r = 1.0 - atv(t, 1.6, 2.1), shut = r;\n' +
-  '      if (run < 1.0) {\n' +
-  '        float g = clamp((p.x - (X - 40.0)) / 210.0, 0.0, 1.0);\n' +
-  '        shut = max(shut, 1.0 - g);\n' +
-  '      }\n' +
-  '      alpha = shut;\n' +
   '      float fll = pul(t, 1.44, 0.3), lh = atv(X, 640.0, 440.0);\n' +
   '      o += EMBER * ((0.3 * sm(t, 0.2, 1.4) + 0.3 * fll) * (1.0 - sm(t, 1.9, 2.7))) * cube(length((p - vec2(1610.0, 520.0)) / vec2(620.0, 330.0)));\n' +
   '      o += EMBER * (0.34 * lh * (1.0 - sm(t, 2.15, 3.1))) * cube(length((p - vec2(420.0, 520.0)) / vec2(560.0, 300.0)));\n' +
@@ -553,6 +550,6 @@ const RED = make('red line', ART + LEAN + SPAN + GRAIN + 'uniform vec4 u_line, u
   '    }\n' +
   '  }\n' +
   '  o += (u_line.xyz + u_beam.xyz + u_ray.xyz + u_road.xyz + u_c) * 0.000001;\n' +
-  '  gl_FragColor = vec4(o, alpha) * u_a;\n}\n');
+  '  gl_FragColor = vec4(o, 0.0) * u_a;\n}\n');
 
 module.exports = { PANEL, CARD, CARD_M, GFORCE, REVSCALE, HEAT, SIGN, CAR, DARK, PLATE, COVER, BAR, CALL, MEDIA, SHADE, BACKDROP, BACK, VEIL, LIGHT, NIGHT, RED };

@@ -68,7 +68,7 @@ const r4 = (v) => Math.round(v * 1e4) / 1e4, fine = (v) => Number(v.toPrecision(
 /* a fade that waits first, in straight pieces: a third of the keys the service would make of it */
 const bend = (k, wait) => { const a = k[0][1], b = k[k.length - 1][1], ms = k[k.length - 1][0] - wait, K = [[0, a]]; for (let i = 0; i <= 10; i++) K.push([wait + Math.round(ms * i / 10), r4(a + (b - a) * inOut(i / 10))]); return K; };
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-const redAt = (t, a, b) => clamp((t - a) / (b - a), 0, 1), redSoft = (k) => inOut(clamp(k, 0, 1)), redGlide = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2);
+const redAt = (t, a, b) => clamp((t - a) / (b - a), 0, 1), redSoft = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, redGlide = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2);
 const REDC = [1, 0.2745, 0.2196], mixC = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 /* Red line goodbye: the panels stay lit red while the blocks start to go, then dim exactly as the
  * prototype's sum over the blocks that have already left. */
@@ -486,6 +486,7 @@ class Theme {
     if (this.D.road.b[0] !== this.accent[0] || this.D.road.b[1] !== this.accent[1] || this.D.road.b[2] !== this.accent[2]) this.turn('road', this.accent, 200);
     if (keepBrand) this.brand(true);
     else { g.fade.jump(0); g.goal = 0; this.settle(g); }
+    if (this.style === 'red' && keepBrand) this.cr.set(this.veil.ref, { z: 1 });
     Object.keys(l.moves).forEach((n) => this.still(l, n)); this.all.forEach((x) => this.see(x));
     if (this.kept) { const k = this.kept; this.kept = null; this.cover(k[0], k[1]); } if (bye && this.shown) this.gear(1);
     if (!this.cardDrive) this.stopPump();
@@ -499,17 +500,29 @@ class Theme {
     if (this.style === 'red') {
       // Prototype Red line: the right panel grows while the revs wake alone; the left panel only
       // starts when the sweep light X has crossed 640 px. The blocks, beam and word are in RED.
-      // The normal rev card stays underneath: the red blocks are the unlit card's waking light,
-      // and when they fade the ordinary bar is already in place, not a layer that pops in later.
-      this.flag(this.revLayer, true);
+      // Only the red labels may be visible while the cells wake. The ordinary rev card is hidden
+      // until its 1.6 s wipe-in because its labels ease in with u_grow and would otherwise show
+      // ahead of the cells. setLight brings it back at 1.6 s.
+      this.flag(this.revLayer, false); this.redRevsOn = false;
+      // The map's host sits above the panel glass in this app. Raise the existing black veil above
+      // it (but below the glass) for this opening: the prototype paints its black field under the
+      // growing cards, not over them. The map and HUD therefore stay hidden while the cards grow.
+      this.cr.set(this.veil.ref, { z: 7 });
       const ms = light.STYLES.red.IN.ms, rk = [], lk = [];
+      // The renderer animation starts now, but the shader's u_red t starts at play.at (after LEAD).
+      // Keep the same lead on both so panel grow and blocks read the same clock.
       for (let m = 0; m <= ms; m += 25) {
         const tt = m / 1000, X = 1480 - 1440 * redGlide(redAt(tt, 1.6, 2.35));
-        rk.push([m, r4(redSoft(redAt(tt, 0.15, 1.4)))]); lk.push([m, r4(redSoft(redAt(X, 640, 440)))]);
+        rk.push([LEAD + m, r4(redSoft(redAt(tt, 0.15, 1.4)))]); lk.push([LEAD + m, r4(redSoft(redAt(X, 640, 440)))]);
       }
-      d.a = [0]; d.b = [rk[rk.length - 1][1]]; d.t = t; d.ms = ms; d.linear = true; d.anim = this.cr.animate(d.ref, { property: 'value', keys: rk, interp: 'linear', anim: d.anim });
-      L.a = [0]; L.b = [lk[lk.length - 1][1]]; L.t = t; L.ms = ms; L.linear = true; L.anim = this.cr.animate(L.ref, { property: 'value', keys: lk, interp: 'linear', anim: L.anim });
-      this.sweepTill = 0; this.bootAt = t; return;
+      d.a = [0]; d.b = [rk[rk.length - 1][1]]; d.t = t; d.ms = LEAD + ms; d.linear = true; d.anim = this.cr.animate(d.ref, { property: 'value', keys: rk, interp: 'linear', anim: d.anim });
+      L.a = [0]; L.b = [lk[lk.length - 1][1]]; L.t = t; L.ms = LEAD + ms; L.linear = true; L.anim = this.cr.animate(L.ref, { property: 'value', keys: lk, interp: 'linear', anim: L.anim });
+      // The red cells load left-to-right and then leave right-to-left (the prototype's round trip).
+      // The ordinary bar must wait at zero for that, then load from zero to the real rpm, just as
+      // the other openings' final sweep does. Without this reset a running car's revs are already
+      // in D.rpm and pop straight to the live position when the rev layer turns on at 1.6 s.
+      r.a = [0]; r.b = [0]; r.ms = 0; this.fix(r); this.glide.stop(); this.glide.from(0);
+      this.sweepTill = t + 2750; this.bootAt = t; return;
     }
     const keys = [[0, 0], [LEAD + 2450, 0]], S = (k) => k * k * (3 - 2 * k);
     for (let i = 1; i <= 24; i++) keys.push([LEAD + 2450 + i * 50, r4(7 * S(i <= 12 ? i / 12 : 2 - i / 12))]);
@@ -546,13 +559,14 @@ class Theme {
       // 1. Hide the live rev card: its white bar/needle belong to driving, not this goodbye; the
       //    red blocks and their labels are the only rev animation.
       this.flag(this.revLayer, false);
+      this.cr.set(this.veil.ref, { z: 7 });
       // 2. Keep both cards whole and turn them red before anything starts fading.
       this.turn('engine', REDC, 450); this.turn('road', REDC, 450);
       this.glassL.moves.u_c = this.cr.animate(this.glassL.ref, { property: 'uniform', name: 'u_c', keys: [[0, ...C.copper], [450, ...REDC]], interp: 'linear', anim: this.glassL.moves.u_c });
       // 3. Only when blocks begin to leave (~0.82 s) do the panels dim, with the prototype sum.
-      const g = this.G.glass, ms = light.STYLES.red.OUT.ms, keys = [];
-      for (let m = 0; m <= ms; m += 25) keys.push([m, r4(redDim(m / 1000))]);
-      g.goal = 0; g.fade.a = 1; g.fade.b = 0; g.fade.t = now; g.fade.ms = ms; g.busy = true;
+      const g = this.G.glass, ms = light.STYLES.red.OUT.ms, keys = [[0, 1]];        // red blocks start at play.at = now + 60
+      for (let m = 0; m <= ms; m += 25) keys.push([60 + m, r4(redDim(m / 1000))]);
+      g.goal = 0; g.fade.a = 1; g.fade.b = 0; g.fade.t = now + 60; g.fade.ms = ms; g.busy = true;
       g.anim = this.cr.animate(g.value, { property: 'value', keys, interp: 'linear', anim: g.anim });
     } else off(['glass'], this.style === 'road' ? 280 : 320, this.style === 'road' ? 2140 : 560);
     off(['quiet', 'scene'], 300, 950); this.fade(this.G.veil, 1, 300, 950);
@@ -940,7 +954,14 @@ class Theme {
     if (t >= d.m.ms) { this.lightDrive = null; return false; }
     return true;
   }
-  setLight(M, t) { const v = M.f(clamp(t, 0, M.ms) / 1000); Object.keys(v).forEach((n) => { if (this.style === 'road' && n === 'u_ray') return; this.uniform(this.lamp, n, v[n]); }); if (this.style === 'red') this.uniform(this.revLayer, 'u_redline', [this.play && this.play.name === 'in' ? clamp(t, 0, M.ms) / 1000 : -1]); }
+  setLight(M, t) {
+    const v = M.f(clamp(t, 0, M.ms) / 1000); Object.keys(v).forEach((n) => { if (this.style === 'road' && n === 'u_ray') return; this.uniform(this.lamp, n, v[n]); });
+    if (this.style === 'red') {
+      const tt = this.play && this.play.name === 'in' ? clamp(t, 0, M.ms) / 1000 : -1;
+      this.uniform(this.revLayer, 'u_redline', [tt]);
+      if (tt >= 0) { const on = tt >= 1.6; if (this.redRevsOn !== on) { this.redRevsOn = on; this.flag(this.revLayer, on); } }
+    }
+  }
 
   /* the card's glass: it comes up with the song, or a little way with what is wrong with the car */
   lift(on, now) {
