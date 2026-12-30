@@ -1,10 +1,3 @@
-**Meridian G22 0.3.4 — 优先使用新版 Renderer，修复中文/日文设置页与运行时标签**
-
-- **设置页中文/日文空白：** 原因是旧 GPU 渲染器（`idrive7-renderd` 2.1.20）的共享字形图集容纳不下 0.3.0 之后增大的 `cjk`/`ja` 字体（各 1024×1068，切成 3 个 GPU page；英文小图集和仪表域不受影响）。新 Renderer 0.8.9 使用分页图集并回收。
-- **Renderer 优先级：** Meridian 现在先连接 `/run/mgu-render/render.sock`，再回退旧的 `/run/mgu-renderd/renderd.sock`；安装新版 Renderer 0.8.9 后 Meridian 立即使用新版。旧版 `idrive7-renderd` 不要删除，`idrive7-apps` 的应用依赖它，可同时运行并由它继续服务。
-- **运行时标签修复：** `Stop all`、`Settings history` 的 label 改为动态读取，运行时切换中文/日文后即时更新，不再固定在启动时的语言。
-- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.4**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
-
 **Meridian G22 0.3.3 — 歌词/长文字滚动、封面恢复与 CarPlay 空流修复**
 
 - **歌词与曲目身份：** 对照 CN-beta 的 `track_tc.js` 补上独立曲目身份；同一曲目的歌词更新、后到的标题/艺术家元数据不会再被当成新歌，不会反复展开音乐大卡；播放器明确清空当前歌词时立即清除旧行；多行歌词串不再拼接。歌词仍只使用播放器通过 CarPlay 发来的当前行，不联网、不做 LRC 时间轴推算。

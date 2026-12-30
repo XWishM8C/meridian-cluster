@@ -23,9 +23,8 @@ const EventEmitter = require('events');
 const rec = require('./record');
 
 // the Store's renderer (mgu-render) first, then the community socket (an older renderer, or mgu-render's
-// link): an older renderer (e.g. idrive7-renderd 2.1.20) still installed beside mgu-render must not take
-// Meridian's connection. Both can run: the older one keeps serving the idrive7-apps applications.
-const SOCKETS = process.env.MGU_RENDERD_SOCKET ? [process.env.MGU_RENDERD_SOCKET] : ['/run/mgu-render/render.sock', '/run/mgu-renderd/renderd.sock'];
+// link): an older renderer still installed beside mgu-render never gets the apps
+const SOCKETS = process.env.MGU_RENDERD_SOCKET ? [process.env.MGU_RENDERD_SOCKET] : ['/run/mgu-renderd/renderd.sock', '/run/mgu-render/render.sock'];
 const SOCKET = SOCKETS[0];
 // (a Windows named pipe, the emulator's renderer on a PC (kit/tools/emu.js), is no file stat() can call a socket:
 // without this the app finds no renderer, draws in software and gets no touch)

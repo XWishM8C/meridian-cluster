@@ -200,8 +200,7 @@ function kitRows(o) {
     let stopArmed = 0;
     const panic = o.panic;
     const stopRow = {
-        // Getters: the runtime language can change while the app stays open; labels must follow it.
-        get label() { return word('Stop all', '全部停止', 'すべて停止'); }, color: RED,
+        label: word('Stop all', '全部停止', 'すべて停止'), color: RED,
         value: () => (panic.on ? word('On (from ' + panic.by + '): press to resume', '已开启（来自 ' + panic.by + '）：按下以恢复', 'オン（' + panic.by + ' より）：押して再開') : Date.now() - stopArmed < 5000 ? word('Press again to stop every app', '再次按下以停止所有应用', 'もう一度押すとすべてのアプリを停止') : word('Stops every app\'s work on the car', '停止所有应用在车辆上的工作', 'すべてのアプリの車両に対する処理を停止します')),
         open: () => {
             if (panic.on) { panic.set(false); return null; }
@@ -211,7 +210,7 @@ function kitRows(o) {
             return null;
         },
     };
-    const historyRow = { get label() { return word('Settings history', '设置历史', '設定履歴'); }, value: () => o.saved().history().length + word(' changes kept', ' 条更改已保存', ' 件の変更を保存'), open: () => historySheet(o.saved()) };
+    const historyRow = { label: word('Settings history', '设置历史', '設定履歴'), value: () => o.saved().history().length + word(' changes kept', ' 条更改已保存', ' 件の変更を保存'), open: () => historySheet(o.saved()) };
     return { first: () => [stopRow], rows: () => [historyRow] };
 }
 
