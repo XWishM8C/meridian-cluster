@@ -14,9 +14,16 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
-**当前版本：0.3.3** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
+**当前版本：0.3.4** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
 
 `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。Store 发布包使用简体中文；源码与 bench 保持英文。
+
+## 0.3.4 Renderer 与设置修复
+
+- **优先使用 Store 的新版 Renderer：** Meridian 现在先连接 `/run/mgu-render/render.sock`，再回退旧的 `/run/mgu-renderd/renderd.sock`。旧版 GPU 渲染器（`idrive7-renderd` 2.1.20）的共享字形图集容纳不下 0.3.0 之后增大的中文/日文字体；新版 **Renderer 0.8.9** 使用分页图集并回收，可正常绘制设置页和中央页面的中文/日文。
+- **保留旧版给 idrive7-apps：** `idrive7-apps` 的 `app.json` 依赖 `idrive7-renderd`，不要删除旧 GPU 渲染器；让它继续服务那些应用。Meridian 会优先使用同时安装的新版 Renderer。两者可同时运行。
+- **设置页文案跟随运行时语言：** `Stop all`、`Settings history` 不再在启动时固定成英文，切换中文/日文后立即更新。
+- **版本：** App id 仍为 `meridian_cluster`，版本 **0.3.4**；`meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。
 
 ## 0.3.3 歌词与音频流修复
 
@@ -94,6 +101,8 @@ Screenshots from the target car (2026-12-26) show:
 
 No dependency version mismatch was found. Meridian's `requires` stays at the upstream minimums (`cluster-render 0.10.0`, `waze-on-cluster 0.18.0`) so the car can also use an older renderer if needed. The car in the screenshots had upstream Meridian **0.1.15** from `Drake1804`; install this repository's release to get **0.2.8**.
 
+For Chinese/Japanese settings on the centre screen, install the Store's **Renderer 0.8.9** beside the older GPU renderer 2.1.20. Meridian 0.3.4 prefers the new renderer's socket; the old renderer must stay installed because the `idrive7-apps` applications declare `requires: idrive7-renderd`.
+
 ### Animation path on the target car (0.2.1)
 
 On the real car, the big song card was measured appearing only in the last ~0.7–0.8 s of its six-second window, and the welcome/goodbye light was not visible. The evidence points away from the GPU renderer and a version mismatch, and to cluster-render on iDrive 7: it can miss or only step an animation that is started on a layer that is not yet displayed. Another cluster theme (`ker_cluster`) measured the same thing and replaced its mode-change animation with service-driven uniform updates every 25–33 ms. Meridian's opening card motion and the light were both sent as renderer layer animations before the layers were shown — so the opening was missed and only the closing animation (at the end of the 6 s window) became visible.
@@ -114,7 +123,7 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 1. **Stop the theme you have now.** Open its app, stop it, and turn off its start with the car. Meridian stays off the screen as long as another theme is on it.
 2. **In the car's settings, set Instrument cluster > Central display area to Map view.**
 3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `XWishM8C/meridian-cluster`, pick **Releases**.
-4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.3 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
+4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.4 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
 6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; a fresh install defaults to metric units and a 59 l tank, while the clock still starts at 12-hour (set it to 24-hour once if wanted).
 
@@ -251,7 +260,7 @@ node tools/publish.js --dry-run --id meridian_cluster_beta
 
 ## Beta app
 
-`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.3 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
+`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.4 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
 
 Its package is built and published like the official app. The component id is `meridian_cluster_beta`; see [docs/RELEASE-meridian_cluster_beta.md](docs/RELEASE-meridian_cluster_beta.md) for its release text.
 
