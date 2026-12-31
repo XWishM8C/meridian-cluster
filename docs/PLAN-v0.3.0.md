@@ -31,7 +31,7 @@
 
 0.3.11 驾驶模式配色渐变与欢迎页光晕（提交 `b15914b`）：保留 feed 1.2s 模式稳定等待；提交后左面板/左卡/强调条/dusk/卡片玻璃统一 1.2s 调色板渐变，右侧 engine 与道路/导航继续各自过渡；欢迎页品牌模式底部光晕/字标底色由硬编码 COPPER 改为跟随 accent（u_brand 控制，COMFORT 铜、ECO 蓝、SPORT 红，开场/离场不变）。验证：模式配色、Sport 左右配色、Red line/Night road 开场、日常行车、check-es2017/node8、test-english 15、test-i18n 114 通过；CI 通过。Release 运行 `52792067618` 已发布 **0.3.11**（`meridian_cluster@0.3.11.tgz`）；Beta 仍 0.2.7。
 
-0.3.12 撤回 Red line（实车 loss guard）：实车 0.3.11 QR 日志显示 welcome light sent 后 display service unavailable → lost cluster renderer → HMI popup → paused，loss guard 记录 display service went away after a change on panel；0.3.9/0.3.10 的速率与 shader 字符数检查不能证明实车安全。正式入口移除 Red line，保留 One light / Night road；旧 opening=red 通过 alias 回退 One light，main 再做防御回退；Red 代码暂时保留但不创建。验证：fallback、Night road、主题配色、check-es2017、test-english 15、test-i18n 113 通过。
+0.3.12 撤回 Red line（实车 loss guard）：实车 0.3.11 QR 日志显示 welcome light sent 后 display service unavailable → lost cluster renderer → HMI popup → paused，loss guard 记录 display service went away after a change on panel；0.3.9/0.3.10 的速率与 shader 字符数检查不能证明实车安全。正式入口移除 Red line，保留 One light / Night road；旧 opening=red 通过 alias 回退 One light，main 再做防御回退；Red 代码暂时保留但不创建。验证：fallback、Night road、主题配色、check-es2017、test-english 15、test-i18n 113 通过。版本 **0.3.12**（提交 `204aebd`）；Release 运行 `52876107359` 已发布 `meridian_cluster@0.3.12.tgz`；Beta 仍 0.2.7。
 
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
