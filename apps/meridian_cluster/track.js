@@ -30,6 +30,10 @@ class Track {
     var changedBoth = t && s.title !== t.rawTitle && s.artist && t.rawArtist && s.artist !== t.rawArtist;
     var album = t && s.album && t.album && t.album !== s.album;
     var continuous = t && p && t.at != null && at >= t.at && at - t.at < 3 && at >= 3 && !duration;
+    // Some players put the current lyric in the title field and the composer in the artist field. With the same
+    // track id (or a continuous clock) that is dynamic text, not a new song: keep the real title, artist and cover.
+    var sameId = !!(t && id && t.id && id === t.id);
+    var lyricish = !!(t && updated && changedBoth && !newId && !duration && (sameId || continuous));
     // Media services may send the new id, title and time a few ticks apart.
     if (reset || duration) {
       this.bound = now;
@@ -39,13 +43,13 @@ class Track {
     }
     var boundary = now - this.bound < 1300;
     var idChanged = !!newId;
-    var changed = !t || idChanged || (updated && (boundary || changedBoth || (album && !continuous) ||
+    var changed = !t || idChanged || (updated && !lyricish && (boundary || changedBoth || (album && !continuous) ||
       (!id && !p && !s.phone && s.title !== t.rawTitle)));
     if (changed && (!t || now - t.start > 1400 || idChanged)) {
       t = this.last = { key: 'tc|' + (++this.seq), id: id, title: s.title, artist: s.artist, album: s.album,
         rawTitle: s.title, rawArtist: s.artist, start: now, lyric: '', kind: '', phone: s.phone };
       this.bound = -1e9;
-    } else if (now - t.start < 1400 && (updated || newId) && !continuous) {
+    } else if (now - t.start < 1400 && (updated || newId) && !continuous && !lyricish) {
       t.title = s.title; t.artist = s.artist; t.lyric = ''; t.kind = '';
     }
     if (id) t.id = id;
@@ -61,7 +65,7 @@ class Track {
       if (t.movingThird) { line = third; kind = 'row3'; }
     }
     t.third = third;
-    if (!line && updated && !changed && now - t.start >= 1400) {
+    if (!line && updated && !changed && (lyricish || now - t.start >= 1400)) {
       if (s.title !== t.rawTitle && s.title !== t.title) { line = single(s.title); kind = 'title'; }
       else if (s.artist && s.artist !== t.rawArtist && s.artist !== t.artist) {
         if (!t.artist) t.artist = s.artist;

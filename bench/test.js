@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 /* test.js - takes the app through everything a drive can bring and checks what the driver would read.
  *
  *   node bench/test.js              all of it, about 25 minutes, on a bench of its own (port 8079)
@@ -665,6 +665,16 @@ test('cover behind the music: late title metadata on one track keeps its cover',
   await still(Object.assign({ song: base }, ALONE)); await isBehind(1);
   await still(Object.assign({ song: Object.assign({}, base, { title: 'Paper Lanterns (Live)', lyric: 'A line' }) }, ALONE));
   await reads({ 'on.big.cover': true }, 4000); await isBehind(1);
+});
+test('songs: a lyric title plus composer payload keeps the song, card and cover', async () => {
+  await set({ lyrics: 'on', scroll: 'off' });
+  const base = { title: 'Lyric Base Song', artist: 'Mira Holt', len: 214, art: 1, at: 20, radio: false, track: 'lyric-cover' };
+  await still({ song: base });
+  await until('the lyric card to open', (s) => s.on.card, 9000);
+  await until('the card to close', (s) => !s.on.card && s['foot.title'] === 'Lyric Base Song', 9000);
+  await still({ song: Object.assign({}, base, { title: 'We drove through the night', artist: 'Mira Holt / J. Composer', lyric: 'We drove through the night' }) });
+  await stays('the card stays closed after a lyric title + composer payload', (s) => !s.on.card, 1800);
+  await reads({ 'foot.title': 'Lyric Base Song', 'foot.sub': 'We drove through the night', 'on.foot.cover': true }, 8000);
 });
 test('cover behind the music: a cover arriving after a long interruption is taken', async () => {
   const dir = path.join((await call('GET', '/state')).tmp, 'covers');

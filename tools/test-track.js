@@ -21,6 +21,8 @@ s = t.read(base(), play({ currentLyric: 'Second line' }), {}, prog({ at: 11 }), 
 ok(s.key === k1 && s.lyric === 'Second line', 'a lyric update keeps the track and its key');
 s = t.read(base({ title: 'Paper Lanterns (Live)' }), play({ currentLyric: 'Third line' }), {}, prog({ at: 12 }), 3000);
 ok(s.key === k1 && s.lyric === 'Third line', 'late title metadata keeps the track when the id is continuous');
+s = t.read(base({ title: 'We drove through the night', artist: 'Mira Holt / J. Composer' }), play(), {}, prog({ at: 13 }), 3500);
+ok(s.key === k1 && s.title === 'Paper Lanterns' && s.artist === 'Mira Holt' && s.lyric === 'We drove through the night', 'a lyric title plus composer payload on the same track is dynamic text, not a new song');
 s = t.read(base({ title: 'Another Song', artist: 'Another Artist' }), play({ trackId: 8 }), {}, prog({ id: 8, at: 1 }), 4000);
 ok(s.key !== k1 && s.lyric === '', 'a new track id starts a new track');
 const k2 = s.key;
@@ -36,6 +38,13 @@ s = t.read(null, null, null, null, 9000);
 ok(s === null && t.last && t.last.key === k2, 'a transient missing item is remembered for its short gap');
 s = t.read(base({ title: 'Another Song', artist: 'Another Artist' }), play({ trackId: 8, currentLyric: 'Short' }), {}, prog({ id: 8, at: 6 }), 10000);
 ok(s.key === k2 && s.lyric === 'Short', 'the same track resumes without changing its key');
+
+/* Even before the late-text grace period, a same-id title+composer payload must not replace the title. */
+let e = new Track();
+let se = e.read(base(), play(), {}, null, 100);
+const ke = se.key;
+se = e.read(base({ title: 'Lyric opening', artist: 'Composer Name' }), play(), {}, null, 600);
+ok(se.key === ke && se.title === 'Paper Lanterns' && se.artist === 'Mira Holt' && se.lyric === 'Lyric opening', 'an early same-id lyric title + composer payload keeps the song title and artist');
 
 /* phone-only metadata uses the CarPlay numeric field ids; the phone's live line is used when the HMI has no track. */
 const song = songOf({ firstLineText: '', secondLineText: '', thirdLineText: '' }, { uiType: 'UNDEFINED', trackId: 0 }, { title: 'Phone Song', artist: 'Phone Artist', album: 'Phone Album', playing: true }, true);
