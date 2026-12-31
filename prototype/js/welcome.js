@@ -352,7 +352,7 @@
    * travel, leg by leg, to the outer corners of the left/right big panels and the top small cards. */
   const ICE = [143, 208, 255], TWIN_POSE = {
     lb: { from: [[300, 380], [300, 520], [560, 380], [560, 520]], to: [[84, 404], [164, 624], [555, 404], [635, 624]] },
-    ls: { from: [[380, 530], [380, 605], [520, 530], [520, 605]], to: [[646, 554], [646, 712], [1130, 554], [1130, 712]] },
+    ls: { from: [[380, 530], [380, 605], [520, 530], [520, 605]], to: [[203, 45], [203, 285], [715, 45], [715, 285]] },
     rs: { from: [[1540, 530], [1540, 605], [1400, 530], [1400, 605]], to: [[1617, 90], [1617, 240], [1251, 90], [1251, 240]] },
     rb: { from: [[1620, 380], [1620, 520], [1360, 380], [1360, 520]], to: [[1836, 404], [1756, 624], [1365, 404], [1285, 624]] }
   };
@@ -373,10 +373,15 @@
     if (side < 0) { ctx.moveTo(x + 2, y + h); ctx.lineTo(x + 2, y + 16); ctx.quadraticCurveTo(x + 2, y + 2, x + 16, y + 2); ctx.lineTo(x + w * 0.7, y + 2); } else { ctx.moveTo(x + w - 2, y + h); ctx.lineTo(x + w - 2, y + 16); ctx.quadraticCurveTo(x + w - 2, y + 2, x + w - 16, y + 2); ctx.lineTo(x + w * 0.3, y + 2); }
     ctx.stroke(); ctx.restore(); ctx.restore();
   }
-  function twinCards(ctx, a, engine) {
-    if (a <= 0.003) return;
-    twinCardHead(ctx, 646, 554, 484, 158, COPPER, -1, a); twinCardHead(ctx, 1251, 90, 366, 150, engine, 1, a);
-    ctx.save(); ctx.globalAlpha *= a; text(ctx, 'Paper Lanterns', 686, 610, 27, 600, C.ink); text(ctx, 'Mira Holt  ·  playing', 686, 642, 21, 500, C.dim); ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(686, 672, 330, 2); ctx.fillStyle = rgba(COPPER, 0.9); ctx.fillRect(686, 672, 132, 2); text(ctx, 'NEXT TURN', 1286, 139, 22, 600, C.soft); value(ctx, '2.1', 'mi', 1286, 184, 40, C.ink); text(ctx, 'Market St  ·  4 min', 1286, 211, 19, 500, C.dim); ctx.restore();
+  function twinCards(ctx, leftA, navA, engine) {
+    if (leftA > 0.003) {
+      twinCardHead(ctx, 203, 45, 512, 240, COPPER, -1, leftA);
+      ctx.save(); ctx.globalAlpha *= leftA; text(ctx, 'TYRES', 243, 104, 25, 600, C.soft); value(ctx, '2.4', 'bar', 243, 174, 48, C.ink); text(ctx, 'FRONT LEFT  ·  SET 2.4 bar', 243, 211, 21, 500, C.dim); ctx.restore();
+    }
+    if (navA > 0.003) {
+      twinCardHead(ctx, 1251, 90, 366, 150, engine, 1, navA);
+      ctx.save(); ctx.globalAlpha *= navA; text(ctx, 'NEXT TURN', 1286, 139, 22, 600, C.soft); value(ctx, '2.1', 'mi', 1286, 184, 40, C.ink); text(ctx, 'Market St  ·  4 min', 1286, 211, 19, 500, C.dim); ctx.restore();
+    }
   }  const twinK = (t, small) => glide(at(t, small ? 0.92 : 0.76, small ? 1.8 : 1.68));
 
 STYLES.stroke.getIn = (ctx, t, c) => {
@@ -393,18 +398,19 @@ STYLES.stroke.getIn = (ctx, t, c) => {
     });
   };
   STYLES.twin.getIn = (ctx, t, c) => {
-    const m = model(c), engine = theme.engineLight(m), phone = c.map > 0, kb = glide(at(t, 0.76, 1.68)), ks = glide(at(t, 0.92, 1.8));
+    const m = model(c), engine = theme.engineLight(m), phone = c.map > 0, leftOn = phone, navOn = phone, kb = glide(at(t, 0.76, 1.68)), ks = glide(at(t, 0.92, 1.8));
     const cardA = soft(at(t, 1.25, 1.8)), lA = at(t, 0.03, 0.28) * (1 - soft(at(t, 2.15, 2.75))), close = at(t, 1.55, 2.05), cL = blend(HOT, COPPER, at(t, 0.2, 0.9)), cR = blend(HOT, engine, at(t, 0.2, 0.9));
+    const kL = leftOn ? ks : 0, kR = navOn ? ks : 0, shortA = (leftOn || navOn) ? lA : at(t, 0.03, 0.28) * (1 - soft(at(t, 0.55, 1.1))), shortClose = (leftOn || navOn) ? close : 0;
     cluster(ctx, c, { map: 1, shut: (g) => { const a = 1 - soft(at(t, 0.95, 1.65)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: soft(at(t, 1.15, 1.9)), edge: at(t, 1.0, 1.5), left: at(t, 2.0, 2.7), right: at(t, 2.0, 2.7), foot: at(t, 2.1, 2.8), rpm: 7000 * soft(at(t, 1.3, 1.9)) * (t < 2.55 ? 1 : 1 - soft(at(t, 2.55, 3.2))), off: at(t, 3.4, 3.72), temps: at(t, 2.0, 2.7) }, {
       under: (g) => { if (!phone) word(g, soft(at(t, 1.45, 2.05)) * (1 - soft(at(t, 2.9, 3.5))), 322, 54, COPPER); },
-      over: (g) => { twinCards(g, cardA, engine); twinC(g, TWIN_POSE.lb, kb, cL, lA, 1, close); twinC(g, TWIN_POSE.rb, kb, cR, lA, 1, close); twinC(g, TWIN_POSE.ls, ks, cL, lA, 1, close); twinC(g, TWIN_POSE.rs, ks, cR, lA, 1, close); }
+      over: (g) => { twinCards(g, leftOn ? cardA : 0, navOn ? cardA : 0, engine); twinC(g, TWIN_POSE.lb, kb, cL, lA, 1, close); twinC(g, TWIN_POSE.rb, kb, cR, lA, 1, close); twinC(g, TWIN_POSE.ls, kL, cL, shortA, 1, shortClose); twinC(g, TWIN_POSE.rs, kR, cR, shortA, 1, shortClose); }
     });
   };
   STYLES.twin.bye = (ctx, t, c) => {
     const m = model(c), engine = theme.engineLight(m), kb = 1 - soft(at(t, 0.85, 1.95)), ks = 1 - soft(at(t, 0.95, 2.05));
-    const cardA = 1 - soft(at(t, 0.35, 0.95)), lA = 1 - soft(at(t, 2.4, 2.95)), close = 1, cL = blend(COPPER, HOT, at(t, 2.0, 2.7)), cR = blend(engine, HOT, at(t, 2.0, 2.7));
+    const cardA = 1 - soft(at(t, 0.35, 0.95)), lA = 1 - soft(at(t, 2.4, 2.95)), close = 1, cL = blend(COPPER, HOT, at(t, 2.0, 2.7)), cR = blend(engine, HOT, at(t, 2.0, 2.7)), phone = c.map > 0, leftOn = phone, navOn = phone, kL = ks, kR = ks, shortA = lA, shortClose = 1;
     cluster(ctx, c, { map: 1, shut: (g) => { const a = soft(at(t, 1.35, 2.35)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: 1 - soft(at(t, 1.05, 2.2)), edge: 1 - soft(at(t, 0.9, 2.1)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.15, 0.8))), off: at(t, 0.35, 0.75), temps: 1 }, {
-      over: (g) => { twinCards(g, cardA, engine); twinC(g, TWIN_POSE.lb, kb, cL, lA, 1, close); twinC(g, TWIN_POSE.rb, kb, cR, lA, 1, close); twinC(g, TWIN_POSE.ls, ks, cL, lA, 1, close); twinC(g, TWIN_POSE.rs, ks, cR, lA, 1, close); }
+      over: (g) => { twinCards(g, leftOn ? cardA : 0, navOn ? cardA : 0, engine); twinC(g, TWIN_POSE.lb, kb, cL, lA, 1, close); twinC(g, TWIN_POSE.rb, kb, cR, lA, 1, close); twinC(g, TWIN_POSE.ls, kL, cL, shortA, 1, shortClose); twinC(g, TWIN_POSE.rs, kR, cR, shortA, 1, shortClose); }
     });
   };
   STYLES.flap.getIn = (ctx, t, c) => {
@@ -433,7 +439,9 @@ STYLES.stroke.getIn = (ctx, t, c) => {
     if (g.name === 'get' && t < st.get) st.getIn(main, t, c); else if (g.name === 'leave') st.bye(main, t, c); else cluster(main, c, FULL);
     if (set.style === 'twin' && !(g.name === 'get' && t < st.get) && g.name !== 'leave') {
       const mt = model(carAt(T)), eng = theme.engineLight(mt);
-      twinCards(main, 1, eng); twinC(main, TWIN_POSE.lb, 1, COPPER, 0.34, 1, 1); twinC(main, TWIN_POSE.rb, 1, eng, 0.34, 1, 1); twinC(main, TWIN_POSE.ls, 1, COPPER, 0.44, 1, 1); twinC(main, TWIN_POSE.rs, 1, eng, 0.44, 1, 1);
+      const hasShort = c.map > 0;
+      twinCards(main, hasShort ? 1 : 0, hasShort ? 1 : 0, eng); twinC(main, TWIN_POSE.lb, 1, COPPER, 0.34, 1, 1); twinC(main, TWIN_POSE.rb, 1, eng, 0.34, 1, 1);
+      if (hasShort) { twinC(main, TWIN_POSE.ls, 1, COPPER, 0.44, 1, 1); twinC(main, TWIN_POSE.rs, 1, eng, 0.44, 1, 1); }
     }
   }
 
@@ -443,7 +451,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
       route: 'You get in. A route draws out of the bottom of the map and runs into the rev strip. The panels rise around it and the map opens around the road.',
       fold: 'You get in. A folded paper map opens from the centre of the dash, crease by crease. The panels and rev counter unfold with it.',
       stroke: 'You get in. Four engine strokes pulse through the cluster. Each pulse lifts the panels and lights the rev counter.',
-      twin: 'You get in. Four lying-C G22 DRLs light up, two per headlight, long above short. The long Cs move diagonally into the left and right big panels; the short Cs move into the right-top turn card and the bottom music card. Their three sides are the card borders; the open side closes last.',
+      twin: 'You get in. Four lying-C G22 DRLs light up, two per headlight, long above short. The long Cs move diagonally into the left and right big panels; the short Cs move into the left card and the navigation card. If a card is not on screen, its short C simply fades out. Their three sides are the card borders; the open side closes last.',
       flap: 'You get in. The dashboard is a departure board. Split-flap tiles flip away from the centre and reveal the live cluster.',
       compass: 'You get in. A compass needle swings and finds north. The meridian opens from it and the map and panels follow.' },
     start: { any: 'You start the engine. OFF goes, the revs settle{later:, and the map comes as soon as the phone is connected}.' },
@@ -478,7 +486,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
   function start(saved) {
     map = new window.PhoneMap(mapEl); map.app = 'apple'; map.look = 'dark'; map.free = true; theme = new window.Theme(); sim = null;
     if (saved && saved.set) Object.assign(set, saved.set);
-    const q = new URLSearchParams(location.search); if (q.get('style') && STYLES[q.get('style')]) set.style = q.get('style');
+    const q = new URLSearchParams(location.search); if (q.get('style') && STYLES[q.get('style')]) set.style = q.get('style'); if (q.get('phone')) set.phone = q.get('phone');
     ['phone', 'pace'].forEach((k) => { const r = document.querySelector('input[name=' + k + '][value="' + set[k] + '"]'); if (r) r.checked = true; });
     choose(STYLES[set.style] ? set.style : 'light'); layout();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { T = seg('get').from + STYLES[set.style].get; pause(); } else play(0);
