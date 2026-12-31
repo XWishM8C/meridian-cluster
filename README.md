@@ -14,11 +14,19 @@ Some things show only when they matter: a tire that loses air, an open door, the
 
 ![Six states: with a route, without one, before the phone connects, cold engine, over the limit with cruise control, on a call](docs/states.jpg)
 
-**当前版本：0.3.13** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
+**当前版本：0.3.14** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
 
 `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。Store 发布包使用简体中文；源码与 bench 保持英文。
 
 动画开发规范与 Red line loss guard 事故记录：[docs/ANIMATION-RULES.md](docs/ANIMATION-RULES.md)。
+
+## 0.3.14 歌词元数据不再替换歌曲名和封面
+
+- **修复音频卡片被第二轮歌词信息冲掉**：部分 CarPlay 音乐软件会把当前歌词放进 TITLE、把作曲放进 ARTIST。现在同一 `trackId`、或播放进度连续时，标题和艺术家同时变化会被视为动态文本，不再当成新曲目；保留第一次拿到的歌曲名、艺术家和 `Track.key`，封面不重置，卡片不重新打开。
+- **歌词仍正常显示**：新标题作为歌词行进入卡片/底部行；第一轮 1.4 秒保护期内到达的歌词标题和作曲也不会覆盖歌名。
+- **新曲目仍正常切换**：换 `trackId`、换时长或进度真正重置时仍会切歌并重新取封面。
+- **验证**：Track 单测 17；`songs: a lyric title plus composer payload keeps the song, card and cover`；原有歌词、晚到标题、封面归属测试；`check-es2017`、`check-node8`、`test-english` 15、`test-i18n` 114 通过。
+- **版本：** `meridian_cluster` **0.3.14**；Beta 仍 0.2.7。
 
 ## 0.3.13 Red line 安全修复后重新开放
 
@@ -188,7 +196,7 @@ You need the [MGU Store](https://github.com/robertnisipeanu/mgu-store) on the he
 1. **Stop the theme you have now.** Open its app, stop it, and turn off its start with the car. Meridian stays off the screen as long as another theme is on it.
 2. **In the car's settings, set Instrument cluster > Central display area to Map view.**
 3. **Add this repository to the Store**: Sources > Add source (under Settings in older versions), type `XWishM8C/meridian-cluster`, pick **Releases**.
-4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.13 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
+4. **Install Meridian G22** (or update the existing Meridian; the app id is unchanged). The official 0.3.14 includes Night road, so the experimental Beta is no longer needed for the animation; it remains a separate 0.2.7 test component and can stay installed beside the official one. The Store brings Maps on cluster and the cluster renderer along if they are missing.
 5. **Restart the head unit once, even if nothing asks for it**: Settings > Restart head unit in the Store. Connect the phone after that. Only then does CarPlay offer the map in the size of the theme. Before, it is small.
 6. **Open Meridian G22 once.** Its page says what works and what is missing. The app id is the same as upstream Meridian, so settings should survive the update; a fresh install defaults to metric units, a 59 l tank and a 24-hour clock.
 
@@ -325,7 +333,7 @@ node tools/publish.js --dry-run --id meridian_cluster_beta
 
 ## Beta app
 
-`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.13 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
+`meridian_cluster_beta` is the experimental app, titled **Meridian G22 Beta**. It is based on 0.2.7 and adds the Night road opening animation. Official 0.3.14 now includes Night road as well; the Beta remains a separate 0.2.7 component for experiments. It has its own app id, settings and map layout, so it can be installed beside the official `meridian_cluster`; the Store shows both from the same source. The beta opens with Night road and its **Start with the car** setting defaults to off, so it does not compete with the official theme at boot. Stop the official theme before starting the beta, and use only one at a time.
 
 Its package is built and published like the official app. The component id is `meridian_cluster_beta`; see [docs/RELEASE-meridian_cluster_beta.md](docs/RELEASE-meridian_cluster_beta.md) for its release text.
 

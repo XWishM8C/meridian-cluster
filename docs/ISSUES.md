@@ -41,3 +41,11 @@
 - **现象**：QR 日志 `welcome light sent` 后出现 `display service not available` → `lost the cluster renderer` → HMI popup → `display service went away ... after a change on panel` → `paused by the cluster renderer`（loss guard）。
 - **已定位风险**：0.3.10 在 Red line 动画中运行中切换 `revLayer` 可见性、修改 `veil.z`；这些都已经被列为禁止动作。
 - **完整记录/后续检查清单**：见 [ANIMATION-RULES.md](ANIMATION-RULES.md)。
+
+## I-003：CarPlay 歌词覆盖 TITLE/ARTIST 导致歌名和封面丢失（0.3.14 修复）
+
+- **状态**：已修复，0.3.14 发布。
+- **现象**：带歌词的歌曲先显示正确歌名和封面，随后第二轮元数据到达时，歌名变成歌词开头，封面消失、音频卡片重开。
+- **原因**：部分音乐软件把当前歌词作为 TITLE、作曲作为 ARTIST 传入；`track.js` 在标题和艺术家同时变化时直接判成新曲目，即使 `trackId` 与播放进度连续，导致 `Track.key` 变化、封面重新匹配。
+- **修复**：同一 `trackId` 或连续进度下，标题+艺术家同时变化按动态文本处理，保留原歌名/艺术家/封面/卡状态，新标题作为歌词行显示；第一轮 1.4 秒内的同类载荷也保护。提交 `918ace1`。
+- **验证**：Track 单测 17；`songs: a lyric title plus composer payload keeps the song, card and cover`；原有歌词/晚到标题/封面归属测试；`check-es2017`、`check-node8`、`test-english` 15、`test-i18n` 114。

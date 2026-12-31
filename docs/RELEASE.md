@@ -1,3 +1,10 @@
+**Meridian G22 0.3.14 — 歌词元数据不再替换歌曲名和封面**
+
+- **修复：** 部分 CarPlay 音乐软件把当前歌词放在 TITLE、作曲放在 ARTIST。此前 `Track` 只要标题和艺术家同时变化就判成新曲目，导致封面重新查找、音频卡片重开、歌名变成歌词开头。
+- **处理：** 同一 `trackId` 或播放进度连续、且没有换 ID/时长变化时，标题+艺术家同时变化按动态文本处理；保留原歌曲名、艺术家和 `Track.key`，封面不重置，卡片不重开；新标题作为歌词行显示。第一轮 1.4 秒内到达的同类载荷也不会覆盖歌名。
+- **验证：** Track 单测 17；`songs: a lyric title plus composer payload keeps the song, card and cover`；原有歌词、晚到标题、封面归属测试；`check-es2017`、`check-node8`、`test-english` 15、`test-i18n` 114 通过。
+- **版本：** `meridian_cluster` **0.3.14**；Beta 仍 0.2.7。
+
 **Meridian G22 0.3.13 — Red line 安全修复后重新开放**
 
 - **Red line 重新开放：** `Opening animation` 恢复 One light / Red line / Night road 三项；之前保存的 `opening=red` 不再回退到 One light。
