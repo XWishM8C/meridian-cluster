@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meridian Power bus — switch animation</title>
-<meta name="claude:search" content="Playable prototype of Power bus, a start-up and shut-down animation for Meridian, an instrument cluster theme for a BMW G22. A horizontal meridian turns on from the centre, glass panels rise into it, the rev counter self-tests, then the map arrives. Leaving drains the values, folds the panels into the line and lets it retract.">
+<title>Meridian switch studies</title>
+<meta name="claude:search" content="Playable studies of start-up and shut-down animations for Meridian, an instrument cluster theme for a BMW G22: First route, Folded map, Four stroke, Twin L, Split flap, Compass and Power bus.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Saira:wdth,wght@100..125,400..700&display=swap">
@@ -27,8 +27,8 @@
 <body>
 <div class="car">
   <header class="head">
-    <h1>Power bus</h1>
-    <p>One line for the power on, one line for the power off</p>
+    <h1>Switch studies</h1>
+    <p>Seven ways to wake Meridian up and put it to sleep</p>
   </header>
 
   <div class="stick" id="stick">
@@ -56,9 +56,15 @@
     <button type="button" class="btn" data-go="leave">Leave</button>
   </div>
 
-  <h2 class="lead">One switch, two directions.</h2>
+  <h2 class="lead">Pick a direction, then watch the whole visit or drag the timeline.</h2>
   <div class="fns" id="styles">
-    <button type="button" class="fn" data-style="power" aria-pressed="true"><b>Power bus</b><span>A horizontal meridian turns on from the centre. The glass panels rise into it, the rev counter runs a self-test, then the map and values arrive. Leaving drains the values, folds the panels into the line and retracts it to a last spark.</span></button>
+    <button type="button" class="fn" data-style="route" aria-pressed="true"><b>First route</b><span>A route draws out of the map and runs into the rev strip. Panels rise around it and the map opens around the road.</span></button>
+    <button type="button" class="fn" data-style="fold" aria-pressed="false"><b>Folded map</b><span>A folded paper map opens from the centre, crease by crease, and takes the panels and rev counter with it.</span></button>
+    <button type="button" class="fn" data-style="stroke" aria-pressed="false"><b>Four stroke</b><span>Four engine pulses wake the cluster; each one lifts the panels and lights the rev counter a little further.</span></button>
+    <button type="button" class="fn" data-style="twin" aria-pressed="false"><b>Twin L</b><span>Two L-shaped headlight signatures draw inward and become the same two edges the panels grow from.</span></button>
+    <button type="button" class="fn" data-style="flap" aria-pressed="false"><b>Split flap</b><span>A departure-board curtain of split-flap tiles flips away from the centre to reveal the live cluster.</span></button>
+    <button type="button" class="fn" data-style="compass" aria-pressed="false"><b>Compass</b><span>A compass needle swings and finds north; the meridian opens from the needle and the map follows.</span></button>
+    <button type="button" class="fn" data-style="power" aria-pressed="false"><b>Power bus</b><span>The safe baseline: a horizontal meridian opens from the centre and the panels rise into it.</span></button>
   </div>
 
   <div class="sets">
@@ -73,12 +79,12 @@
   </div>
 
   <div class="notes">
-    <p><b>The switch is the bus</b>The horizontal meridian is the only new object to learn. The panels rise into it at power-on and fold back into it at power-off.</p>
-    <p><b>No full-screen shader</b>This is drawn with the same glass, rev counter, map and word layers as the existing themes, so it is a safer starting point for an opening animation.</p>
+    <p><b>Switch studies</b>These are concept prototypes, not the car's final animation. Each uses the same layers and timeline as the existing themes so they can be compared fairly.</p>
+    <p><b>No full-screen shader</b>All studies are drawn with the existing glass, rev counter, map, word and light vocabulary. No new shader is needed for a first implementation.</p>
     <p><b>A prototype</b>The car, the map, the song and all numbers are made up. A personal project, not made by any car maker.</p>
   </div>
 </div>
-<script>window.PROTOTYPE_STYLE = 'power';</script>
+<script>window.PROTOTYPE_STYLE = 'route'; window.addEventListener('error', (e) => { const n = document.getElementById('now'); if (n) n.textContent = 'ERROR: ' + e.message + ' @' + e.lineno; });</script>
 <script src="js/map.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/cluster.js"></script>

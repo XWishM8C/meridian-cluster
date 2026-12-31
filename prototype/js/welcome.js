@@ -1,4 +1,4 @@
-/* Welcome and goodbye: what the cluster does when the driver gets in, and when he or she leaves.
+﻿/* Welcome and goodbye: what the cluster does when the driver gets in, and when he or she leaves.
  *
  * One visit to the car is one line of time: get in, start, drive (in a few seconds), switch off, leave. Every picture is made
  * from its place on that line and nothing else, so it can be played, slowed down and pulled back and forth.
@@ -19,7 +19,13 @@
     light: { get: 4.2, leave: 3.5 },
     red: { get: 3.8, leave: 3.7 },
     road: { get: 4.0, leave: 4.7 },
-    power: { get: 3.7, leave: 3.3 }
+    power: { get: 3.7, leave: 3.3 },
+    route: { get: 3.8, leave: 3.4 },
+    fold: { get: 3.8, leave: 3.4 },
+    stroke: { get: 3.8, leave: 3.4 },
+    twin: { get: 3.8, leave: 3.4 },
+    flap: { get: 3.8, leave: 3.4 },
+    compass: { get: 3.8, leave: 3.4 }
   };
   const set = { style: window.PROTOTYPE_STYLE || 'light', phone: 'later', pace: '1' };
   let segs = [], total = 0;
@@ -276,6 +282,116 @@
     });
   };
 
+  /* ---------- switch studies: route, fold, four stroke, twin L, split flap, compass ---------- */
+  const ROUTE = [[960, 620], [960, 500], [720, 430], [720, 330], [1150, 330], [1360, 410], [1460, 456]];
+  function routeLine(ctx, k, c, a, w) {
+    if (a <= 0.003 || k <= 0) return;
+    const lens = []; let total = 0; for (let i = 1; i < ROUTE.length; i++) { const d = Math.hypot(ROUTE[i][0] - ROUTE[i - 1][0], ROUTE[i][1] - ROUTE[i - 1][1]); lens.push(d); total += d; }
+    let left = total * k01(k); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = w || 4.4; ctx.strokeStyle = rgba(c, a); ctx.shadowColor = rgba(c, a * 0.85); grow(ctx, 18);
+    ctx.beginPath(); ctx.moveTo(ROUTE[0][0], ROUTE[0][1]);
+    for (let i = 1; i < ROUTE.length && left > 0; i++) { const u = Math.min(1, left / lens[i - 1]); ctx.lineTo(mix(ROUTE[i - 1][0], ROUTE[i][0], u), mix(ROUTE[i - 1][1], ROUTE[i][1], u)); left -= lens[i - 1]; }
+    ctx.stroke(); ctx.restore();
+  }
+  function arrow(ctx, x, y, c, a) { if (a <= 0.003) return; ctx.save(); ctx.translate(x, y); ctx.fillStyle = rgba(c, a); ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 10); ctx.lineTo(0, 6); ctx.lineTo(-9, 10); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  function foldedMap(ctx, cx, cy, w, h, a) {
+    if (a <= 0.003) return; const x = cx - w / 2, y = cy - h / 2;
+    ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = 'rgba(12,18,27,.96)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = rgba(COPPER, 0.8); ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = rgba(COPPER, 0.32); ctx.lineWidth = 1; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + w * i / 4, y); ctx.lineTo(x + w * i / 4, y + h); ctx.stroke(); } for (let j = 1; j < 3; j++) { ctx.beginPath(); ctx.moveTo(x, y + h * j / 3); ctx.lineTo(x + w, y + h * j / 3); ctx.stroke(); }
+    ctx.strokeStyle = rgba(COPPER, 0.9); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + w * .16, y + h * .78); ctx.lineTo(x + w * .42, y + h * .42); ctx.lineTo(x + w * .62, y + h * .56); ctx.lineTo(x + w * .84, y + h * .2); ctx.stroke();
+    ctx.fillStyle = rgba(COPPER, 0.85); ctx.beginPath(); ctx.arc(x + w * .16, y + h * .78, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  function twinL(ctx, side, k, c, a) {
+    if (a <= 0.003 || k <= 0) return; const x0 = side < 0 ? 300 : 1620, x1 = side < 0 ? 540 : 1380, y0 = 335, y1 = 570, q = k01(k);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = rgba(c, a); ctx.shadowColor = rgba(c, a * 0.9); grow(ctx, 22); ctx.beginPath();
+    if (q < 0.5) { ctx.moveTo(x0, y1); ctx.lineTo(x0, mix(y1, y0, q * 2)); } else { ctx.moveTo(x0, y1); ctx.lineTo(x0, y0); ctx.lineTo(mix(x0, x1, (q - 0.5) * 2), y0); }
+    ctx.stroke(); ctx.restore();
+  }
+  function compassRose(ctx, a, ang, c) {
+    const x = 960, y = 360, r = 126; if (a <= 0.003) return; ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.strokeStyle = rgba(c, 0.55); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 12; i++) { const q = i * Math.PI / 6, l = i % 3 ? 12 : 24; ctx.beginPath(); ctx.moveTo(Math.cos(q) * r, Math.sin(q) * r); ctx.lineTo(Math.cos(q) * (r - l), Math.sin(q) * (r - l)); ctx.stroke(); }
+    ctx.save(); ctx.rotate(ang); ctx.fillStyle = rgba(COPPER, 0.95); ctx.shadowColor = rgba(COPPER, 0.8); grow(ctx, 18); ctx.beginPath(); ctx.moveTo(0, -r * 0.82); ctx.lineTo(11, 0); ctx.lineTo(0, r * 0.28); ctx.lineTo(-11, 0); ctx.closePath(); ctx.fill(); ctx.fillStyle = rgba(C.ink, 0.9); ctx.beginPath(); ctx.moveTo(0, r * 0.85); ctx.lineTo(8, 0); ctx.lineTo(0, -r * 0.2); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.restore();
+  }
+  function flapTiles(ctx, t, closing) {
+    const cols = 8, rows = 4, tw = W / cols, th = H / rows;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const dist = Math.hypot((c + 0.5) / cols - 0.5, (r + 0.5) / rows - 0.5), start = (closing ? 1.1 : 0.18) + dist * 0.6, p = at(t, start, start + 0.42);
+      const sy = closing ? (p < 0.5 ? 0 : (p - 0.5) * 2) : (p < 0.5 ? 1 - p * 2 : 0); if (sy <= 0.01) continue;
+      ctx.save(); ctx.translate((c + 0.5) * tw, (r + 0.5) * th); ctx.scale(1, sy); ctx.fillStyle = '#070a10'; ctx.fillRect(-tw / 2 + 1, -th / 2 + 1, tw - 2, th - 2); ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(-tw / 2 + 1, -1, tw - 2, 2); ctx.restore();
+    }
+  }
+  STYLES.route.getIn = (ctx, t, c) => {
+    const m = model(c), engine = theme.engineLight(m), col = blend(COPPER, engine, 0.4), phone = c.map > 0, k = glide(at(t, 0.12, 1.7)), vals = at(t, 1.9, 2.7);
+    const rpm = 7000 * (t < 2.45 ? soft(at(t, 0.8, 1.6)) : 1 - soft(at(t, 2.45, 3.05))), wordA = phone ? 0 : soft(at(t, 1.0, 1.6)) * (1 - soft(at(t, 2.8, 3.5)));
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = 1 - soft(at(t, 1.4, 2.2)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: soft(at(t, 0.7, 1.7)), edge: at(t, 0.9, 1.5), left: vals, right: vals, foot: at(t, 2.15, 2.85), rpm, off: at(t, 3.4, 3.72), temps: at(t, 2.0, 2.7) }, {
+      under: (g) => { if (!phone) word(g, wordA, 322, 54, col); },
+      over: (g) => { if (k > 0) { routeLine(g, k, col, 0.95, 4.4); arrow(g, ROUTE[0][0], ROUTE[0][1] + 8, col, 0.9 * (1 - soft(at(t, 2.9, 3.4)))); } if (k > 0.94) { const x = ROUTE[ROUTE.length - 1][0], y = ROUTE[ROUTE.length - 1][1]; halo(g, x, y, 120, 90, col, 0.6 * at(t, 1.5, 1.9) * (1 - soft(at(t, 3.0, 3.5)))); } }
+    });
+  };
+  STYLES.route.bye = (ctx, t, c) => {
+    const m = model(c), engine = theme.engineLight(m), col = blend(COPPER, engine, 0.4), k = 1 - soft(at(t, 0.3, 1.3)), body = 1 - soft(at(t, 1.0, 2.2)), edge = 1 - soft(at(t, 0.9, 2.0));
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = soft(at(t, 1.1, 2.2)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body, edge, left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.2, 0.9))), temps: 1 }, {
+      over: (g) => { routeLine(g, k, col, 0.95, 4.4); if (k > 0.02) { arrow(g, ROUTE[0][0], ROUTE[0][1] + 8, col, 0.9 * (1 - at(t, 2.8, 3.2))); halo(g, ROUTE[ROUTE.length - 1][0], ROUTE[ROUTE.length - 1][1], 100, 80, col, 0.5 * k); } }
+    });
+  };
+  STYLES.fold.getIn = (ctx, t, c) => {
+    const open = soft(at(t, 0.35, 1.55)), w = 260 + 1340 * open, h = 160 + 500 * open, vals = at(t, 2.0, 2.7), phone = c.map > 0;
+    const rpm = 7000 * (t < 2.5 ? soft(at(t, 0.9, 1.7)) : 1 - soft(at(t, 2.5, 3.1))), wordA = phone ? 0 : soft(at(t, 1.25, 1.8)) * (1 - soft(at(t, 2.8, 3.5)));
+    cluster(ctx, c, { map: 1, shut: (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.clearRect(960 - w / 2, 360 - h / 2, w, h); }, body: soft(at(t, 0.9, 1.9)), edge: at(t, 1.05, 1.55), left: vals, right: vals, foot: at(t, 2.2, 2.9), rpm, off: at(t, 3.4, 3.72), temps: at(t, 2.1, 2.8) }, {
+      under: (g) => { if (!phone) word(g, wordA, 322, 54, COPPER); },
+      over: (g) => { foldedMap(g, 960, 360, w, h, 1 - soft(at(t, 0.85, 1.4))); }
+    });
+  };
+  STYLES.fold.bye = (ctx, t, c) => {
+    const open = 1 - soft(at(t, 0.3, 1.45)), w = 260 + 1340 * open, h = 160 + 500 * open, body = 1 - soft(at(t, 0.9, 2.1)), edge = 1 - soft(at(t, 0.8, 1.9));
+    cluster(ctx, c, { map: 1, shut: (g) => { g.fillStyle = 'rgba(0,0,0,' + (1 - open) + ')'; g.fillRect(0, 0, W, H); g.clearRect(960 - w / 2, 360 - h / 2, w, h); }, body, edge, left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.2, 0.9))), temps: 1 }, {
+      over: (g) => { foldedMap(g, 960, 360, w, h, 0.25 + 0.75 * soft(at(t, 0.5, 1.4))); }
+    });
+  };
+  STYLES.stroke.getIn = (ctx, t, c) => {
+    const vals = at(t, 2.0, 2.7), pulses = [0.25, 0.55, 0.85, 1.15], hit = (t0, w) => pulse(t, t0, w || 0.13);
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = 1 - soft(at(t, 0.15, 0.7)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: soft(at(t, 0.35, 1.6)), edge: at(t, 0.55, 1.2), left: vals, right: vals, foot: at(t, 2.1, 2.8), rpm: 7000 * soft(at(t, 0.4, 1.8)) * (t < 2.45 ? 1 : 1 - soft(at(t, 2.45, 3.05))), off: at(t, 3.4, 3.72), temps: at(t, 2.05, 2.75) }, {
+      over: (g) => {
+        pulses.forEach((p, i) => { const a = hit(p, 0.16), q = at(t, p, p + 0.5); if (a > 0.02) { halo(g, 960, 560, 360 + 260 * q, 70 + 60 * q, COPPER, 0.2 * a); halo(g, 330 + i * 420, 540, 170, 60, COPPER, 0.14 * a); } });
+        [-1, 1].forEach((s) => ray(g, 960 + s * 420, 960 + s * 740, COPPER, 0.35 * hit(pulses[3], 0.2), 2));
+      }
+    });
+  };
+  STYLES.stroke.bye = (ctx, t, c) => {
+    const pulses = [0.1, 0.45, 0.8, 1.15], hit = (t0) => pulse(t, t0, 0.16);
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = soft(at(t, 1.4, 2.4)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: 1 - soft(at(t, 1.1, 2.25)), edge: 1 - soft(at(t, 1.0, 2.1)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.2, 1.0))), temps: 1 }, {
+      over: (g) => { pulses.forEach((p, i) => { const a = hit(p); if (a > 0.02) halo(g, 960, 560, 360 + 180 * at(t, p, p + 0.5), 70, COPPER, 0.18 * a); }); }
+    });
+  };
+  STYLES.twin.getIn = (ctx, t, c) => {
+    const k = glide(at(t, 0.15, 1.15)), vals = at(t, 1.95, 2.7), engine = theme.engineLight(model(c)), phone = c.map > 0;
+    cluster(ctx, c, { map: 1, body: soft(at(t, 0.65, 1.65)), edge: at(t, 0.85, 1.4), left: vals, right: vals, foot: at(t, 2.1, 2.8), rpm: 7000 * soft(at(t, 0.8, 1.7)) * (t < 2.45 ? 1 : 1 - soft(at(t, 2.45, 3.05))), off: at(t, 3.4, 3.72), temps: at(t, 2.0, 2.7) }, {
+      under: (g) => { if (!phone) word(g, soft(at(t, 1.1, 1.7)) * (1 - soft(at(t, 2.8, 3.5))), 322, 54, COPPER); },
+      over: (g) => { twinL(g, -1, k, COPPER, 0.95 * (1 - soft(at(t, 2.8, 3.3)))); twinL(g, 1, k, engine, 0.95 * (1 - soft(at(t, 2.8, 3.3)))); if (k > 0.6) [-1, 1].forEach((s) => halo(g, s < 0 ? 330 : 1590, 560, 150, 90, s < 0 ? COPPER : engine, 0.22 * k * (1 - soft(at(t, 2.6, 3.2))))); }
+    });
+  };
+  STYLES.twin.bye = (ctx, t, c) => {
+    const k = 1 - soft(at(t, 1.1, 2.1)), engine = theme.engineLight(model(c));
+    cluster(ctx, c, { map: 1, body: 1 - soft(at(t, 1.0, 2.15)), edge: 1 - soft(at(t, 0.9, 2.0)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.2, 0.9))), temps: 1 }, {
+      over: (g) => { twinL(g, -1, k, COPPER, 0.95 * (1 - soft(at(t, 2.9, 3.25)))); twinL(g, 1, k, engine, 0.95 * (1 - soft(at(t, 2.9, 3.25)))); if (k > 0.01) halo(g, 960, 560, 160, 70, COPPER, 0.35 * k); }
+    });
+  };
+  STYLES.flap.getIn = (ctx, t, c) => {
+    const phone = c.map > 0; cluster(ctx, c, { map: 1, body: 1, edge: 1, left: 1, right: 1, foot: 1, rpm: 0, off: at(t, 2.9, 3.25), temps: 1 }, { under: (g) => { if (!phone) word(g, soft(at(t, 0.9, 1.7)) * (1 - soft(at(t, 2.9, 3.4))), 322, 54, COPPER); }, over: (g) => flapTiles(g, t, false) });
+  };
+  STYLES.flap.bye = (ctx, t, c) => {
+    const phone = c.map > 0; cluster(ctx, c, { map: 1, body: 1, edge: 1, left: 1 - at(t, 0.05, 0.7), right: 1 - at(t, 0.05, 0.7), foot: 1 - at(t, 0, 0.6), rpm: 680 * (1 - soft(at(t, 0.2, 0.9))), temps: 1 }, { under: (g) => { if (!phone) word(g, 0.9 * (1 - soft(at(t, 1.0, 1.7))), 322, 54, COPPER); }, over: (g) => flapTiles(g, t, true) });
+  };
+  STYLES.compass.getIn = (ctx, t, c) => {
+    const ang = mix(-0.7, -Math.PI / 2, glide(at(t, 0.15, 0.95))) + 0.08 * Math.sin(t * 15) * (1 - at(t, 0.7, 0.95)), ca = at(t, 0.1, 0.35) * (1 - soft(at(t, 0.9, 1.5))), vals = at(t, 1.8, 2.6), phone = c.map > 0;
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = 1 - soft(at(t, 0.9, 1.7)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: soft(at(t, 0.9, 1.8)), edge: at(t, 1.05, 1.55), left: vals, right: vals, foot: at(t, 2.1, 2.8), rpm: 7000 * soft(at(t, 0.9, 1.8)) * (t < 2.45 ? 1 : 1 - soft(at(t, 2.45, 3.05))), off: at(t, 3.4, 3.72), temps: at(t, 2.0, 2.7) }, {
+      under: (g) => { if (!phone) word(g, soft(at(t, 1.3, 1.9)) * (1 - soft(at(t, 2.8, 3.5))), 322, 54, COPPER); }, over: (g) => compassRose(g, ca, ang, COPPER)
+    });
+  };
+  STYLES.compass.bye = (ctx, t, c) => {
+    const ca = at(t, 0.65, 1.15) * (1 - soft(at(t, 2.75, 3.1))), ang = mix(-Math.PI / 2, -0.7, at(t, 0.8, 2.2)) + 0.05 * Math.sin(t * 9) * (1 - at(t, 1.9, 2.3));
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = soft(at(t, 1.0, 1.9)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: 1 - soft(at(t, 1.0, 2.2)), edge: 1 - soft(at(t, 0.9, 2.05)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.2, 0.9))), temps: 1 }, { over: (g) => compassRose(g, ca, ang, COPPER) });
+  };
+
   /* ---------- one picture ---------- */
   let T = 0, wasS = null;
   function draw() {
@@ -287,11 +403,23 @@
 
   /* ---------- the page around it ---------- */
   const SAY = {
-    get: { light: 'You get in. One light becomes a line, parts, and its halves turn into the edges of the panels. The right one is ice blue: the engine is cold.', red: 'You get in. The rev counter fires up alone, block by block. From the last block the light runs through the whole cluster.', road: 'You get in. Lights of a night road come towards you. The last two stop and become the edges of the panels.', power: 'You get in. A horizontal meridian turns on from the centre. The glass panels rise into it, the rev counter runs its self-test, and then the map and values arrive.' },
+    get: { light: 'You get in. One light becomes a line, parts, and its halves turn into the edges of the panels. The right one is ice blue: the engine is cold.', red: 'You get in. The rev counter fires up alone, block by block. From the last block the light runs through the whole cluster.', road: 'You get in. Lights of a night road come towards you. The last two stop and become the edges of the panels.', power: 'You get in. A horizontal meridian turns on from the centre. The glass panels rise into it, the rev counter runs its self-test, and then the map and values arrive.',
+      route: 'You get in. A route draws out of the bottom of the map and runs into the rev strip. The panels rise around it and the map opens around the road.',
+      fold: 'You get in. A folded paper map opens from the centre of the dash, crease by crease. The panels and rev counter unfold with it.',
+      stroke: 'You get in. Four engine strokes pulse through the cluster. Each pulse lifts the panels and lights the rev counter.',
+      twin: 'You get in. Two L-shaped headlight signatures draw inward, then the panels rise and the road opens between them.',
+      flap: 'You get in. The dashboard is a departure board. Split-flap tiles flip away from the centre and reveal the live cluster.',
+      compass: 'You get in. A compass needle swings and finds north. The meridian opens from it and the map and panels follow.' },
     start: { any: 'You start the engine. OFF goes, the revs settle{later:, and the map comes as soon as the phone is connected}.' },
     drive: { any: 'The drive, half an hour in four seconds. The engine warms up, and its edge turns from ice blue to copper.' },
     off: { any: 'You switch off. The revs run down, everything else stays while you sit in the car.' },
-    leave: { light: 'You leave. The two edges close like a curtain, become one line, and it sinks into a last spark.', red: 'You leave. The revs light up once more and count down. The last block glows on for a moment.', road: 'You leave. First the drive in three numbers, then two red lights that drive off into the dark.', power: 'You leave. The values drain, the panels fold into the horizontal meridian, and the line retracts to a last spark.' }
+    leave: { light: 'You leave. The two edges close like a curtain, become one line, and it sinks into a last spark.', red: 'You leave. The revs light up once more and count down. The last block glows on for a moment.', road: 'You leave. First the drive in three numbers, then two red lights that drive off into the dark.', power: 'You leave. The values drain, the panels fold into the horizontal meridian, and the line retracts to a last spark.',
+      route: 'You leave. The revs and values withdraw along the route; the panels fold back and the road retracts to the starting arrow.',
+      fold: 'You leave. The map folds back along its creases, taking the panels and values with it.',
+      stroke: 'You leave. The four strokes slow down, the revs drain and the panels settle back into the dark.',
+      twin: 'You leave. The two L-shaped lights retract to the centre and the panels close between them.',
+      flap: 'You leave. Split-flap tiles fall back across the cluster and close it like a departure board at the end of the day.',
+      compass: 'You leave. The compass needle drifts off north, the meridian closes and the map folds into the point of the needle.' }
   };
   let playing = false, stop = 0, last = 0, dirty = true, said = '';
   function say() { const n = where(T).name, s = (SAY[n][set.style] || SAY[n].any).replace(/\{later:(.*?)\}/, set.phone === 'now' ? '' : '$1'); if (s !== said) $('now').textContent = said = s; document.querySelectorAll('#moments button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.go === n))); }
@@ -314,10 +442,11 @@
   function start(saved) {
     map = new window.PhoneMap(mapEl); map.app = 'apple'; map.look = 'dark'; map.free = true; theme = new window.Theme(); sim = null;
     if (saved && saved.set) Object.assign(set, saved.set);
+    const q = new URLSearchParams(location.search); if (q.get('style') && STYLES[q.get('style')]) set.style = q.get('style');
     ['phone', 'pace'].forEach((k) => { const r = document.querySelector('input[name=' + k + '][value="' + set[k] + '"]'); if (r) r.checked = true; });
     choose(STYLES[set.style] ? set.style : 'light'); layout();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { T = seg('get').from + STYLES[set.style].get; pause(); } else play(0);
-    const q = new URLSearchParams(location.search), dbg = q.get('t');
+    const dbg = q.get('t');
     if (dbg !== null) { pause(); const g = q.get('phase') === 'leave' ? 'leave' : 'get'; T = seg(g).from + Number(dbg); draw(); say(); dirty = true; }
     requestAnimationFrame(frame);
   }
