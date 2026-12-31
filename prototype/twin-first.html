@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin L — first frame</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Saira:wdth,wght@100..125,400..700&display=swap');
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #05070b; color: #e8edf3; font-family: 'Instrument Sans', sans-serif; }
+  .wrap { max-width: 1560px; margin: 0 auto; padding: 30px 26px 48px; }
+  h1 { margin: 0 0 4px; font: 600 26px/1.2 'Saira', sans-serif; letter-spacing: .02em; }
+  p { margin: 0; color: #8e9aab; font-size: 15px; line-height: 1.5; }
+  .frame { margin: 24px 0 12px; border: 1px solid rgba(255,255,255,.09); border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 24px 80px rgba(0,0,0,.55); }
+  canvas { display: block; width: 100%; height: auto; background: #05070b; }
+  .note { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-top: 14px; }
+  .note b { color: #e8edf3; font-weight: 600; }
+  .note a { color: #d6a36e; text-decoration: none; }
+  .note a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Twin L — first frame</h1>
+  <p>Car’s left headlight only. The two G22 daytime-running-light C lines traced from the reference photo. No cards, no motion yet.</p>
+
+  <div class="frame">
+    <canvas id="frame" width="1920" height="720" aria-label="Left G22 headlight DRL trace: one long C and one short C, both open upward"></canvas>
+  </div>
+
+  <div class="note">
+    <span><b>First frame only.</b> The next step is how these same C lines become the existing card edges.</span>
+    <a href="switch.html">Back to Twin L / Four stroke studies →</a>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  const cv = document.getElementById('frame'), ctx = cv.getContext('2d'), W = 1920, H = 720;
+  const S = 0.8, OX = 160, OY = 270;
+  const P = (x, y) => [OX + x * S, OY + y * S];
+
+  /* Traced in the reference crop's 1320 × 620 coordinates.
+   * Both lines are lying Cs, open upward: short upper arm, outer/long spine, long bottom arm,
+   * and an upturned inner end. The left C is the long one; the right C is the short one. */
+  const longC = [
+    [145, 186], [85, 200], [70, 240], [80, 300], [108, 355], [150, 385],
+    [230, 408], [330, 424], [410, 430], [445, 423], [462, 400], [462, 365]
+  ];
+  const shortC = [
+    [562, 246], [458, 264], [462, 310], [488, 360], [518, 394], [580, 414],
+    [660, 428], [750, 434], [820, 430], [860, 412], [878, 380], [872, 345]
+  ];
+
+  ctx.fillStyle = '#05070b'; ctx.fillRect(0, 0, W, H);
+
+  /* a very faint dashboard falloff, so the frame still reads as the cluster */
+  const bg = ctx.createRadialGradient(620, 520, 40, 620, 520, 760);
+  bg.addColorStop(0, 'rgba(28,38,54,.34)'); bg.addColorStop(0.5, 'rgba(12,18,28,.18)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  function trace(points) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const path = () => { ctx.beginPath(); points.forEach((p, i) => { const q = P(p[0], p[1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); };
+    // warm halo, then the lit strip, then its bright core
+    ctx.shadowColor = 'rgba(255,174,86,.55)'; ctx.shadowBlur = 40; ctx.strokeStyle = 'rgba(255,178,92,.18)'; ctx.lineWidth = 26; path(); ctx.stroke();
+    ctx.shadowBlur = 24; ctx.strokeStyle = 'rgba(255,218,160,.42)'; ctx.lineWidth = 16; path(); ctx.stroke();
+    ctx.shadowBlur = 10; ctx.strokeStyle = '#ffeecb'; ctx.lineWidth = 7.5; path(); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.6; path(); ctx.stroke();
+    ctx.restore();
+  }
+  trace(longC); trace(shortC);
+})();
+</script>
+</body>
+</html>
