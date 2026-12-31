@@ -33,7 +33,7 @@
 
 0.3.12 撤回 Red line（实车 loss guard）：实车 0.3.11 QR 日志显示 welcome light sent 后 display service unavailable → lost cluster renderer → HMI popup → paused，loss guard 记录 display service went away after a change on panel；0.3.9/0.3.10 的速率与 shader 字符数检查不能证明实车安全。正式入口移除 Red line，保留 One light / Night road；旧 opening=red 通过 alias 回退 One light，main 再做防御回退；Red 代码暂时保留但不创建。验证：fallback、Night road、主题配色、check-es2017、test-english 15、test-i18n 113 通过。版本 **0.3.12**（提交 `204aebd`）；Release 运行 `52876107359` 已发布 `meridian_cluster@0.3.12.tgz`；Beta 仍 0.2.7。
 
-0.3.13 Red line 安全修复后重新开放：恢复 Red line 入口；去掉运行时 revLayer 显隐与 veil.z 修改，标准转速卡改用 u_redline shader 门控（入场隐藏/离场强制透明），地图遮挡改静态覆盖层只动画 u_a；RED shader 增加区域包围盒。验证：Red line 入场/Start-Stop、Night road、主题配色、日常行车、Start/Stop、check-es2017、test-english 15、test-i18n 114 通过。版本 **0.3.13**；Beta 仍 0.2.7。
+0.3.13 Red line 安全修复后重新开放：恢复 Red line 入口；去掉运行时 revLayer 显隐与 veil.z 修改，标准转速卡改用 u_redline shader 门控（入场隐藏/离场强制透明），地图遮挡改静态覆盖层只动画 u_a；RED shader 增加区域包围盒。验证：Red line 入场/Start-Stop、Night road、主题配色、日常行车、Start/Stop、check-es2017、test-english 15、test-i18n 114 通过。版本 **0.3.13**（提交 `36938f6`）；Release 运行 `52942640668` 已发布 `meridian_cluster@0.3.13.tgz`；Beta 仍 0.2.7。
 
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
