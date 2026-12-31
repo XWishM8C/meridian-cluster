@@ -361,10 +361,10 @@
   const TWIN_POSE = {
     /* 3 = short C left/outer, 4 = long C left/inner; 1 = long C right/inner, 2 = short C right/outer.
      * 34 goes to the right-hand cards (3 -> nav, 4 -> rev); 12 goes to the left-hand cards (1 -> speed, 2 -> left card). */
-    lb: { from: C_LONG.map(MIR).map(TD).map(TM), to: [[164, 624], [164, 624], [635, 624], [555, 404], [555, 404]] },
+    lb: { from: C_LONG.map(MIR).map(TD).map(TM), to: [[4, 624], [4, 624], [466, 624], [555, 404], [555, 404]] },
     ls: { from: C_SHORT.map(MIR).map(TD).map(TM), to: [[194.4, 240], [194.4, 240], [560.4, 240], [615, 90], [615, 90]] },
     rs: { from: C_SHORT.map(MIR).map(TD), to: [[1671.4, 240], [1671.4, 240], [1305.6, 240], [1251, 90], [1251, 90]] },
-    rb: { from: C_LONG.map(MIR).map(TD), to: [[1756, 624], [1756, 624], [1285, 624], [1365, 404], [1365, 404]] }
+    rb: { from: C_LONG.map(MIR).map(TD), to: [[1887, 624], [1887, 624], [1454, 624], [1365, 404], [1365, 404]] }
   };
   /* The C moves in the card-edge / docking-post language: a narrow bright strip with a glow,
    * not a fat neon tube. At the target the short arms collapse and the bottom + diagonal become
@@ -464,7 +464,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
       route: 'You get in. A route draws out of the bottom of the map and runs into the rev strip. The panels rise around it and the map opens around the road.',
       fold: 'You get in. A folded paper map opens from the centre of the dash, crease by crease. The panels and rev counter unfold with it.',
       stroke: 'You get in. Four engine strokes pulse through the cluster. Each pulse lifts the panels and lights the rev counter.',
-      twin: 'You get in. Four G22 DRL C-lines light up like the front of the car: the left pair is 3 and 4, the right pair 1 and 2. The 3 C slides to the navigation card, 4 to the rev card; 1 to the speed card, 2 to the left card. Each C changes from warm DRL white to the destination card colour as it moves, then docks on the card’s existing inner and bottom edges. No separate border is drawn; if a card is not on screen, its short C fades out. The music card is untouched.',
+      twin: 'You get in. Four G22 DRL C-lines light up like the front of the car: the left pair is 3 and 4, the right pair 1 and 2. The 3 C slides to the navigation card, 4 to the rev card; 1 to the speed card, 2 to the left card. Each C changes from warm DRL white to the destination card colour as it translates, then docks on the card’s existing inner and bottom edges. No separate border is drawn; if a card is not on screen, its short C fades out. The music card is untouched.',
       flap: 'You get in. The dashboard is a departure board. Split-flap tiles flip away from the centre and reveal the live cluster.',
       compass: 'You get in. A compass needle swings and finds north. The meridian opens from it and the map and panels follow.' },
     start: { any: 'You start the engine. OFF goes, the revs settle{later:, and the map comes as soon as the phone is connected}.' },
