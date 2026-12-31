@@ -22,7 +22,7 @@
 <body>
 <div class="wrap">
   <h1>Twin L — first frame</h1>
-  <p>Car’s left headlight only. Two G22 C-lines, each built from four straight segments: top arm, spine, bottom arm, upturned end. No cards, no motion yet.</p>
+  <p>Car’s left headlight only. Two G22 C-lines, each four straight segments: short left arm, long bottom, diagonal spine, short top arm. No cards, no motion yet.</p>
 
   <div class="frame">
     <canvas id="frame" width="1920" height="720" aria-label="Left G22 headlight DRL trace: one long C and one short C, both open upward"></canvas>
@@ -37,13 +37,14 @@
 (function () {
   'use strict';
   const cv = document.getElementById('frame'), ctx = cv.getContext('2d'), W = 1920, H = 720;
-  const S = 0.8, OX = 160, OY = 270;
+  const S = 0.5, OX = 160, OY = 270;
   const P = (x, y) => [OX + x * S, OY + y * S];
 
-  /* Reference crop's 1320 × 620 coordinates. Each C is four straight segments in sequence:
-     top arm, spine, bottom arm, upturned end. Left C is the long one, right C the short one. */
-  const longC = [[145, 186], [85, 200], [150, 385], [445, 423], [462, 365]];
-  const shortC = [[562, 246], [458, 264], [518, 394], [860, 412], [872, 345]];
+  /* Coordinates follow the user's G22 DRL diagram (photo 10), 1983 × 793.
+     Each C is four straight segments: short left arm → long bottom → diagonal spine → short top arm.
+     Left C is the long one; right C is the short one; both face the same way. */
+  const longC = [[90, 460], [230, 585], [775, 585], [970, 320], [870, 232]];
+  const shortC = [[940, 460], [1065, 585], [1620, 585], [1815, 320], [1710, 232]];
 
   ctx.fillStyle = '#05070b'; ctx.fillRect(0, 0, W, H);
 
