@@ -350,20 +350,29 @@
   /* ---------- Twin L: four L signatures become the four glass cards ----------
    * Each side has an outer long L and an inner short L. They begin as the G22 headlight pair and
    * travel, leg by leg, to the outer corners of the left/right big panels and the top small cards. */
-  const ICE = [143, 208, 255], TWIN_POSE = {
-    lb: { from: [[560, 360], [560, 500], [300, 360], [300, 500]], to: [[555, 404], [635, 624], [555, 404], [164, 624]] },
-    ls: { from: [[560, 525], [560, 595], [380, 525], [380, 595]], to: [[715, 45], [715, 285], [715, 45], [203, 285]] },
-    rs: { from: [[1360, 525], [1360, 595], [1540, 525], [1540, 595]], to: [[1251, 90], [1251, 240], [1251, 90], [1617, 240]] },
-    rb: { from: [[1360, 360], [1360, 500], [1620, 360], [1620, 500]], to: [[1365, 404], [1285, 624], [1365, 404], [1756, 624]] }
+  const ICE = [143, 208, 255];
+  /* G22 DRL diagram from photo 10: each C is five points / four straight segments:
+   * A short left arm -> B bottom-left -> C bottom-right -> D diagonal top -> E short top arm. */
+  const C_LONG = [[90, 460], [230, 585], [775, 585], [970, 320], [870, 232]];
+  const C_SHORT = [[940, 460], [1065, 585], [1620, 585], [1815, 320], [1710, 232]];
+  const TD = (p) => [170 + 0.42 * p[0], 270 + 0.42 * p[1]];
+  const TM = (p) => [1920 - p[0], p[1]];
+  const TWIN_POSE = {
+    lb: { from: C_LONG.map(TD), to: [[164, 624], [164, 624], [635, 624], [555, 404], [555, 404]] },
+    ls: { from: C_SHORT.map(TD), to: [[203, 285], [203, 285], [715, 285], [715, 45], [715, 45]] },
+    rs: { from: C_SHORT.map(TD).map(TM), to: [[1617, 240], [1617, 240], [1251, 240], [1251, 90], [1251, 90]] },
+    rb: { from: C_LONG.map(TD).map(TM), to: [[1756, 624], [1756, 624], [1285, 624], [1365, 404], [1365, 404]] }
   };
-  /* The G22 DRL is a lying C: its spine is on the inner side and its arms point outward.
-   * The same line becomes the card's own inner vertical and bottom edge; its top arm retracts. No border is added. */
+  /* The C moves in the card-edge / docking-post language: a narrow bright strip with a glow,
+   * not a fat neon tube. At the target the short arms collapse and the bottom + diagonal become
+   * the card's existing inner vertical and bottom edge. */
   function twinC(ctx, p, k, col, a, w) {
     if (a <= 0.003) return; const q = k01(k), pts = p.from.map((v, i) => [mix(v[0], p.to[i][0], q), mix(v[1], p.to[i][1], q)]);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = mix(4.4, 9.5, q) * (w || 1); ctx.strokeStyle = rgba(col, a); ctx.shadowColor = rgba(col, a * 0.8); grow(ctx, mix(24, 13, q));
-    const to = (u, v, d) => { const dx = v[0] - u[0], dy = v[1] - u[1], l = Math.hypot(dx, dy) || 1; return [u[0] + dx / l * d, u[1] + dy / l * d]; };
-    const r = mix(26, 7, q), st = pts[0], sb = pts[1], te = pts[2], be = pts[3], t1 = to(st, te, r), t2 = to(st, sb, r), b1 = to(sb, st, r), b2 = to(sb, be, r);
-    ctx.beginPath(); ctx.moveTo(te[0], te[1]); ctx.lineTo(t1[0], t1[1]); ctx.quadraticCurveTo(st[0], st[1], t2[0], t2[1]); ctx.lineTo(b1[0], b1[1]); ctx.quadraticCurveTo(sb[0], sb[1], b2[0], b2[1]); ctx.lineTo(be[0], be[1]); ctx.stroke(); ctx.restore();
+    const path = () => { ctx.beginPath(); pts.forEach((v, i) => { if (i) ctx.lineTo(v[0], v[1]); else ctx.moveTo(v[0], v[1]); }); };
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.shadowColor = rgba(col, a * 0.8); ctx.shadowBlur = mix(24, 14, q); ctx.strokeStyle = rgba(col, a); ctx.lineWidth = mix(5.2, 7.6, q) * (w || 1); path(); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = rgba([255, 255, 255], a * 0.62); ctx.lineWidth = mix(1.1, 1.6, q); path(); ctx.stroke();
+    ctx.restore();
   }  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); }
   function twinCardHead(ctx, x, y, w, h, col, side, a) {
     ctx.save(); ctx.globalAlpha *= a; const f = ctx.createLinearGradient(x, y, x + w, y + h); f.addColorStop(0, 'rgba(18,26,39,.97)'); f.addColorStop(0.7, 'rgba(8,13,22,.97)'); f.addColorStop(1, 'rgba(6,10,17,.98)'); ctx.fillStyle = f; roundRect(ctx, x, y, w, h, 16); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.11)'; ctx.lineWidth = 1.2; ctx.stroke();
@@ -397,7 +406,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
   };
   STYLES.twin.getIn = (ctx, t, c) => {
     const m = model(c), engine = theme.engineLight(m), phone = c.map > 0, leftOn = phone, navOn = phone, kb = glide(at(t, 0.76, 1.68)), ks = glide(at(t, 0.92, 1.8));
-    const cardA = soft(at(t, 1.25, 1.8)), lA = at(t, 0.03, 0.28) * (1 - soft(at(t, 2.15, 2.75))), close = at(t, 1.55, 2.05), cL = blend(HOT, COPPER, at(t, 0.2, 0.9)), cR = blend(HOT, engine, at(t, 0.2, 0.9));
+    const cardA = soft(at(t, 1.25, 1.8)), lA = at(t, 0.03, 0.28) * (1 - soft(at(t, 2.15, 2.75))), close = at(t, 1.55, 2.05), cL = blend(HOT, COPPER, soft(at(t, 0.3, 1.6))), cR = blend(HOT, engine, soft(at(t, 0.3, 1.6)));
     const kL = leftOn ? ks : 0, kR = navOn ? ks : 0, shortA = (leftOn || navOn) ? lA : at(t, 0.03, 0.28) * (1 - soft(at(t, 0.55, 1.1))), shortClose = (leftOn || navOn) ? close : 0;
     cluster(ctx, c, { map: 1, shut: (g) => { const a = 1 - soft(at(t, 0.95, 1.65)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: soft(at(t, 1.15, 1.9)), edge: at(t, 1.0, 1.5), left: at(t, 2.0, 2.7), right: at(t, 2.0, 2.7), foot: at(t, 2.1, 2.8), rpm: 7000 * soft(at(t, 1.3, 1.9)) * (t < 2.55 ? 1 : 1 - soft(at(t, 2.55, 3.2))), off: at(t, 3.4, 3.72), temps: at(t, 2.0, 2.7) }, {
       under: (g) => { if (!phone) word(g, soft(at(t, 1.45, 2.05)) * (1 - soft(at(t, 2.9, 3.5))), 322, 54, COPPER); },
@@ -406,7 +415,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
   };
   STYLES.twin.bye = (ctx, t, c) => {
     const m = model(c), engine = theme.engineLight(m), kb = 1 - soft(at(t, 0.85, 1.95)), ks = 1 - soft(at(t, 0.95, 2.05));
-    const cardA = 1 - soft(at(t, 0.35, 0.95)), lA = 1 - soft(at(t, 2.4, 2.95)), close = 1, cL = blend(COPPER, HOT, at(t, 2.0, 2.7)), cR = blend(engine, HOT, at(t, 2.0, 2.7)), phone = c.map > 0, leftOn = phone, navOn = phone, kL = ks, kR = ks, shortA = lA, shortClose = 1;
+    const cardA = 1 - soft(at(t, 0.35, 0.95)), lA = 1 - soft(at(t, 2.4, 2.95)), close = 1, cL = blend(COPPER, HOT, soft(at(t, 1.2, 2.4))), cR = blend(engine, HOT, soft(at(t, 1.2, 2.4))), phone = c.map > 0, leftOn = phone, navOn = phone, kL = ks, kR = ks, shortA = lA, shortClose = 1;
     cluster(ctx, c, { map: 1, shut: (g) => { const a = soft(at(t, 1.35, 2.35)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: 1 - soft(at(t, 1.05, 2.2)), edge: 1 - soft(at(t, 0.9, 2.1)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.15, 0.8))), off: at(t, 0.35, 0.75), temps: 1 }, {
       over: (g) => { twinCards(g, leftOn ? cardA : 0, navOn ? cardA : 0, engine); twinC(g, TWIN_POSE.lb, kb, cL, lA, 1, close); twinC(g, TWIN_POSE.rb, kb, cR, lA, 1, close); twinC(g, TWIN_POSE.ls, kL, cL, shortA, 1, shortClose); twinC(g, TWIN_POSE.rs, kR, cR, shortA, 1, shortClose); }
     });
@@ -448,7 +457,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
       route: 'You get in. A route draws out of the bottom of the map and runs into the rev strip. The panels rise around it and the map opens around the road.',
       fold: 'You get in. A folded paper map opens from the centre of the dash, crease by crease. The panels and rev counter unfold with it.',
       stroke: 'You get in. Four engine strokes pulse through the cluster. Each pulse lifts the panels and lights the rev counter.',
-      twin: 'You get in. Four lying-C G22 DRLs light up, two per headlight, long above short, open outward. Each long C becomes the existing inner edge and bottom edge of a big panel; each short C becomes the existing inner edge and bottom edge of the left card or navigation card. The top arm retracts as it arrives. If a card is not on screen, its short C simply fades out. No new border is added; the card edge itself lights up.',
+      twin: 'You get in. Four G22 DRL C-lines light up, two per headlight. The long left C becomes the inner edge and bottom edge of the left big panel; the long right C becomes the inner edge and bottom edge of the rev card. The short left C becomes the left card edge, the short right C the navigation card edge. Their light fades from warm DRL white to card copper and engine colour as they arrive. If a card is not on screen, its short C fades out; the music card is untouched.',
       flap: 'You get in. The dashboard is a departure board. Split-flap tiles flip away from the centre and reveal the live cluster.',
       compass: 'You get in. A compass needle swings and finds north. The meridian opens from it and the map and panels follow.' },
     start: { any: 'You start the engine. OFF goes, the revs settle{later:, and the map comes as soon as the phone is connected}.' },
@@ -458,7 +467,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
       route: 'You leave. The revs and values withdraw along the route; the panels fold back and the road retracts to the starting arrow.',
       fold: 'You leave. The map folds back along its creases, taking the panels and values with it.',
       stroke: 'You leave. The four strokes slow down, the revs drain and the panels settle back into the dark.',
-      twin: 'You leave. The values and the map go first. The inner and bottom edges of the cards lift off as Ls, grow their top arms back into Cs, return to the headlight pairs, and go out in order.',
+      twin: 'You leave. The values and the map go first. The card edges return to warm DRL light, lift off as the four Cs, and go back to the two headlights.',
       flap: 'You leave. Split-flap tiles fall back across the cluster and close it like a departure board at the end of the day.',
       compass: 'You leave. The compass needle drifts off north, the meridian closes and the map folds into the point of the needle.' }
   };
