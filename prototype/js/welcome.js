@@ -18,9 +18,10 @@
   const STYLES = {
     light: { get: 4.2, leave: 3.5 },
     red: { get: 3.8, leave: 3.7 },
-    road: { get: 4.0, leave: 4.7 }
+    road: { get: 4.0, leave: 4.7 },
+    power: { get: 3.7, leave: 3.3 }
   };
-  const set = { style: 'light', phone: 'later', pace: '1' };
+  const set = { style: window.PROTOTYPE_STYLE || 'light', phone: 'later', pace: '1' };
   let segs = [], total = 0;
   function lay() {
     const s = STYLES[set.style]; let t = 0;
@@ -80,6 +81,13 @@
     if (a <= 0.003 || Math.abs(x1 - x0) < 1) return;
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const f = ctx.createLinearGradient(x0, 0, x1, 0); f.addColorStop(0, rgba(c, a)); f.addColorStop(0.45, rgba(c, a * 0.5)); f.addColorStop(1, rgba(c, 0));
     ctx.fillStyle = f; ctx.shadowColor = rgba(c, a * 0.8); grow(ctx, 12); ctx.fillRect(Math.min(x0, x1), FLOOR - 2.2, Math.abs(x1 - x0), th || 2.4); ctx.restore();
+  }
+  /* the power bus: a horizontal meridian at the panel top, turned on from the centre out */
+  function bus(ctx, half, c, a, th) {
+    if (a <= 0.003 || half <= 1) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const f = ctx.createLinearGradient(960 - half, 0, 960 + half, 0);
+    f.addColorStop(0, rgba(c, 0)); f.addColorStop(0.18, rgba(c, a * 0.35)); f.addColorStop(0.5, rgba(c, a)); f.addColorStop(0.82, rgba(c, a * 0.35)); f.addColorStop(1, rgba(c, 0));
+    ctx.fillStyle = f; ctx.shadowColor = rgba(c, a * 0.85); grow(ctx, 18); ctx.fillRect(960 - half, WING.y - (th || 2.6) / 2, half * 2, th || 2.6); ctx.restore();
   }
   const spark = (ctx, x, y, c, a, r) => { halo(ctx, x, y, 150 * r, 62 * r, c, 0.75 * a); halo(ctx, x, y, 26 * r, 15 * r, HOT, a); };
   function word(ctx, a, y, size, tint) {
@@ -237,6 +245,37 @@
     });
   };
 
+  /* ---------- power bus ----------
+   * The horizontal meridian is the bus. It turns on from the centre, the two glass panels rise into it,
+   * and the rev counter runs its self-test before the map and values come. Leaving drains the values,
+   * folds the panels into the bus and lets the line retract to a last spark. */
+  STYLES.power.getIn = (ctx, t, c) => {
+    const m = model(c), engine = theme.engineLight(m), phone = c.map > 0, lineColor = blend(COPPER, engine, 0.35);
+    const spread = glide(at(t, 0.15, 0.85)), line = at(t, 0.1, 0.45) * (1 - soft(at(t, 1.25, 1.75))), body = soft(at(t, 0.5, 1.5)), edge = at(t, 0.65, 1.15);
+    const values = at(t, 1.9, 2.65), foot = at(t, 2.1, 2.8), maps = soft(at(t, 1.7, 2.6)), up = soft(at(t, 0.55, 1.4)), down = soft(at(t, 2.55, 3.15));
+    const off = at(t, 3.3, 3.65), wordA = phone ? 0 : soft(at(t, 0.95, 1.45)) * (1 - soft(at(t, 2.7, 3.5)));
+    cluster(ctx, c, { map: 1, shut: (g) => { const k = 1 - maps; if (k > 0) { g.fillStyle = 'rgba(0,0,0,' + k + ')'; g.fillRect(0, 0, W, H); } }, body, edge, left: values, right: values, foot, rpm: 7000 * (t < 2.5 ? up : 1 - down), off, temps: at(t, 2.0, 2.7) }, {
+      under: (g) => {
+        const l = at(t, 0.08, 0.35) * (1 - soft(at(t, 1.3, 1.8)));
+        bus(g, 860 * spread, lineColor, l, 2.8);
+        spark(g, 960, WING.y, COPPER, l * (1 - soft(at(t, 1.2, 1.8))), 0.9 + 0.4 * spread);
+        if (line > 0) halo(g, 960, WING.y, 380, 90, lineColor, 0.22 * line);
+        if (!phone) word(g, wordA, 322, 54, lineColor);
+      },
+      over: (g) => { const l = at(t, 1.2, 1.5) * (1 - soft(at(t, 2.2, 2.8))); if (l > 0) bus(g, 860 * (1 - 0.35 * at(t, 1.4, 2.6)), lineColor, l * 0.5, 1.5); }
+    });
+  };
+  STYLES.power.bye = (ctx, t, c) => {
+    const m = model(c), engine = theme.engineLight(m), lineColor = blend(COPPER, engine, 0.35);
+    const left = 1 - at(t, 0, 0.6), right = 1 - at(t, 0, 0.6), foot = 1 - at(t, 0, 0.5), shut = soft(at(t, 1.05, 2.15)), body = 1 - soft(at(t, 1.2, 2.35)), edge = 1 - soft(at(t, 1.05, 2.05));
+    const rpm = 680 * (1 - soft(at(t, 0.2, 0.9))), lineOn = soft(at(t, 1.15, 1.7)) * (1 - soft(at(t, 2.75, 3.05))), half = 860 * (1 - soft(at(t, 1.75, 2.65)));
+    cluster(ctx, c, { map: 1, shut: (g) => { if (shut > 0) { g.fillStyle = 'rgba(0,0,0,' + shut + ')'; g.fillRect(0, 0, W, H); } }, body, edge, left, right, foot, rpm, off: at(t, 0.25, 0.6), temps: 1 }, {
+      under: (g) => {
+        if (lineOn > 0) { bus(g, half, lineColor, lineOn, 2.8); spark(g, 960, WING.y, COPPER, lineOn, 0.8 + 0.4 * (1 - half / 860)); }
+      }
+    });
+  };
+
   /* ---------- one picture ---------- */
   let T = 0, wasS = null;
   function draw() {
@@ -248,11 +287,11 @@
 
   /* ---------- the page around it ---------- */
   const SAY = {
-    get: { light: 'You get in. One light becomes a line, parts, and its halves turn into the edges of the panels. The right one is ice blue: the engine is cold.', red: 'You get in. The rev counter fires up alone, block by block. From the last block the light runs through the whole cluster.', road: 'You get in. Lights of a night road come towards you. The last two stop and become the edges of the panels.' },
+    get: { light: 'You get in. One light becomes a line, parts, and its halves turn into the edges of the panels. The right one is ice blue: the engine is cold.', red: 'You get in. The rev counter fires up alone, block by block. From the last block the light runs through the whole cluster.', road: 'You get in. Lights of a night road come towards you. The last two stop and become the edges of the panels.', power: 'You get in. A horizontal meridian turns on from the centre. The glass panels rise into it, the rev counter runs its self-test, and then the map and values arrive.' },
     start: { any: 'You start the engine. OFF goes, the revs settle{later:, and the map comes as soon as the phone is connected}.' },
     drive: { any: 'The drive, half an hour in four seconds. The engine warms up, and its edge turns from ice blue to copper.' },
     off: { any: 'You switch off. The revs run down, everything else stays while you sit in the car.' },
-    leave: { light: 'You leave. The two edges close like a curtain, become one line, and it sinks into a last spark.', red: 'You leave. The revs light up once more and count down. The last block glows on for a moment.', road: 'You leave. First the drive in three numbers, then two red lights that drive off into the dark.' }
+    leave: { light: 'You leave. The two edges close like a curtain, become one line, and it sinks into a last spark.', red: 'You leave. The revs light up once more and count down. The last block glows on for a moment.', road: 'You leave. First the drive in three numbers, then two red lights that drive off into the dark.', power: 'You leave. The values drain, the panels fold into the horizontal meridian, and the line retracts to a last spark.' }
   };
   let playing = false, stop = 0, last = 0, dirty = true, said = '';
   function say() { const n = where(T).name, s = (SAY[n][set.style] || SAY[n].any).replace(/\{later:(.*?)\}/, set.phone === 'now' ? '' : '$1'); if (s !== said) $('now').textContent = said = s; document.querySelectorAll('#moments button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.go === n))); }
@@ -278,6 +317,8 @@
     ['phone', 'pace'].forEach((k) => { const r = document.querySelector('input[name=' + k + '][value="' + set[k] + '"]'); if (r) r.checked = true; });
     choose(STYLES[set.style] ? set.style : 'light'); layout();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { T = seg('get').from + STYLES[set.style].get; pause(); } else play(0);
+    const q = new URLSearchParams(location.search), dbg = q.get('t');
+    if (dbg !== null) { pause(); const g = q.get('phase') === 'leave' ? 'leave' : 'get'; T = seg(g).from + Number(dbg); draw(); say(); dirty = true; }
     requestAnimationFrame(frame);
   }
   $('styles').addEventListener('click', (e) => { const b = e.target.closest('.fn'); if (b) { choose(b.dataset.style); play(0); } });

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian Power bus — switch animation</title>
+<meta name="claude:search" content="Playable prototype of Power bus, a start-up and shut-down animation for Meridian, an instrument cluster theme for a BMW G22. A horizontal meridian turns on from the centre, glass panels rise into it, the rev counter self-tests, then the map arrives. Leaving drains the values, folds the panels into the line and lets it retract.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Saira:wdth,wght@100..125,400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.line { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.2em auto; gap: 8px 20px; align-items: center; max-width: 1680px; margin: 12px auto 0; }
+.line output { font: 500 17px/1.4 var(--wide); text-align: right; font-variant-numeric: tabular-nums; }
+#play { min-width: 92px; }
+#moments { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: 1680px; margin: 12px auto 0; }
+#moments .btn[aria-pressed="true"] { border-color: var(--signal); }
+.car { min-height: 100vh; }
+.notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 44px; max-width: 1680px; margin: 34px auto 0; padding-top: 24px; border-top: 1px solid var(--edge); color: var(--dim); font-size: 16px; }
+.notes b { display: block; color: var(--ink); font: 600 18px/1.3 var(--wide); margin-bottom: 3px; }
+@media (max-width: 760px) {
+  .line { grid-template-columns: auto minmax(0, 1fr) auto; } .line .lever { grid-column: 1 / -1; order: 3; } .line output { justify-self: end; }
+  #moments { grid-template-columns: repeat(6, minmax(0, 1fr)); } #moments .btn { grid-column: span 2; padding: 0 8px; } #moments .btn:nth-child(n + 4) { grid-column: span 3; } .notes { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="car">
+  <header class="head">
+    <h1>Power bus</h1>
+    <p>One line for the power on, one line for the power off</p>
+  </header>
+
+  <div class="stick" id="stick">
+    <div class="stage" id="stage">
+      <canvas id="map" aria-hidden="true"></canvas>
+      <canvas id="ui" role="img" aria-label="The cluster behind the steering wheel, waking up or going dark"></canvas>
+      <button type="button" class="shut" id="shut" aria-label="Leave full screen">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+  <p class="now" id="now" aria-live="polite"></p>
+
+  <div class="line">
+    <button type="button" id="play" class="btn">Pause</button>
+    <div class="lever"><input type="range" id="time" min="0" max="20" step="0.01" value="0" aria-label="Time"></div>
+    <output id="clock" for="time">0.0 s</output>
+    <button type="button" id="full" class="btn">Full screen</button>
+  </div>
+  <div id="moments">
+    <button type="button" class="btn" data-go="get">Get in</button>
+    <button type="button" class="btn" data-go="start">Start</button>
+    <button type="button" class="btn" data-go="drive">Drive</button>
+    <button type="button" class="btn" data-go="off">Switch off</button>
+    <button type="button" class="btn" data-go="leave">Leave</button>
+  </div>
+
+  <h2 class="lead">One switch, two directions.</h2>
+  <div class="fns" id="styles">
+    <button type="button" class="fn" data-style="power" aria-pressed="true"><b>Power bus</b><span>A horizontal meridian turns on from the centre. The glass panels rise into it, the rev counter runs a self-test, then the map and values arrive. Leaving drains the values, folds the panels into the line and retracts it to a last spark.</span></button>
+  </div>
+
+  <div class="sets">
+    <fieldset class="seg"><legend>Phone when you get in</legend>
+      <label><input type="radio" name="phone" value="later" checked><span>Connects later</span></label>
+      <label><input type="radio" name="phone" value="now"><span>Already connected</span></label>
+    </fieldset>
+    <fieldset class="seg"><legend>Speed</legend>
+      <label><input type="radio" name="pace" value="1" checked><span>As in the car</span></label>
+      <label><input type="radio" name="pace" value="0.25"><span>Slow motion</span></label>
+    </fieldset>
+  </div>
+
+  <div class="notes">
+    <p><b>The switch is the bus</b>The horizontal meridian is the only new object to learn. The panels rise into it at power-on and fold back into it at power-off.</p>
+    <p><b>No full-screen shader</b>This is drawn with the same glass, rev counter, map and word layers as the existing themes, so it is a safer starting point for an opening animation.</p>
+    <p><b>A prototype</b>The car, the map, the song and all numbers are made up. A personal project, not made by any car maker.</p>
+  </div>
+</div>
+<script>window.PROTOTYPE_STYLE = 'power';</script>
+<script src="js/map.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/cluster.js"></script>
+<script src="js/welcome.js"></script>
+<script>
+/* prototype helper: ?phase=get|leave&t=1.2 freezes a frame for inspection */
+(function () { const q = new URLSearchParams(location.search), t = q.get('t'); if (t === null) return; setTimeout(() => { window.VISIT.pause(); window.VISIT.at(q.get('phase') === 'leave' ? 'leave' : 'get', Number(t)); }, 500); })();
+</script>
+</body>
+</html>
