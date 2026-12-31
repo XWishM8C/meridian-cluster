@@ -35,7 +35,7 @@
 
 0.3.13 Red line 安全修复后重新开放：恢复 Red line 入口；去掉运行时 revLayer 显隐与 veil.z 修改，标准转速卡改用 u_redline shader 门控（入场隐藏/离场强制透明），地图遮挡改静态覆盖层只动画 u_a；RED shader 增加区域包围盒。验证：Red line 入场/Start-Stop、Night road、主题配色、日常行车、Start/Stop、check-es2017、test-english 15、test-i18n 114 通过。版本 **0.3.13**（提交 `36938f6`）；Release 运行 `52942640668` 已发布 `meridian_cluster@0.3.13.tgz`；Beta 仍 0.2.7。
 
-0.3.14 歌词元数据修复：CarPlay 部分音乐软件把当前歌词写入 TITLE、作曲写入 ARTIST；同一 trackId 或连续播放进度下标题+艺术家同时变化不再判成新曲目，保留原歌名、艺术家、Track.key 与封面，卡片不重开；新标题作为歌词行显示，1.4 秒保护期内的同类载荷也不会覆盖歌名。验证：Track 单测 17、歌词/封面 bench、原有晚到标题与歌词测试、check-es2017/node8、test-english 15、test-i18n 114 通过。版本 **0.3.14**（修复提交 `918ace1`）；Beta 仍 0.2.7。
+0.3.14 歌词元数据修复：CarPlay 部分音乐软件把当前歌词写入 TITLE、作曲写入 ARTIST；同一 trackId 或连续播放进度下标题+艺术家同时变化不再判成新曲目，保留原歌名、艺术家、Track.key 与封面，卡片不重开；新标题作为歌词行显示，1.4 秒保护期内的同类载荷也不会覆盖歌名。验证：Track 单测 17、歌词/封面 bench、原有晚到标题与歌词测试、check-es2017/node8、test-english 15、test-i18n 114 通过。版本 **0.3.14**（修复提交 `918ace1`，发布提交 `70cd09f`）；Release 运行 `52948874651` 已发布 `meridian_cluster@0.3.14.tgz`；Beta 仍 0.2.7。
 
 本地发布前验证：8 项工具检查通过；`test-release.js` / `test-install.js` 在 Windows 本机因无 `gcc` / `mgu-deploy` 存储测量未完成，push 后的 GitHub Ubuntu CI 已全部通过；完整 bench **179 / 179** 通过；`release/out` 已构建 `meridian_cluster@0.3.0.tgz` 和 `meridian_cluster_beta@0.2.7.tgz`。发布后的 catalog：`meridian_cluster` 0.3.0 / `meridian_cluster_beta` 0.2.7。
 
