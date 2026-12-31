@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 /* test.js - takes the app through everything a drive can bring and checks what the driver would read.
  *
  *   node bench/test.js              all of it, about 25 minutes, on a bench of its own (port 8079)
@@ -1272,38 +1272,14 @@ test('nonsense from the car, in every signal', async () => {
   await car({ raw }); await wait(3000); await car({ raw: raw.reverse() }); await wait(3000); const s = await look(); if (s.app !== 'running') throw new Error('the app ended'); await app({ restart: true }); await reads(DRIVE, 9000);
 }, { lines: /./, after: 'nonsense' });
 
-test('opening: Red line is its own shader and still reaches the welcome page', async () => {
+test('opening: a saved Red line falls back to One light', async () => {
   await coldEntrance(NO_SOURCE, { opening: 'red' });
   await until('opening light', lit, 9000);
-  await wait(1300);
+  await wait(600);
   const raw = await call('GET', '/scene'), layers = raw.scene.items.filter((i) => i.type === 'layer');
-  const l = layers.filter((i) => i.fs && i.fs.indexOf('// red line') >= 0)[0];
-  if (!l) throw new Error('Red line shader is not on screen');
-  if (!l.uniforms.u_red || l.uniforms.u_red.v[0] <= 0 || !l.uniforms.u_rcell) throw new Error('Red line uniforms missing');
-  const revs = layers.filter((i) => i.fs && i.fs.indexOf('// revs') >= 0)[0];
-  if (!revs || !revs.uniforms.u_redline || revs.uniforms.u_redline.v[0] <= 0) throw new Error('normal rev labels are not following the Red line fire schedule');
-  await wait(900);
-  const later = await call('GET', '/scene'), panels = later.scene.items.filter((i) => i.type === 'layer' && i.fs && i.fs.indexOf('// panel') >= 0);
-  if (panels.length !== 2 || !panels.every((p) => p.visible)) throw new Error('Red line panels are not visible during the sweep: ' + JSON.stringify(panels.map((p) => [p.ref, p.visible, p.opacity, p.links])));
+  if (layers.some((i) => i.fs && i.fs.indexOf('// red line') >= 0)) throw new Error('Red line still plays after it was withdrawn');
+  if (!layers.some((i) => i.fs && i.fs.indexOf('// light') >= 0)) throw new Error('The fallback One light did not start');
   await reads({ theme: true, map: false }, 9000);
-});
-
-test('start/stop: Red line goodbye counts down and ends with nothing behind it', async () => {
-  await set({ autostart: 'off' }); await wait(700); await app({ restart: true }); await wait(1500); await reads({ theme: false }, 3000);
-  await set({ opening: 'red' }); await wait(300); await app({ click: 'BTN_TOGGLE' });
-  await until('red greeting after Start theme', (s) => lit(s) && roadMode(s, 1), 9000);
-  await until('red welcome', (s) => s.on.brand, 9000);
-  await app({ click: 'BTN_TOGGLE' });
-  await until('red goodbye after Stop theme', (s) => s.theme && lit(s) && roadMode(s, 2), 4000);
-  await wait(500);
-  {
-    const raw = await call('GET', '/scene'), ls = raw.scene.items.filter((i) => i.type === 'layer');
-    const revs = ls.filter((i) => i.fs && i.fs.indexOf('// revs') >= 0)[0], panels = ls.filter((i) => i.fs && i.fs.indexOf('// panel') >= 0);
-    if (!revs || revs.visible) throw new Error('the live rev card is still fighting the Red line goodbye');
-    if (panels.length !== 2 || !panels.every((p) => p.visible)) throw new Error('Red line goodbye lost both big cards before it turned them red');
-  }
-  await reads(NOTHING, 8000);
-  await set({ autostart: 'on' }); await wait(700); await app({ restart: true }); await reads(DRIVE, 9000);
 });
 
 /* ---------- run ---------- */

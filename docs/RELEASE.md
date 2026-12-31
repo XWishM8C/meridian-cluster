@@ -1,3 +1,10 @@
+**Meridian G22 0.3.12 — 撤回 Red line（实车 loss guard）**
+
+- **背景：** 实车 0.3.11 开启 Red line 后，QR 日志出现 `welcome light sent` → `display service not available` → `lost the cluster renderer` → `paused by the cluster renderer`；面板记录 `display service went away 2098 ms after a change on panel`，触发 loss guard。0.3.9/0.3.10 的速率与 shader 字符数检查不足以证明实车安全。
+- **处理：** 从 `Opening animation` 移除 Red line；保留 One light / Night road。`opening=red` 旧保存值通过 alias 回退到 One light，`main.js` 再做一次防御回退。Red line 代码暂时保留，但正式入口不会创建该 shader；后续需要单独做 GPU/渲染器验证。
+- **版本：** `meridian_cluster` **0.3.12**；Beta 仍 0.2.7。
+- **验证：** `opening: a saved Red line falls back to One light`、`opening: Night road`、`theme colors...`、`check-es2017`、`test-english` 15、`test-i18n` 113 通过。
+
 **Meridian G22 0.3.11 — 驾驶模式配色渐变与欢迎页光晕**
 
 - **配色渐变：** 驾驶模式信号保留 1.2s 稳定等待；提交后左面板、左卡、强调条、`dusk`、卡片玻璃统一做约 1.2s 调色板渐变，右侧面板与道路/导航继续各自的过渡，不再局部跳色。
