@@ -1,4 +1,4 @@
-# Meridian G22
+﻿# Meridian G22
 
 A gauge cluster theme calibrated for the **BMW G22 420i Coupé (iDrive 7)**, forked from the Meridian theme for the X5 (G05) by [Drake1804](https://github.com/Drake1804/meridian-cluster). The phone's map gets most of the screen. Speed and revs sit on two glass panels in the lower corners, with range and fuel use under the speed, and oil and water temperature under the revs. Outside temperature and mileage stand on the line at the bottom. The song, the next turn and calls come and go around them.
 
@@ -17,6 +17,8 @@ Some things show only when they matter: a tire that loses air, an open door, the
 **当前版本：0.3.12** · 正式组件 `meridian_cluster` · 面向 BMW G22 420i（iDrive 7）
 
 `meridian_cluster_beta` 仍为 0.2.7 实验组件，不随本版发布。Store 发布包使用简体中文；源码与 bench 保持英文。
+
+动画开发规范与 Red line loss guard 事故记录：[docs/ANIMATION-RULES.md](docs/ANIMATION-RULES.md)。
 
 ## 0.3.12 撤回 Red line（实车 loss guard）
 
