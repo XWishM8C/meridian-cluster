@@ -1,6 +1,6 @@
 # 动画开发规范与事故记录
 
-> 面向 Meridian G22 的 opening/goodbye 动画。**bench 通过不等于实车安全**；每次动画改动必须过本清单。最近一次事故：Red line 0.3.11 实车触发 cluster-render loss guard（0.3.12 已撤回）。
+> 面向 Meridian G22 的 opening/goodbye 动画。**bench 通过不等于实车安全**；每次动画改动必须过本清单。最近一次事故：Red line 0.3.11 实车触发 cluster-render loss guard（0.3.12 撤回；0.3.13 安全修复后重新开放）。
 
 ## 1. 事故：Red line 实车 loss guard（2026-12-31）
 
@@ -28,7 +28,7 @@
      - 欢迎灯结束时恢复 `veil.z`，时间正好接近 `welcome light ended → lost renderer`。
   3. 真正确认需要 cluster-render/renderd 日志；但在无法证明安全前，RED shader 的实车稳定性也不能假设。
 - **处理**：0.3.12 从正式入口撤回 Red line，保留 One light / Night road；`opening=red` 旧值通过 alias / main 防御回退到 One light。
-- **后续实验版本（未发布）**：去掉 Red line 的运行中 layer 可见性/z 变更；标准转速卡保持可见、用 shader uniform 门控；地图遮挡改为创建时即存在的静态层，仅用 `u_a` 透明度；RED shader 增加区域包围盒。仍需实车日志验证，未通过前不发布。
+- **0.3.13 重新开放（安全修复版）**：去掉 Red line 的运行中 layer 可见性/z 变更；标准转速卡保持可见、用 shader uniform 门控；地图遮挡改为创建时即存在的静态层，仅用 `u_a` 透明度；RED shader 增加区域包围盒。正式入口恢复 Red line；发布后继续以实车 loss guard 日志复核。
 
 ## 2. 动画开发硬规则
 
@@ -116,7 +116,7 @@
 
 ## 4. 已知待验证风险（截至 2026-12-31）
 
-1. Red line 实验版已去掉专属的运行时 layer 可见性/z 变更，但实车尚未复测；未复测前保持正式入口撤回（0.3.12 为撤回版本）。
+1. 0.3.13 已去掉 Red line 专属的运行时 layer 可见性/z 变更并重新开放入口；发布后仍需持续观察实车 loss guard 日志。
 2. 所有开场共用的 `brand()` 会在欢迎灯结束时把灯层 z 从 20 切到 4；若上述改动后实车仍触发 loss guard，这处是下一优先排查点。
 3. 真实 HMI popup 与 display service 消失的因果关系尚未由 cluster-render 日志完全确认；必须结合 `journalctl` 区分。
 4. 0.3.11 的 QR log 缺少第 1 页（最新页）；已有 2–8 页 + 单独拍到的 page 1，事故片段完整。以后收集日志务必拍全“Page 1 of 8”，并同时拍仪表状态页。

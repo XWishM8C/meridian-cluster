@@ -36,7 +36,7 @@
 
 ## I-002：Red line 实车触发 cluster-render loss guard（已记录到动画规范）
 
-- **状态**：0.3.12 已撤回 Red line 正式入口；本地实验版去掉运行时 layer 可见性/z 变更后待实车复测。
+- **状态**：0.3.12 撤回 Red line；0.3.13 以去掉运行时 layer 可见性/z 变更的安全修复版重新开放，发布后持续观察实车 loss guard 日志。
 - **首次记录**：2026-12-31，App 0.3.11，`opening=red`。
 - **现象**：QR 日志 `welcome light sent` 后出现 `display service not available` → `lost the cluster renderer` → HMI popup → `display service went away ... after a change on panel` → `paused by the cluster renderer`（loss guard）。
 - **已定位风险**：0.3.10 在 Red line 动画中运行中切换 `revLayer` 可见性、修改 `veil.z`；这些都已经被列为禁止动作。

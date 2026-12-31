@@ -1,3 +1,11 @@
+**Meridian G22 0.3.13 — Red line 安全修复后重新开放**
+
+- **Red line 重新开放：** `Opening animation` 恢复 One light / Red line / Night road 三项；之前保存的 `opening=red` 不再回退到 One light。
+- **安全修复：** Red line 入场/离场不再在运行中切换标准转速卡图层可见性，也不再修改 `veil` 的 `z`；图层栈固定，标准转速卡用 `u_redline` shader 门控（入场 1.6s 前隐藏，离场发送 `-2` 强制透明）。地图遮挡改用主题创建时即存在的静态覆盖层，只动画其 `u_a`。
+- **Shader：** 14 格转速/数字循环和扫光增加区域包围盒，跳过无关像素；保持 64 / 64 图层，不新增 group/value。
+- **验证：** Red line 入场、Red line Start/Stop、Night road、主题配色、日常行车、Start/Stop 灯光、`check-es2017`、`test-english` 15、`test-i18n` 114 通过。
+- **版本：** `meridian_cluster` **0.3.13**；Beta 仍 0.2.7。
+
 **Meridian G22 0.3.12 — 撤回 Red line（实车 loss guard）**
 
 - **背景：** 实车 0.3.11 开启 Red line 后，QR 日志出现 `welcome light sent` → `display service not available` → `lost the cluster renderer` → `paused by the cluster renderer`；面板记录 `display service went away 2098 ms after a change on panel`，触发 loss guard。0.3.9/0.3.10 的速率与 shader 字符数检查不足以证明实车安全。

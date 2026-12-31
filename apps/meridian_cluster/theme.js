@@ -385,6 +385,7 @@ class Theme {
     // The animation runs above the panels. The same layer becomes a static backdrop for the greeting.
     const roadStyle = this.style === 'road', redStyle = this.style === 'red';
     this.lamp = E(G.light, roadStyle ? S.NIGHT : redStyle ? S.RED : S.LIGHT, roadStyle ? light.STYLES.road.IN.box : redStyle ? light.STYLES.red.IN.box : light.IN.box, { z: 20, others: 15, cell: 'word', u: Object.assign({ u_soft: A.cells.wordsoft, u_c: C.copper, u_brand: [0], u_line: [0, 0, 622, 0], u_beam: [0, 1, 5, 0], u_glow: [1, 0, 0, 1] }, roadStyle ? { u_mode: [0], u_road: [0, 0, 0, 0] } : redStyle ? { u_mode: [0], u_red: [0, 0, 0, 0], u_rcell: A.cells.revs } : { u_ray: [0, 0, 0, 0] }) });
+    if (redStyle) this.redVeil = E(null, S.VEIL, MAP, { z: 7, u: { u_a: [0] } });
     cr.link(this.lamp.ref, 'u_greetingAlpha', G.quiet.value);
 
     const play = (name) => (keys) => { const d = this.D[name]; d.anim = this.cr.animate(d.ref, { property: 'value', keys, interp: 'linear', anim: d.anim }); };
@@ -440,6 +441,7 @@ class Theme {
    * On iDrive 7 the cluster's own layer animations are unreliable (a new layer's animation can run while hidden or only step);
    * a uniform that is sent each frame is drawn as it is, independent of the display's animation clock. */
   later() { return this.style === 'red' ? RED_LATER : LATER; }
+  showRedVeil(on, ms) { const l = this.redVeil; if (!l) return; if (!ms) { this.uniform(l, 'u_a', [on ? 1 : 0]); return; } l.moves.u_a = this.cr.animate(l.ref, { property: 'uniform', name: 'u_a', keys: [[0, on ? 0 : 1], [ms, on ? 1 : 0]], interp: 'linear', anim: l.moves.u_a }); }
   motion(name) { const S = light.of(this.style); return name === 'in' ? S.IN : S.OUT; }
   shine(now, name, lead) {
     const M = this.motion(name), l = this.lamp, g = this.G.light; this.play = { name, at: now + lead, end: now + lead + M.ms };
@@ -488,7 +490,7 @@ class Theme {
     if (this.D.road.b[0] !== this.accent[0] || this.D.road.b[1] !== this.accent[1] || this.D.road.b[2] !== this.accent[2]) this.turn('road', this.accent, 200);
     if (keepBrand) this.brand(true);
     else { g.fade.jump(0); g.goal = 0; this.settle(g); }
-    if (this.style === 'red' && keepBrand) this.cr.set(this.veil.ref, { z: 1 });
+    if (this.style === 'red') this.showRedVeil(false, 400);
     Object.keys(l.moves).forEach((n) => this.still(l, n)); this.all.forEach((x) => this.see(x));
     if (this.kept) { const k = this.kept; this.kept = null; this.cover(k[0], k[1]); } if (bye && this.shown) this.gear(1);
     if (!this.cardDrive) this.stopPump();
@@ -502,14 +504,11 @@ class Theme {
     if (this.style === 'red') {
       // Prototype Red line: the right panel grows while the revs wake alone; the left panel only
       // starts when the sweep light X has crossed 640 px. The blocks, beam and word are in RED.
-      // Only the red labels may be visible while the cells wake. The ordinary rev card is hidden
-      // until its 1.6 s wipe-in because its labels ease in with u_grow and would otherwise show
-      // ahead of the cells. setLight brings it back at 1.6 s.
-      this.flag(this.revLayer, false); this.redRevsOn = false;
-      // The map's host sits above the panel glass in this app. Raise the existing black veil above
-      // it (but below the glass) for this opening: the prototype paints its black field under the
-      // growing cards, not over them. The map and HUD therefore stay hidden while the cards grow.
-      this.cr.set(this.veil.ref, { z: 7 });
+      // Keep every layer in place and at a fixed z. The ordinary rev card stays visible but its
+      // shader output is gated by u_redline until 1.6 s (its labels ease in with u_grow and would
+      // otherwise show ahead of the red cells). A static cover below the glass hides the map
+      // host without changing layer properties during the animation.
+      this.showRedVeil(true);
       const ms = light.STYLES.red.IN.ms, rk = [], lk = [];
       // The renderer animation starts now, but the shader's u_red t starts at play.at (after LEAD).
       // Keep the same lead on both so panel grow and blocks read the same clock.
@@ -558,10 +557,9 @@ class Theme {
     off(['main', 'sign', 'range', 'fuel', 'cruise', 'oil', 'water', 'flake', 'ready'], 550, 110); off(['foot', 'card', 'trip', 'outside', 'mileage', 'hint', 'turn', 'lanes', 'note', 'notice', 'sum', 'left'], 500, 60);
     if (this.style === 'red') {
       // The goodbye is driven here, not by apply (main returns before apply while leaving).
-      // 1. Hide the live rev card: its white bar/needle belong to driving, not this goodbye; the
-      //    red blocks and their labels are the only rev animation.
-      this.flag(this.revLayer, false);
-      this.cr.set(this.veil.ref, { z: 7 });
+      // 1. Hide the live rev card in the shader (u_redline = -2 sent by setLight); the red blocks
+      //    and their labels are the only rev animation. No layer visibility/z changes here.
+      this.showRedVeil(true);
       // 2. Keep both cards whole and turn them red before anything starts fading.
       this.turn('engine', REDC, 450); this.turn('road', REDC, 450);
       this.glassL.moves.u_c = this.cr.animate(this.glassL.ref, { property: 'uniform', name: 'u_c', keys: [[0, ...C.copper], [450, ...REDC]], interp: 'linear', anim: this.glassL.moves.u_c });
@@ -978,9 +976,8 @@ class Theme {
   setLight(M, t) {
     const v = M.f(clamp(t, 0, M.ms) / 1000); Object.keys(v).forEach((n) => { if (this.style === 'road' && n === 'u_ray') return; this.uniform(this.lamp, n, v[n]); });
     if (this.style === 'red') {
-      const tt = this.play && this.play.name === 'in' ? clamp(t, 0, M.ms) / 1000 : -1;
+      const tt = this.play && this.play.name === 'in' ? clamp(t, 0, M.ms) / 1000 : this.play && this.play.name === 'out' ? -2 : -1;
       this.uniform(this.revLayer, 'u_redline', [tt]);
-      if (tt >= 0) { const on = tt >= 1.6; if (this.redRevsOn !== on) { this.redRevsOn = on; this.flag(this.revLayer, on); } }
     }
   }
 

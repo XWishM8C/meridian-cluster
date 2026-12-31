@@ -177,7 +177,7 @@ function engine(c) {
   function stop() { wanted = false; stopping = false; end(); label(); }
   function begin(forceGreet) {
     if (theme) return;
-    fails = 0; why = '-'; stopping = false; theme = new Theme({ app: APP, socket: SOCKET, atlas, log, style: set('opening') === 'red' ? 'light' : set('opening') }); theme.forceGreet = !!forceGreet; media.again(); theme.connect();
+    fails = 0; why = '-'; stopping = false; theme = new Theme({ app: APP, socket: SOCKET, atlas, log, style: set('opening') }); theme.forceGreet = !!forceGreet; media.again(); theme.connect();
     if (input) { input.start(); if (attachedWheel) input.attachWheel(attachedWheel); }
     timer = setInterval(tick, TICK); log.info('theme: started');
   }

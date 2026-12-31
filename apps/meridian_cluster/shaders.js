@@ -174,7 +174,8 @@ const REVSCALE = make('revs', LEAN + OVER + EASE + SOFT + ART + 'uniform float u
   '    over(o, c, clamp(3.32 - abs(n), 0.0, 1.0) * step(0.0, y) * step(y, 74.0));\n' +
   '  }\n' +
   '  }\n' +
-  '  if (u_redline >= 0.0) o *= clamp((u_redline - 1.6) / 0.4, 0.0, 1.0);\n' +
+  '  if (u_redline < -1.5) o = vec4(0.0);\n' +
+  '  else if (u_redline >= 0.0) o *= clamp((u_redline - 1.6) / 0.4, 0.0, 1.0);\n' +
   '  gl_FragColor = o * u_a;\n}\n');
 
 /* a temperature: its icon, a scale in three parts (cold, right, hot), a leaning marker. u_z: how bright each part is, u_at: the marker, 0 to 1,
@@ -495,6 +496,7 @@ const RED = make('red line', ART + LEAN + SPAN + GRAIN + 'uniform vec4 u_line, u
   '  return vec2(lv * (i > 0.5 ? 0.92 : mix(0.92, beat, atv(t, 2.5, 2.7))), 0.5 * pul(t, last - 0.09, 0.08) * (i > 0.5 ? 1.0 : 0.0));\n' +
   '}\n' +
   'void redBlocks(inout vec3 o, vec2 p, float t, float mode) {\n' +
+  '  if (p.x < 1408.0 || p.x > 1815.0 || p.y < 410.0 || p.y > 520.0) return;\n' +
   '  float y = p.y - 456.0, s = (p.x - 1412.0) - y * L, tp = clamp(y / 58.0, 0.0, 1.0);\n' +
   '  for (int k = 0; k < 14; k++) {\n' +
   '    float i = float(k), l = s - i * 28.5;\n' +
@@ -534,7 +536,7 @@ const RED = make('red line', ART + LEAN + SPAN + GRAIN + 'uniform vec4 u_line, u
   '      o += EMBER * (0.34 * lh * (1.0 - sm(t, 2.15, 3.1))) * cube(length((p - vec2(420.0, 520.0)) / vec2(560.0, 300.0)));\n' +
   '      redBlocks(o, p, t, 1.0);\n' +
   '      float a = sin(3.14159265 * clamp(run * 1.04, 0.0, 1.0));\n' +
-  '      if (run > 0.0 && run < 1.0) {\n' +
+  '      if (run > 0.0 && run < 1.0 && abs(p.x - X) < 230.0) {\n' +
   '        o += RED * (0.5 * a) * cube(length((p - vec2(X, 420.0)) / vec2(210.0, 520.0)));\n' +
   '        float dd = seg(p, vec2(X + 95.0, 60.0), vec2(X - 70.0, 623.0));\n' +
   '        o += RED * (0.7 * a) * (cube(dd / 8.0) + 0.6 * clamp(2.5 - dd, 0.0, 1.0));\n' +

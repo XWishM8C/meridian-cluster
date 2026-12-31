@@ -1272,16 +1272,40 @@ test('nonsense from the car, in every signal', async () => {
   await car({ raw }); await wait(3000); await car({ raw: raw.reverse() }); await wait(3000); const s = await look(); if (s.app !== 'running') throw new Error('the app ended'); await app({ restart: true }); await reads(DRIVE, 9000);
 }, { lines: /./, after: 'nonsense' });
 
-test('opening: a saved Red line falls back to One light', async () => {
+test('opening: Red line keeps its layer stack fixed and gates revs in the shader', async () => {
   await coldEntrance(NO_SOURCE, { opening: 'red' });
   await until('opening light', lit, 9000);
   await wait(600);
   const raw = await call('GET', '/scene'), layers = raw.scene.items.filter((i) => i.type === 'layer');
-  if (layers.some((i) => i.fs && i.fs.indexOf('// red line') >= 0)) throw new Error('Red line still plays after it was withdrawn');
-  if (!layers.some((i) => i.fs && i.fs.indexOf('// light') >= 0)) throw new Error('The fallback One light did not start');
+  const l = layers.filter((i) => i.fs && i.fs.indexOf('// red line') >= 0)[0];
+  if (!l) throw new Error('Red line shader is not on screen');
+  const revs = layers.filter((i) => i.fs && i.fs.indexOf('// revs') >= 0)[0];
+  if (!revs || !revs.visible) throw new Error('the standard rev layer must stay in the scene; Red line gates it in the shader');
+  if (!revs.uniforms.u_redline || revs.uniforms.u_redline.v[0] <= 0) throw new Error('normal rev labels are not following the Red line fire schedule');
+  await wait(900);
+  const later = await call('GET', '/scene'), panels = later.scene.items.filter((i) => i.type === 'layer' && i.fs && i.fs.indexOf('// panel') >= 0);
+  if (panels.length !== 2 || !panels.every((p) => p.visible)) throw new Error('Red line panels are not visible during the sweep');
   await reads({ theme: true, map: false }, 9000);
 });
 
+test('start/stop: Red line hides revs in the shader, not by layer toggles', async () => {
+  await set({ autostart: 'off' }); await wait(700); await app({ restart: true }); await wait(1500); await reads({ theme: false }, 3000);
+  await set({ opening: 'red' }); await wait(300); await app({ click: 'BTN_TOGGLE' });
+  await until('red greeting after Start theme', (s) => lit(s) && roadMode(s, 1), 9000);
+  await until('red welcome', (s) => s.on.brand, 9000);
+  await app({ click: 'BTN_TOGGLE' });
+  await until('red goodbye after Stop theme', (s) => s.theme && lit(s) && roadMode(s, 2), 4000);
+  await wait(500);
+  {
+    const raw = await call('GET', '/scene'), ls = raw.scene.items.filter((i) => i.type === 'layer');
+    const revs = ls.filter((i) => i.fs && i.fs.indexOf('// revs') >= 0)[0], panels = ls.filter((i) => i.fs && i.fs.indexOf('// panel') >= 0);
+    if (!revs) throw new Error('the standard rev layer disappeared; Red line must gate it in the shader');
+    if (!revs.uniforms.u_redline || revs.uniforms.u_redline.v[0] > -1.5) throw new Error('goodbye did not send the shader hide state');
+    if (panels.length !== 2 || !panels.every((p) => p.visible)) throw new Error('Red line goodbye lost both big cards before it turned them red');
+  }
+  await reads(NOTHING, 8000);
+  await set({ autostart: 'on' }); await wait(700); await app({ restart: true }); await reads(DRIVE, 9000);
+});
 /* ---------- run ---------- */
 (async () => {
   const server = fork(path.join(__dirname, 'server.js'), [], { env: Object.assign({}, process.env, { PORT: String(PORT) }), stdio: ['ignore', 'pipe', 'inherit', 'ipc'] }); let done = 0, bad = 0;
