@@ -1,4 +1,4 @@
-﻿/* Welcome and goodbye: what the cluster does when the driver gets in, and when he or she leaves.
+/* Welcome and goodbye: what the cluster does when the driver gets in, and when he or she leaves.
  *
  * One visit to the car is one line of time: get in, start, drive (in a few seconds), switch off, leave. Every picture is made
  * from its place on that line and nothing else, so it can be played, slowed down and pulled back and forth.
@@ -347,32 +347,60 @@
       over: (g) => { foldedMap(g, 960, 360, w, h, 0.25 + 0.75 * soft(at(t, 0.5, 1.4))); }
     });
   };
-  STYLES.stroke.getIn = (ctx, t, c) => {
-    const vals = at(t, 2.0, 2.7), pulses = [0.25, 0.55, 0.85, 1.15], hit = (t0, w) => pulse(t, t0, w || 0.13);
-    cluster(ctx, c, { map: 1, shut: (g) => { const a = 1 - soft(at(t, 0.15, 0.7)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: soft(at(t, 0.35, 1.6)), edge: at(t, 0.55, 1.2), left: vals, right: vals, foot: at(t, 2.1, 2.8), rpm: 7000 * soft(at(t, 0.4, 1.8)) * (t < 2.45 ? 1 : 1 - soft(at(t, 2.45, 3.05))), off: at(t, 3.4, 3.72), temps: at(t, 2.05, 2.75) }, {
-      over: (g) => {
-        pulses.forEach((p, i) => { const a = hit(p, 0.16), q = at(t, p, p + 0.5); if (a > 0.02) { halo(g, 960, 560, 360 + 260 * q, 70 + 60 * q, COPPER, 0.2 * a); halo(g, 330 + i * 420, 540, 170, 60, COPPER, 0.14 * a); } });
-        [-1, 1].forEach((s) => ray(g, 960 + s * 420, 960 + s * 740, COPPER, 0.35 * hit(pulses[3], 0.2), 2));
-      }
+  /* ---------- Twin L: four L signatures become the four glass cards ----------
+   * Each side has an outer long L and an inner short L. They begin as the G22 headlight pair and
+   * travel, leg by leg, to the outer corners of the left/right big panels and the top small cards. */
+  const ICE = [143, 208, 255], TWIN_POSE = {
+    lb: { from: [[300, 420], [300, 575], [475, 420]], to: [[84, 404], [164, 624], [555, 404]] },
+    ls: { from: [[400, 470], [400, 560], [525, 470]], to: [[203, 45], [203, 285], [715, 45]] },
+    rs: { from: [[1520, 470], [1520, 560], [1395, 470]], to: [[1616, 90], [1616, 240], [1251, 90]] },
+    rb: { from: [[1620, 420], [1620, 575], [1445, 420]], to: [[1836, 404], [1756, 624], [1365, 404]] }
+  };
+  function twinL(ctx, p, k, col, a, w) {
+    if (a <= 0.003) return; const q = k01(k), c = p.from.map((v, i) => mix(v[0], p.to[i][0], q)), y = p.from.map((v, i) => mix(v[1], p.to[i][1], q));
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = mix(4.4, 10.5, q) * (w || 1); ctx.strokeStyle = rgba(col, a); ctx.shadowColor = rgba(col, a * 0.85); grow(ctx, mix(24, 13, q));
+    ctx.beginPath(); ctx.moveTo(c[1], y[1]); ctx.lineTo(c[0], y[0]); ctx.lineTo(c[2], y[2]); ctx.stroke(); ctx.restore();
+  }
+  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); }
+  function twinCardHead(ctx, x, y, w, h, col, side, a) {
+    ctx.save(); ctx.globalAlpha *= a; const f = ctx.createLinearGradient(x, y, x + w, y + h); f.addColorStop(0, 'rgba(18,26,39,.97)'); f.addColorStop(0.7, 'rgba(8,13,22,.97)'); f.addColorStop(1, 'rgba(6,10,17,.98)'); ctx.fillStyle = f; roundRect(ctx, x, y, w, h, 16); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.11)'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = rgba(col, 0.95); ctx.shadowColor = rgba(col, 0.65); grow(ctx, 13); ctx.lineWidth = 2.2; ctx.beginPath();
+    if (side < 0) { ctx.moveTo(x + 2, y + h); ctx.lineTo(x + 2, y + 16); ctx.quadraticCurveTo(x + 2, y + 2, x + 16, y + 2); ctx.lineTo(x + w * 0.7, y + 2); } else { ctx.moveTo(x + w - 2, y + h); ctx.lineTo(x + w - 2, y + 16); ctx.quadraticCurveTo(x + w - 2, y + 2, x + w - 16, y + 2); ctx.lineTo(x + w * 0.3, y + 2); }
+    ctx.stroke(); ctx.restore(); ctx.restore();
+  }
+  function twinCards(ctx, a, engine) {
+    if (a <= 0.003) return;
+    twinCardHead(ctx, 203, 45, 512, 240, COPPER, -1, a); twinCardHead(ctx, 1251, 90, 366, 150, engine, 1, a);
+    ctx.save(); ctx.globalAlpha *= a; text(ctx, 'TYRES', 243, 104, 25, 600, C.soft); value(ctx, '2.4', 'bar', 243, 174, 48, C.ink); text(ctx, 'FRONT LEFT  ·  SET 2.4 bar', 243, 211, 21, 500, C.dim); text(ctx, 'NEXT TURN', 1286, 139, 22, 600, C.soft); value(ctx, '2.1', 'mi', 1286, 184, 40, C.ink); text(ctx, 'Market St  ·  4 min', 1286, 211, 19, 500, C.dim); ctx.restore();
+  }
+  const twinK = (t, small) => glide(at(t, small ? 0.92 : 0.76, small ? 1.8 : 1.68));
+
+STYLES.stroke.getIn = (ctx, t, c) => {
+    const strokes = [0.28, 0.62, 0.96, 1.30], cols = [ICE, HOT, EMBER, COPPER], hit = (i) => soft(at(t, strokes[i], strokes[i] + 0.28)), prog = (hit(0) + hit(1) + hit(2) + hit(3)) / 4, phone = c.map > 0;
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = 1 - soft(at(t, 1.55, 2.2)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: prog, edge: at(t, 0.25, 0.7), left: at(t, 1.35, 2.0), right: at(t, 0.45, 0.7), foot: at(t, 2.1, 2.8), rpm: 7000 * prog * (1 - soft(at(t, 2.45, 3.15))), off: at(t, 3.4, 3.72), temps: at(t, 1.45, 2.0) }, {
+      under: (g) => { if (!phone) word(g, soft(at(t, 1.7, 2.3)) * (1 - soft(at(t, 2.9, 3.5))), 322, 54, COPPER); },
+      over: (g) => { const anchor = [360, 640, 1280, 1560]; strokes.forEach((s, i) => { const a = hit(i), q = at(t, s, s + 0.45); if (a > 0.02) { halo(g, anchor[i], 600, 150 + 180 * q, 50 + 30 * q, cols[i], 0.32 * a); spark(g, anchor[i], 600, cols[i], a * 0.7, 0.5 + 0.2 * q); ray(g, 960 + (anchor[i] - 960) * q, anchor[i], cols[i], 0.35 * a, 2); } }); if (hit(3) > 0.02) halo(g, 960, 600, 520, 90, COPPER, 0.25 * hit(3)); }
     });
   };
   STYLES.stroke.bye = (ctx, t, c) => {
-    const pulses = [0.1, 0.45, 0.8, 1.15], hit = (t0) => pulse(t, t0, 0.16);
-    cluster(ctx, c, { map: 1, shut: (g) => { const a = soft(at(t, 1.4, 2.4)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: 1 - soft(at(t, 1.1, 2.25)), edge: 1 - soft(at(t, 1.0, 2.1)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.2, 1.0))), temps: 1 }, {
-      over: (g) => { pulses.forEach((p, i) => { const a = hit(p); if (a > 0.02) halo(g, 960, 560, 360 + 180 * at(t, p, p + 0.5), 70, COPPER, 0.18 * a); }); }
+    const tops = [0.45, 0.9, 1.35, 1.8], hit = (i) => soft(at(t, tops[i], tops[i] + 0.34)), prog = 1 - (hit(0) + hit(1) + hit(2) + hit(3)) / 4;
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = soft(at(t, 1.35, 2.3)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: 1 - soft(at(t, 0.7, 2.15)), edge: 1 - soft(at(t, 0.9, 2.15)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * prog, temps: 1 }, {
+      over: (g) => { const anchor = [360, 640, 1280, 1560]; tops.forEach((s, i) => { const a = hit(i); if (a > 0.02) { halo(g, anchor[i], 600, 150 + 160 * at(t, s, s + 0.5), 50, COPPER, 0.26 * a); spark(g, anchor[i], 600, COPPER, a * 0.55, 0.45 + 0.2 * at(t, s, s + 0.5)); } }); if (prog > 0.02) halo(g, 960, 600, 260 + 200 * prog, 70, COPPER, 0.16 * prog); }
     });
   };
   STYLES.twin.getIn = (ctx, t, c) => {
-    const k = glide(at(t, 0.15, 1.15)), vals = at(t, 1.95, 2.7), engine = theme.engineLight(model(c)), phone = c.map > 0;
-    cluster(ctx, c, { map: 1, body: soft(at(t, 0.65, 1.65)), edge: at(t, 0.85, 1.4), left: vals, right: vals, foot: at(t, 2.1, 2.8), rpm: 7000 * soft(at(t, 0.8, 1.7)) * (t < 2.45 ? 1 : 1 - soft(at(t, 2.45, 3.05))), off: at(t, 3.4, 3.72), temps: at(t, 2.0, 2.7) }, {
-      under: (g) => { if (!phone) word(g, soft(at(t, 1.1, 1.7)) * (1 - soft(at(t, 2.8, 3.5))), 322, 54, COPPER); },
-      over: (g) => { twinL(g, -1, k, COPPER, 0.95 * (1 - soft(at(t, 2.8, 3.3)))); twinL(g, 1, k, engine, 0.95 * (1 - soft(at(t, 2.8, 3.3)))); if (k > 0.6) [-1, 1].forEach((s) => halo(g, s < 0 ? 330 : 1590, 560, 150, 90, s < 0 ? COPPER : engine, 0.22 * k * (1 - soft(at(t, 2.6, 3.2))))); }
+    const m = model(c), engine = theme.engineLight(m), phone = c.map > 0, kb = glide(at(t, 0.76, 1.68)), ks = glide(at(t, 0.92, 1.8));
+    const cardA = soft(at(t, 1.25, 1.8)), lA = at(t, 0.03, 0.28) * (1 - soft(at(t, 2.15, 2.75))), cL = blend(HOT, COPPER, at(t, 0.2, 0.9)), cR = blend(HOT, engine, at(t, 0.2, 0.9));
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = 1 - soft(at(t, 0.95, 1.65)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: soft(at(t, 1.15, 1.9)), edge: at(t, 1.0, 1.5), left: at(t, 2.0, 2.7), right: at(t, 2.0, 2.7), foot: at(t, 2.1, 2.8), rpm: 7000 * soft(at(t, 1.3, 1.9)) * (t < 2.55 ? 1 : 1 - soft(at(t, 2.55, 3.2))), off: at(t, 3.4, 3.72), temps: at(t, 2.0, 2.7) }, {
+      under: (g) => { if (!phone) word(g, soft(at(t, 1.45, 2.05)) * (1 - soft(at(t, 2.9, 3.5))), 322, 54, COPPER); },
+      over: (g) => { twinCards(g, cardA, engine); twinL(g, TWIN_POSE.lb, kb, cL, lA); twinL(g, TWIN_POSE.rb, kb, cR, lA); twinL(g, TWIN_POSE.ls, ks, cL, lA); twinL(g, TWIN_POSE.rs, ks, cR, lA); }
     });
   };
   STYLES.twin.bye = (ctx, t, c) => {
-    const k = 1 - soft(at(t, 1.1, 2.1)), engine = theme.engineLight(model(c));
-    cluster(ctx, c, { map: 1, body: 1 - soft(at(t, 1.0, 2.15)), edge: 1 - soft(at(t, 0.9, 2.0)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.2, 0.9))), temps: 1 }, {
-      over: (g) => { twinL(g, -1, k, COPPER, 0.95 * (1 - soft(at(t, 2.9, 3.25)))); twinL(g, 1, k, engine, 0.95 * (1 - soft(at(t, 2.9, 3.25)))); if (k > 0.01) halo(g, 960, 560, 160, 70, COPPER, 0.35 * k); }
+    const m = model(c), engine = theme.engineLight(m), kb = 1 - soft(at(t, 0.85, 1.95)), ks = 1 - soft(at(t, 0.95, 2.05));
+    const cardA = 1 - soft(at(t, 0.35, 0.95)), lA = 1 - soft(at(t, 2.4, 2.95)), cL = blend(COPPER, HOT, at(t, 2.0, 2.7)), cR = blend(engine, HOT, at(t, 2.0, 2.7));
+    cluster(ctx, c, { map: 1, shut: (g) => { const a = soft(at(t, 1.35, 2.35)); if (a > 0) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, 0, W, H); } }, body: 1 - soft(at(t, 1.05, 2.2)), edge: 1 - soft(at(t, 0.9, 2.1)), left: 1 - at(t, 0.05, 0.65), right: 1 - at(t, 0.05, 0.65), foot: 1 - at(t, 0, 0.55), rpm: 680 * (1 - soft(at(t, 0.15, 0.8))), off: at(t, 0.35, 0.75), temps: 1 }, {
+      over: (g) => { twinCards(g, cardA, engine); twinL(g, TWIN_POSE.lb, kb, cL, lA); twinL(g, TWIN_POSE.rb, kb, cR, lA); twinL(g, TWIN_POSE.ls, ks, cL, lA); twinL(g, TWIN_POSE.rs, ks, cR, lA); }
     });
   };
   STYLES.flap.getIn = (ctx, t, c) => {
@@ -399,6 +427,10 @@
     if (c.map > 0) { map.follow(c.s, c.v, 1e9, false, 0.016, wasS === null || Math.abs(c.s - wasS) > 3); wasS = c.s; map.render(Math.round(1632 * px), Math.round(656 * px)); }
     main.setTransform(px, 0, 0, px, 0, 0); main.globalAlpha = 1; main.clearRect(0, 0, W, H); main.textBaseline = 'alphabetic';
     if (g.name === 'get' && t < st.get) st.getIn(main, t, c); else if (g.name === 'leave') st.bye(main, t, c); else cluster(main, c, FULL);
+    if (set.style === 'twin' && !(g.name === 'get' && t < st.get) && g.name !== 'leave') {
+      const mt = model(carAt(T)), eng = theme.engineLight(mt);
+      twinCards(main, 1, eng); twinL(main, TWIN_POSE.lb, 1, COPPER, 0.34); twinL(main, TWIN_POSE.rb, 1, eng, 0.34); twinL(main, TWIN_POSE.ls, 1, COPPER, 0.44); twinL(main, TWIN_POSE.rs, 1, eng, 0.44);
+    }
   }
 
   /* ---------- the page around it ---------- */
@@ -407,7 +439,7 @@
       route: 'You get in. A route draws out of the bottom of the map and runs into the rev strip. The panels rise around it and the map opens around the road.',
       fold: 'You get in. A folded paper map opens from the centre of the dash, crease by crease. The panels and rev counter unfold with it.',
       stroke: 'You get in. Four engine strokes pulse through the cluster. Each pulse lifts the panels and lights the rev counter.',
-      twin: 'You get in. Two L-shaped headlight signatures draw inward, then the panels rise and the road opens between them.',
+      twin: 'You get in. The four L-shaped G22 headlight signatures light up as two pairs. The outer long Ls open into the left and right big panels; the inner short Ls open into the two top cards. The L corners stay as the card borders.',
       flap: 'You get in. The dashboard is a departure board. Split-flap tiles flip away from the centre and reveal the live cluster.',
       compass: 'You get in. A compass needle swings and finds north. The meridian opens from it and the map and panels follow.' },
     start: { any: 'You start the engine. OFF goes, the revs settle{later:, and the map comes as soon as the phone is connected}.' },
@@ -417,7 +449,7 @@
       route: 'You leave. The revs and values withdraw along the route; the panels fold back and the road retracts to the starting arrow.',
       fold: 'You leave. The map folds back along its creases, taking the panels and values with it.',
       stroke: 'You leave. The four strokes slow down, the revs drain and the panels settle back into the dark.',
-      twin: 'You leave. The two L-shaped lights retract to the centre and the panels close between them.',
+      twin: 'You leave. The values and the map go first. The four cards close back to their L corners, the Ls return to the headlight pairs, and the lights go out in order.',
       flap: 'You leave. Split-flap tiles fall back across the cluster and close it like a departure board at the end of the day.',
       compass: 'You leave. The compass needle drifts off north, the meridian closes and the map folds into the point of the needle.' }
   };
