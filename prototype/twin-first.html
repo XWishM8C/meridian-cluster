@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -22,7 +22,7 @@
 <body>
 <div class="wrap">
   <h1>Twin L — first frame</h1>
-  <p>Car’s left headlight only. The two G22 daytime-running-light C lines traced from the reference photo. No cards, no motion yet.</p>
+  <p>Car’s left headlight only. Two G22 C-lines, each built from four straight segments: top arm, spine, bottom arm, upturned end. No cards, no motion yet.</p>
 
   <div class="frame">
     <canvas id="frame" width="1920" height="720" aria-label="Left G22 headlight DRL trace: one long C and one short C, both open upward"></canvas>
@@ -40,17 +40,10 @@
   const S = 0.8, OX = 160, OY = 270;
   const P = (x, y) => [OX + x * S, OY + y * S];
 
-  /* Traced in the reference crop's 1320 × 620 coordinates.
-   * Both lines are lying Cs, open upward: short upper arm, outer/long spine, long bottom arm,
-   * and an upturned inner end. The left C is the long one; the right C is the short one. */
-  const longC = [
-    [145, 186], [85, 200], [70, 240], [80, 300], [108, 355], [150, 385],
-    [230, 408], [330, 424], [410, 430], [445, 423], [462, 400], [462, 365]
-  ];
-  const shortC = [
-    [562, 246], [458, 264], [462, 310], [488, 360], [518, 394], [580, 414],
-    [660, 428], [750, 434], [820, 430], [860, 412], [878, 380], [872, 345]
-  ];
+  /* Reference crop's 1320 × 620 coordinates. Each C is four straight segments in sequence:
+     top arm, spine, bottom arm, upturned end. Left C is the long one, right C the short one. */
+  const longC = [[145, 186], [85, 200], [150, 385], [445, 423], [462, 365]];
+  const shortC = [[562, 246], [458, 264], [518, 394], [860, 412], [872, 345]];
 
   ctx.fillStyle = '#05070b'; ctx.fillRect(0, 0, W, H);
 
@@ -60,7 +53,7 @@
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
   function trace(points) {
-    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; /* segments are straight; only the joins are rounded */
     const path = () => { ctx.beginPath(); points.forEach((p, i) => { const q = P(p[0], p[1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); };
     // warm halo, then the lit strip, then its bright core
     ctx.shadowColor = 'rgba(255,174,86,.55)'; ctx.shadowBlur = 40; ctx.strokeStyle = 'rgba(255,178,92,.18)'; ctx.lineWidth = 26; path(); ctx.stroke();
