@@ -357,11 +357,13 @@
   const C_SHORT = [[940, 460], [1065, 585], [1620, 585], [1815, 320], [1710, 232]];
   const TD = (p) => [170 + 0.42 * p[0], 270 + 0.42 * p[1]];
   const TM = (p) => [1920 - p[0], p[1]];
+  const MIR = (p) => [1905 - p[0], p[1]];
   const TWIN_POSE = {
-    lb: { from: C_LONG.map(TD), to: [[164, 624], [164, 624], [635, 624], [555, 404], [555, 404]] },
-    ls: { from: C_SHORT.map(TD), to: [[203, 285], [203, 285], [715, 285], [715, 45], [715, 45]] },
-    rs: { from: C_SHORT.map(TD).map(TM), to: [[1617, 240], [1617, 240], [1251, 240], [1251, 90], [1251, 90]] },
-    rb: { from: C_LONG.map(TD).map(TM), to: [[1756, 624], [1756, 624], [1285, 624], [1365, 404], [1365, 404]] }
+    /* left headlight: short C outside, long C inside; right headlight is the mirror of that */
+    lb: { from: C_LONG.map(MIR).map(TD), to: [[164, 624], [164, 624], [635, 624], [555, 404], [555, 404]] },
+    ls: { from: C_SHORT.map(MIR).map(TD), to: [[194.4, 240], [194.4, 240], [560.4, 240], [615, 90], [615, 90]] },
+    rs: { from: C_SHORT.map(MIR).map(TD).map(TM), to: [[1671.4, 240], [1671.4, 240], [1305.6, 240], [1251, 90], [1251, 90]] },
+    rb: { from: C_LONG.map(MIR).map(TD).map(TM), to: [[1756, 624], [1756, 624], [1285, 624], [1365, 404], [1365, 404]] }
   };
   /* The C moves in the card-edge / docking-post language: a narrow bright strip with a glow,
    * not a fat neon tube. At the target the short arms collapse and the bottom + diagonal become
@@ -382,12 +384,16 @@
     ctx.stroke(); ctx.restore(); ctx.restore();
   }  function twinCards(ctx, leftA, navA, engine) {
     if (leftA > 0.003) {
-      twinCardHead(ctx, 203, 45, 512, 240, COPPER, -1, leftA);
-      ctx.save(); ctx.globalAlpha *= leftA; text(ctx, 'TYRES', 243, 104, 25, 600, C.soft); value(ctx, '2.4', 'bar', 243, 174, 48, C.ink); text(ctx, 'FRONT LEFT  ·  SET 2.4 bar', 243, 211, 21, 500, C.dim); ctx.restore();
+      ctx.save(); ctx.globalAlpha *= leftA;
+      glass(ctx, { x: 615, y: 90, w: 366, h: 150, side: -1, run: 0, light: COPPER, edge: 9, grow: 1 });
+      text(ctx, 'TYRES', 289, 139, 22, 600, C.soft); value(ctx, '2.4', 'bar', 289, 190, 42, C.ink); text(ctx, 'FRONT LEFT  ·  SET 2.4 bar', 289, 218, 18, 500, C.dim);
+      ctx.restore();
     }
     if (navA > 0.003) {
-      twinCardHead(ctx, 1251, 90, 366, 150, engine, 1, navA);
-      ctx.save(); ctx.globalAlpha *= navA; text(ctx, 'NEXT TURN', 1286, 139, 22, 600, C.soft); value(ctx, '2.1', 'mi', 1286, 184, 40, C.ink); text(ctx, 'Market St  ·  4 min', 1286, 211, 19, 500, C.dim); ctx.restore();
+      ctx.save(); ctx.globalAlpha *= navA;
+      glass(ctx, { x: 1251, y: 90, w: 366, h: 150, side: 1, run: 0, light: engine, edge: 9, grow: 1 });
+      text(ctx, 'NEXT TURN', 1286, 139, 22, 600, C.soft); value(ctx, '2.1', 'mi', 1286, 184, 40, C.ink); text(ctx, 'Market St  ·  4 min', 1286, 211, 19, 500, C.dim);
+      ctx.restore();
     }
   }  const twinK = (t, small) => glide(at(t, small ? 0.92 : 0.76, small ? 1.8 : 1.68));
 

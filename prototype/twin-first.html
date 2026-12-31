@@ -22,7 +22,7 @@
 <body>
 <div class="wrap">
   <h1>Twin L — first frame</h1>
-  <p>Both G22 headlights: four C-lines, long outer and short inner per side. Each C is four straight segments in the card-edge / docking-post style. No cards or motion in this frame.</p>
+  <p>Both G22 headlights: four C-lines, short outside and long inside on each side. Each C is four straight segments in the card-edge / docking-post style. No cards or motion in this frame.</p>
 
   <div class="frame">
     <canvas id="frame" width="1920" height="720" aria-label="Left G22 headlight DRL trace: one long C and one short C, both open upward"></canvas>
@@ -45,7 +45,9 @@
    * short bottom arm -> long bottom -> diagonal spine -> short top arm. */
   const longC = [[90, 460], [230, 585], [775, 585], [970, 320], [870, 232]];
   const shortC = [[940, 460], [1065, 585], [1620, 585], [1815, 320], [1710, 232]];
-  const longL = longC.map(D), shortL = shortC.map(D);
+  /* swapped: on the left the short C is outside and the long C inside; the right side is the mirror */
+  const MIR = (p) => [1905 - p[0], p[1]];
+  const longL = longC.map(MIR).map(D), shortL = shortC.map(MIR).map(D);
   const longR = longL.map(M), shortR = shortL.map(M);
 
   ctx.fillStyle = '#05070b'; ctx.fillRect(0, 0, W, H);
@@ -56,12 +58,12 @@
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   function trace(points) {
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; /* segments are straight; only the joins are rounded */
-    const path = () => { ctx.beginPath(); points.forEach((p, i) => { const q = P(p[0], p[1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); };
+    const path = () => { ctx.beginPath(); points.forEach((p, i) => { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); };
     // warm halo, then the lit strip, then its bright core
-    ctx.shadowColor = 'rgba(255,174,86,.55)'; ctx.shadowBlur = 40; ctx.strokeStyle = 'rgba(255,178,92,.18)'; ctx.lineWidth = 26; path(); ctx.stroke();
-    ctx.shadowBlur = 24; ctx.strokeStyle = 'rgba(255,218,160,.42)'; ctx.lineWidth = 16; path(); ctx.stroke();
-    ctx.shadowBlur = 10; ctx.strokeStyle = '#ffeecb'; ctx.lineWidth = 7.5; path(); ctx.stroke();
-    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.6; path(); ctx.stroke();
+    ctx.shadowColor = 'rgba(255,174,86,.5)'; ctx.shadowBlur = 30; ctx.strokeStyle = 'rgba(255,178,92,.16)'; ctx.lineWidth = 18; path(); ctx.stroke();
+    ctx.shadowBlur = 16; ctx.strokeStyle = 'rgba(255,230,190,.85)'; ctx.lineWidth = 8; path(); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 2.4; path(); ctx.stroke();
+
     ctx.restore();
   }
   trace(longL); trace(shortL); trace(longR); trace(shortR);
