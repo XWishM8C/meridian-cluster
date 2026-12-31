@@ -351,29 +351,27 @@
    * Each side has an outer long L and an inner short L. They begin as the G22 headlight pair and
    * travel, leg by leg, to the outer corners of the left/right big panels and the top small cards. */
   const ICE = [143, 208, 255], TWIN_POSE = {
-    lb: { from: [[300, 380], [300, 520], [560, 380], [560, 520]], to: [[84, 404], [164, 624], [555, 404], [635, 624]] },
-    ls: { from: [[380, 530], [380, 605], [520, 530], [520, 605]], to: [[203, 45], [203, 285], [715, 45], [715, 285]] },
-    rs: { from: [[1540, 530], [1540, 605], [1400, 530], [1400, 605]], to: [[1617, 90], [1617, 240], [1251, 90], [1251, 240]] },
-    rb: { from: [[1620, 380], [1620, 520], [1360, 380], [1360, 520]], to: [[1836, 404], [1756, 624], [1365, 404], [1285, 624]] }
+    lb: { from: [[560, 360], [560, 500], [300, 360], [300, 500]], to: [[555, 404], [635, 624], [555, 404], [164, 624]] },
+    ls: { from: [[560, 525], [560, 595], [380, 525], [380, 595]], to: [[715, 45], [715, 285], [715, 45], [203, 285]] },
+    rs: { from: [[1360, 525], [1360, 595], [1540, 525], [1540, 595]], to: [[1251, 90], [1251, 240], [1251, 90], [1617, 240]] },
+    rb: { from: [[1360, 360], [1360, 500], [1620, 360], [1620, 500]], to: [[1365, 404], [1285, 624], [1365, 404], [1756, 624]] }
   };
-  /* A G22 DRL is a lying C, not an upright L: outer vertical, top arm, bottom arm, open toward the car's centre.
-   * The same four corners are interpolated to the card border; the open side closes only at the end. */
-  function twinC(ctx, p, k, col, a, w, closing) {
+  /* The G22 DRL is a lying C: its spine is on the inner side and its arms point outward.
+   * The same line becomes the card's own inner vertical and bottom edge; its top arm retracts. No border is added. */
+  function twinC(ctx, p, k, col, a, w) {
     if (a <= 0.003) return; const q = k01(k), pts = p.from.map((v, i) => [mix(v[0], p.to[i][0], q), mix(v[1], p.to[i][1], q)]);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = mix(4.4, 9.5, q) * (w || 1); ctx.strokeStyle = rgba(col, a); ctx.shadowColor = rgba(col, a * 0.8); grow(ctx, mix(24, 13, q));
-    const to = (a, b, d) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [a[0] + dx / l * d, a[1] + dy / l * d]; };
-    const r = mix(26, 9, q), ot = pts[0], ob = pts[1], it = pts[2], ib = pts[3], t1 = to(ot, it, r), t2 = to(ot, ob, r), b1 = to(ob, ot, r), b2 = to(ob, ib, r);
-    ctx.beginPath(); ctx.moveTo(it[0], it[1]); ctx.lineTo(t1[0], t1[1]); ctx.quadraticCurveTo(ot[0], ot[1], t2[0], t2[1]); ctx.lineTo(b1[0], b1[1]); ctx.quadraticCurveTo(ob[0], ob[1], b2[0], b2[1]); ctx.lineTo(ib[0], ib[1]); ctx.stroke();
-    if (closing > 0) { ctx.globalAlpha = a * closing; ctx.beginPath(); ctx.moveTo(pts[2][0], pts[2][1]); ctx.lineTo(pts[3][0], pts[3][1]); ctx.stroke(); }
-    ctx.restore();
+    const to = (u, v, d) => { const dx = v[0] - u[0], dy = v[1] - u[1], l = Math.hypot(dx, dy) || 1; return [u[0] + dx / l * d, u[1] + dy / l * d]; };
+    const r = mix(26, 7, q), st = pts[0], sb = pts[1], te = pts[2], be = pts[3], t1 = to(st, te, r), t2 = to(st, sb, r), b1 = to(sb, st, r), b2 = to(sb, be, r);
+    ctx.beginPath(); ctx.moveTo(te[0], te[1]); ctx.lineTo(t1[0], t1[1]); ctx.quadraticCurveTo(st[0], st[1], t2[0], t2[1]); ctx.lineTo(b1[0], b1[1]); ctx.quadraticCurveTo(sb[0], sb[1], b2[0], b2[1]); ctx.lineTo(be[0], be[1]); ctx.stroke(); ctx.restore();
   }  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); }
   function twinCardHead(ctx, x, y, w, h, col, side, a) {
     ctx.save(); ctx.globalAlpha *= a; const f = ctx.createLinearGradient(x, y, x + w, y + h); f.addColorStop(0, 'rgba(18,26,39,.97)'); f.addColorStop(0.7, 'rgba(8,13,22,.97)'); f.addColorStop(1, 'rgba(6,10,17,.98)'); ctx.fillStyle = f; roundRect(ctx, x, y, w, h, 16); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.11)'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = rgba(col, 0.95); ctx.shadowColor = rgba(col, 0.65); grow(ctx, 13); ctx.lineWidth = 2.2; ctx.beginPath();
-    if (side < 0) { ctx.moveTo(x + 2, y + h); ctx.lineTo(x + 2, y + 16); ctx.quadraticCurveTo(x + 2, y + 2, x + 16, y + 2); ctx.lineTo(x + w * 0.7, y + 2); } else { ctx.moveTo(x + w - 2, y + h); ctx.lineTo(x + w - 2, y + 16); ctx.quadraticCurveTo(x + w - 2, y + 2, x + w - 16, y + 2); ctx.lineTo(x + w * 0.3, y + 2); }
+    /* the card's own inner vertical and bottom edge: this is what an arriving DRL becomes */
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = rgba(col, 0.95); ctx.shadowColor = rgba(col, 0.65); grow(ctx, 13); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath();
+    if (side < 0) { ctx.moveTo(x + w - 2, y + h); ctx.lineTo(x + w - 2, y + 14); ctx.quadraticCurveTo(x + w - 2, y + 2, x + w - 14, y + 2); ctx.moveTo(x + w - 2, y + h); ctx.lineTo(x + w * 0.3, y + h); } else { ctx.moveTo(x + 2, y + h); ctx.lineTo(x + 2, y + 14); ctx.quadraticCurveTo(x + 2, y + 2, x + 14, y + 2); ctx.moveTo(x + 2, y + h); ctx.lineTo(x + w * 0.7, y + h); }
     ctx.stroke(); ctx.restore(); ctx.restore();
-  }
-  function twinCards(ctx, leftA, navA, engine) {
+  }  function twinCards(ctx, leftA, navA, engine) {
     if (leftA > 0.003) {
       twinCardHead(ctx, 203, 45, 512, 240, COPPER, -1, leftA);
       ctx.save(); ctx.globalAlpha *= leftA; text(ctx, 'TYRES', 243, 104, 25, 600, C.soft); value(ctx, '2.4', 'bar', 243, 174, 48, C.ink); text(ctx, 'FRONT LEFT  ·  SET 2.4 bar', 243, 211, 21, 500, C.dim); ctx.restore();
@@ -440,8 +438,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
     if (set.style === 'twin' && !(g.name === 'get' && t < st.get) && g.name !== 'leave') {
       const mt = model(carAt(T)), eng = theme.engineLight(mt);
       const hasShort = c.map > 0;
-      twinCards(main, hasShort ? 1 : 0, hasShort ? 1 : 0, eng); twinC(main, TWIN_POSE.lb, 1, COPPER, 0.34, 1, 1); twinC(main, TWIN_POSE.rb, 1, eng, 0.34, 1, 1);
-      if (hasShort) { twinC(main, TWIN_POSE.ls, 1, COPPER, 0.44, 1, 1); twinC(main, TWIN_POSE.rs, 1, eng, 0.44, 1, 1); }
+      twinCards(main, hasShort ? 1 : 0, hasShort ? 1 : 0, eng);
     }
   }
 
@@ -451,7 +448,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
       route: 'You get in. A route draws out of the bottom of the map and runs into the rev strip. The panels rise around it and the map opens around the road.',
       fold: 'You get in. A folded paper map opens from the centre of the dash, crease by crease. The panels and rev counter unfold with it.',
       stroke: 'You get in. Four engine strokes pulse through the cluster. Each pulse lifts the panels and lights the rev counter.',
-      twin: 'You get in. Four lying-C G22 DRLs light up, two per headlight, long above short. The long Cs move diagonally into the left and right big panels; the short Cs move into the left card and the navigation card. If a card is not on screen, its short C simply fades out. Their three sides are the card borders; the open side closes last.',
+      twin: 'You get in. Four lying-C G22 DRLs light up, two per headlight, long above short, open outward. Each long C becomes the existing inner edge and bottom edge of a big panel; each short C becomes the existing inner edge and bottom edge of the left card or navigation card. The top arm retracts as it arrives. If a card is not on screen, its short C simply fades out. No new border is added; the card edge itself lights up.',
       flap: 'You get in. The dashboard is a departure board. Split-flap tiles flip away from the centre and reveal the live cluster.',
       compass: 'You get in. A compass needle swings and finds north. The meridian opens from it and the map and panels follow.' },
     start: { any: 'You start the engine. OFF goes, the revs settle{later:, and the map comes as soon as the phone is connected}.' },
@@ -461,7 +458,7 @@ STYLES.stroke.getIn = (ctx, t, c) => {
       route: 'You leave. The revs and values withdraw along the route; the panels fold back and the road retracts to the starting arrow.',
       fold: 'You leave. The map folds back along its creases, taking the panels and values with it.',
       stroke: 'You leave. The four strokes slow down, the revs drain and the panels settle back into the dark.',
-      twin: 'You leave. The values and the map go first. The four cards close back to their L corners, the Ls return to the headlight pairs, and the lights go out in order.',
+      twin: 'You leave. The values and the map go first. The inner and bottom edges of the cards lift off as Ls, grow their top arms back into Cs, return to the headlight pairs, and go out in order.',
       flap: 'You leave. Split-flap tiles fall back across the cluster and close it like a departure board at the end of the day.',
       compass: 'You leave. The compass needle drifts off north, the meridian closes and the map folds into the point of the needle.' }
   };
